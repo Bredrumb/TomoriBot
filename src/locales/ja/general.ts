@@ -125,10 +125,13 @@ export default {
           footer: `/help のセットアップから「ステップ1：APIキーを取得」を開いてください`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `DuckDuckGoがレート制限されています`,
-        description: `DuckDuckGo検索は現在レート制限されています。より信頼性の高い検索のために、\`サーバー管理\`権限を持つメンバーが\`/providers\`を使用してBrave Searchを設定できます。`,
-        footer: `/help のセットアップから「ステップ1：APIキーを取得」を開いてください`,
+      web_search_needs_setup: {
+        title: `ウェブ検索の設定が必要です`,
+        description: `現在、ここで使える検索エンジンがありません。\`サーバー管理\`権限を持つメンバーは、\`/providers\`でBrave Searchのキーを追加するか、\`/config\` > プラグイン > MCPサーバー で検索用MCPを接続できます。このボットのホストがSearXNGを動かす方法もあります。詳しくは[ウェブ検索](https://docs.tomoribot.app/ja/features/capabilities/tools-and-extensions/web-search/)をご覧ください。`,
+      },
+      web_search_failed: {
+        title: `ウェブ検索に失敗しました`,
+        description: `ここで使える検索エンジンは、どれも検索に失敗しました。数分後にもう一度お試しください。`,
       },
       operation_failed_title: `操作に失敗しました`,
       operation_failed_description: `要求された操作を完了できませんでした。もう一度お試しください。`,

@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `Configurando a Chave de API do Brave Search`,
-      brave_description: `O Brave Search é opcional e apenas aprimora minhas capacidades de pesquisa. Ele NÃO alimenta minha IA, pois isso é feito pelo seu provedor principal.
+      brave_description: `O Brave Search é opcional e serve apenas para eu pesquisar na web. Ele NÃO alimenta minha IA, pois isso é feito pelo seu provedor principal.
 - Habilita pesquisa de imagem, vídeo e notícias
 - Fornece informações em tempo real da internet
 - Aprimora minha capacidade de responder a perguntas atuais`,
@@ -189,7 +189,7 @@ export default {
 5. Copie e insira sua chave usando o comando {configBraveapiSet}`,
       brave_important_title: `Notas Importantes:`,
       brave_important_description: `- Isso é separado do seu provedor principal de IA
-- Sem a chave da API do Brave, eu ainda posso funcionar e usar a pesquisa web embutida
+- Funciono mesmo sem uma chave de API do Brave. Nesse caso, a pesquisa na web usa o SearXNG, o OpenRouter ou um MCP de pesquisa, se algum deles estiver configurado
 - O Brave inclui US$ 5 em créditos mensais gratuitos, mas o uso acima disso pode ser cobrado. Se você quiser apenas o plano gratuito, defina um limite de uso de US$ 5 no [painel de limites de uso do Brave](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits)`,
       brave_footer: `Para o seu provedor principal de IA, escolha outro provedor na página de Chaves de API em \`/help\``,
       google_title: `Configurando a Chave de API do Google Gemini`,
@@ -373,7 +373,7 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
         description:
           "A configuração terminou. Aqui está o que posso fazer agora que posso falar.\n- **Use os emojis e figurinhas deste servidor** assim que executar {expressionsInitialize}.\n- **Receba novos membros** através de {configWelcome}.\n- **Lembrar e lembrar você**: basta pedir para eu te lembrar, ou me conte algo que vale a pena guardar.\n- **Pesquise na web** e use outras ferramentas, ativadas em {configTools}.\n- **Faça imagens, vídeos e voz** com {generateImage}, {generateVideo}, e {generateVoice}.\n\nA maioria dos meus interruptores fica em {config}, mas não todos.",
         footer:
-          "**Brave Search** adiciona resultados da web à pesquisa que eu já faço. Ele precisa da sua própria chave, e **Obter uma Chave de API** em Configuração abre seu guia da lista de serviços opcionais. O site de documentação é a versão completa deste painel e explica cada configuração em detalhes.",
+          "O **Brave Search** me permite pesquisar na web. Ele precisa da sua própria chave, e **Obter uma Chave de API** em Configuração abre seu guia da lista de serviços opcionais. O site de documentação é a versão completa deste painel e explica cada configuração em detalhes.",
       },
     },
     personal_profile: {

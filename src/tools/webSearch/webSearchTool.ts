@@ -31,7 +31,7 @@ export function buildWebSearchToolVariant(tool: Tool, capabilities: WebSearchToo
   };
 
   return createToolVariant(tool, {
-    description: `Search the web using ${capabilities.engineLabel}.`,
+    description: capabilities.engineLabel ? `Search the web using ${capabilities.engineLabel}.` : "Search the web.",
     parameters,
   });
 }
@@ -111,8 +111,7 @@ export class WebSearchTool extends BaseTool {
         `web_search invoked: category=${category} query="${args.query}"${rawCount !== undefined ? ` count=${rawCount}` : ""}`,
       );
 
-      // Notice emission is delegated to each engine (Brave via Internal*Tool; SearXNG and DuckDuckGo directly) rather
-      // than sent here.
+      // Each engine posts its own progress notice, so none is sent here.
       return await executeWebSearchWithFallback(args.query as string, category, context, rawCount);
     } catch (error) {
       log.error("Error in web_search tool:", error as Error);

@@ -125,10 +125,13 @@ export default {
           footer: `Mở /help đến mục Setup, rồi Bước 1: Get an API Key`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `DuckDuckGo bị giới hạn tần suất`,
-        description: `Tìm kiếm DuckDuckGo hiện đang bị giới hạn tần suất. Để tìm kiếm ổn định hơn, thành viên có quyền \`Quản lý máy chủ\` có thể thiết lập Brave Search bằng \`/providers\`.`,
-        footer: `Mở /help đến mục Setup, rồi Bước 1: Get an API Key`,
+      web_search_needs_setup: {
+        title: `Cần thiết lập tìm kiếm web`,
+        description: `Mình chưa có công cụ tìm kiếm nào dùng được ở đây. Thành viên có quyền \`Quản lý máy chủ\` có thể thêm Brave Search API key trong \`/providers\`, hoặc kết nối một MCP tìm kiếm trong \`/config\` > Plugin > MCP server. Người host bot này cũng có thể chạy SearXNG. Xem trang [Tìm kiếm web](https://docs.tomoribot.app/vi/features/capabilities/tools-and-extensions/web-search/).`,
+      },
+      web_search_failed: {
+        title: `Tìm kiếm web thất bại`,
+        description: `Các công cụ tìm kiếm mình có thể dùng ở đây đều gặp lỗi. Hãy thử lại sau vài phút.`,
       },
       operation_failed_title: `Thao tác thất bại`,
       operation_failed_description: `Không thể hoàn tất thao tác được yêu cầu. Vui lòng thử lại.`,

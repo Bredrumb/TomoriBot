@@ -124,10 +124,13 @@ export default {
           footer: `打开 \`/help\` 里的 **设置**，再看「第 1 步：获取 API 密钥」`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `DuckDuckGo 触发速率限制`,
-        description: `DuckDuckGo 搜索目前受到速率限制。为了搜索更稳定，有 \`管理服务器\` 权限的成员可以用 \`/providers\` 设置 Brave Search。`,
-        footer: `打开 \`/help\` 里的 **设置**，再看「第 1 步：获取 API 密钥」`,
+      web_search_needs_setup: {
+        title: `需要先设置网页搜索`,
+        description: `我在这里没有可用的搜索引擎。有\`管理服务器\`权限的成员可以在\`/providers\`里添加Brave Search密钥，也可以在\`/config\` > 插件 > MCP 服务器 里连接搜索类MCP。部署这个bot的人还可以运行SearXNG。详见[网页搜索](https://docs.tomoribot.app/zh-CN/features/capabilities/tools-and-extensions/web-search/)。`,
+      },
+      web_search_failed: {
+        title: `网页搜索失败`,
+        description: `我在这里能用的搜索引擎都没能完成搜索。请过几分钟再试。`,
       },
       operation_failed_title: `操作失败`,
       operation_failed_description: `没能完成你请求的操作。请再试一次。`,

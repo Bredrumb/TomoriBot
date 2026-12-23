@@ -124,10 +124,13 @@ export default {
           footer: `開啟 /help 的設定，然後看步驟 1：取得 API 金鑰`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `DuckDuckGo 已達速率上限`,
-        description: `DuckDuckGo 搜尋目前達到速率上限。想要更穩定的搜尋，請有 \`Manage Server\` 權限的伺服器成員用 \`/providers\` 設定 Brave Search。`,
-        footer: `開啟 /help 的設定，然後看步驟 1：取得 API 金鑰`,
+      web_search_needs_setup: {
+        title: `需要設定網路搜尋`,
+        description: `這裡沒有我能用的搜尋引擎。具備\`管理伺服器\`權限的成員可以在\`/providers\`新增Brave Search金鑰，或在\`/config\` > 外掛 > MCP 伺服器底下連接搜尋用的MCP。架設這個bot的人也可以執行SearXNG。詳情請參閱[網路搜尋](https://docs.tomoribot.app/zh-TW/features/capabilities/tools-and-extensions/web-search/)。`,
+      },
+      web_search_failed: {
+        title: `網路搜尋失敗`,
+        description: `我在這裡能用的搜尋引擎全都失敗了。請等幾分鐘後再試。`,
       },
       operation_failed_title: `操作失敗`,
       operation_failed_description: `無法完成要求的操作。請再試一次。`,

@@ -13,7 +13,6 @@ import {
   braveNewsSearch,
   formatBraveSearchResults,
   isBraveApiKeyError,
-  isBraveRateLimitError,
   extractImageUrls,
   addFetchCapabilityReminder,
 } from "./braveSearchService";
@@ -27,6 +26,7 @@ import {
   IMAGE_DOWNLOAD_MAX_MB,
   IMAGE_MIN_SIZE_BYTES,
 } from "@/tools/restAPIs/imageSearchResults";
+import type { WebSearchEngineFailure } from "@/tools/webSearch/types";
 
 function getServerIdFromContext(context?: ToolContext): number | undefined {
   if (context && "serverId" in context) {
@@ -83,6 +83,22 @@ function createToolResult(
   };
 }
 
+async function braveSearchFailure(
+  { error = "", statusCode: status }: { error?: string; statusCode?: number },
+  searchType: "web" | "image" | "video" | "news",
+  context?: ToolContext,
+): Promise<ToolResult> {
+  const keyRejected = status !== undefined && isBraveApiKeyError(error, status);
+  if (keyRejected) await sendApiKeyErrorEmbed(context, searchType);
+
+  return createToolResult(
+    false,
+    `Brave ${searchType} search failed`,
+    { failure: keyRejected ? "missing_key" : "request_failed", status } satisfies WebSearchEngineFailure,
+    error,
+  );
+}
+
 export async function brave_web_search(args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> {
   const startTime = Date.now();
   try {
@@ -111,17 +127,7 @@ export async function brave_web_search(args: Record<string, unknown>, context?: 
 
     const result = await braveWebSearch(searchParams, { serverId, signal: context?.abortSignal });
 
-    if (!result.success || !result.data) {
-      if (result.statusCode && isBraveApiKeyError(result.error || "", result.statusCode)) {
-        await sendApiKeyErrorEmbed(context, "web");
-        return createToolResult(false, "Brave Search API key is invalid or missing", result.error);
-      }
-      if (result.statusCode && isBraveRateLimitError(result.error || "", result.statusCode)) {
-        return createToolResult(false, "Brave Search API rate limit exceeded", result.error);
-      }
-
-      return createToolResult(false, "Web search failed", result.error);
-    }
+    if (!result.success || !result.data) return await braveSearchFailure(result, "web", context);
 
     const formattedResults = formatBraveSearchResults(result.data, "web", searchParams.count);
 
@@ -186,17 +192,7 @@ export async function brave_image_search(args: Record<string, unknown>, context?
 
     const result = await braveImageSearch(searchParams, { serverId, signal: context?.abortSignal });
 
-    if (!result.success || !result.data) {
-      if (result.statusCode && isBraveApiKeyError(result.error || "", result.statusCode)) {
-        await sendApiKeyErrorEmbed(context, "image");
-        return createToolResult(false, "Brave Search API key is invalid or missing", result.error);
-      }
-      if (result.statusCode && isBraveRateLimitError(result.error || "", result.statusCode)) {
-        return createToolResult(false, "Brave Search API rate limit exceeded", result.error);
-      }
-
-      return createToolResult(false, "Image search failed", result.error);
-    }
+    if (!result.success || !result.data) return await braveSearchFailure(result, "image", context);
 
     const allImageUrls = extractImageUrls(result.data);
     const isSupportedImageUrl = (url: string): boolean => !url.toLowerCase().includes(".avif");
@@ -543,9 +539,8 @@ export async function brave_image_search(args: Record<string, unknown>, context?
     if (imageUrls.length === 0) {
       const queryTerm = args.query || "images";
       return createToolResult(false, `Sorry, I couldn't find any ${queryTerm} images to show you.`, {
-        results: `No ${queryTerm} images found`,
-        status: "no_results",
-      });
+        failure: "empty_results",
+      } satisfies WebSearchEngineFailure);
     }
 
     const formattedResults = formatBraveSearchResults(result.data, "image");
@@ -591,17 +586,7 @@ export async function brave_video_search(args: Record<string, unknown>, context?
 
     const result = await braveVideoSearch(searchParams, { serverId, signal: context?.abortSignal });
 
-    if (!result.success || !result.data) {
-      if (result.statusCode && isBraveApiKeyError(result.error || "", result.statusCode)) {
-        await sendApiKeyErrorEmbed(context, "video");
-        return createToolResult(false, "Brave Search API key is invalid or missing", result.error);
-      }
-      if (result.statusCode && isBraveRateLimitError(result.error || "", result.statusCode)) {
-        return createToolResult(false, "Brave Search API rate limit exceeded", result.error);
-      }
-
-      return createToolResult(false, "Video search failed", result.error);
-    }
+    if (!result.success || !result.data) return await braveSearchFailure(result, "video", context);
 
     const formattedResults = formatBraveSearchResults(result.data, "video", searchParams.count);
 
@@ -647,16 +632,7 @@ export async function brave_news_search(args: Record<string, unknown>, context?:
 
     const result = await braveNewsSearch(searchParams, { serverId, signal: context?.abortSignal });
 
-    if (!result.success || !result.data) {
-      if (result.statusCode && isBraveApiKeyError(result.error || "", result.statusCode)) {
-        return createToolResult(false, "Brave Search API key is invalid or missing", result.error);
-      }
-      if (result.statusCode && isBraveRateLimitError(result.error || "", result.statusCode)) {
-        return createToolResult(false, "Brave Search API rate limit exceeded", result.error);
-      }
-
-      return createToolResult(false, "News search failed", result.error);
-    }
+    if (!result.success || !result.data) return await braveSearchFailure(result, "news", context);
 
     const formattedResults = formatBraveSearchResults(result.data, "news", searchParams.count);
 

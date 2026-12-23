@@ -52,8 +52,8 @@ Vertex access. Whoever hosts TomoriBot can limit Vertex AI to certain servers an
 is asked to choose a different provider. The setup guide is available from Google Vertex AI on the
 `API Keys` page in `/help`.
 
-Brave Search is separate from your AI provider. Add its key in `/providers` to enable more search
-categories; see [Web search](/features/capabilities/tools-and-extensions/web-search/).
+Brave Search is separate from your AI provider. Add its key in `/providers` to let her search the web, or
+see [Web search](/features/capabilities/tools-and-extensions/web-search/) for other ways to set up search.
 
 ## Choosing Models
 

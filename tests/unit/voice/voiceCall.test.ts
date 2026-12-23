@@ -3399,7 +3399,7 @@ test("Live executes only admitted voice tools and correlates results and cancell
   const search = new WebSearchTool();
   spyOn(searchCapabilities, "resolveWebSearchToolCapabilities").mockResolvedValue({
     categories: ["text"],
-    engineLabel: "DuckDuckGo",
+    engineLabel: "OpenRouter Search",
   });
   const tools = [search, new HangUpTool(), new ManageTaskTool(), new InteractWithChannelTool(), new FetchUrlTool()];
   spyOn(ToolRegistry, "getTool").mockImplementation((name) => tools.find((tool) => tool.name === name));

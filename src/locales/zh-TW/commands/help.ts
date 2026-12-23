@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `設定 Brave Search API 金鑰`,
-      brave_description: `Brave Search 是選用的，只會強化我的搜尋能力，並不會驅動我的 AI，那由你的主要供應商負責。
+      brave_description: `Brave Search 是選用的，只用來讓我搜尋網路，並不會驅動我的 AI，那由你的主要供應商負責。
 - 啟用圖片、影片與新聞搜尋
 - 提供來自網路的即時資訊
 - 強化我回答時事問題的能力`,
@@ -189,7 +189,7 @@ export default {
 5. 用 {configBraveapiSet} 指令複製並輸入你的 API 金鑰`,
       brave_important_title: `重要提醒：`,
       brave_important_description: `- 這與你的主要 AI 供應商是分開的
-- 沒有 Brave API 金鑰，我仍能運作，並使用內建的網頁搜尋
+- 沒有Brave API金鑰，我仍能運作。這時網路搜尋會改用SearXNG、OpenRouter或搜尋用的MCP（須先設定其中一種）
 - Brave 每月附帶 5 美元的免費額度，超過的部分可能會收費。如果你只想用免費額度，請在 [Brave 用量限制儀表板](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits) 設定 5 美元的上限`,
       brave_footer: `主要 AI 供應商請在 \`/help\` 的 API 金鑰頁面選擇其他供應商`,
       google_title: `設定 Google Gemini API 金鑰`,
@@ -372,7 +372,7 @@ export default {
         description:
           "設定完成。既然我能說話了，以下是我現在能做的事。\n- **使用這個伺服器的表情符號與貼圖**，執行 {expressionsInitialize} 之後即可。\n- **歡迎新成員**，在 {configWelcome} 設定。\n- **記住與提醒**：直接叫我提醒你，或 告訴我值得留下的事。\n- **搜尋網頁**並使用其他工具，在 {configTools} 開啟。\n- **製作圖片、影片與語音**，用 {generateImage}、 {generateVideo} 與 {generateVoice}。\n\n我的開關大多在 {config}，但不是全部。",
         footer:
-          "**Brave Search** 會為我原本的搜尋再加上網頁 結果。它需要自己的金鑰，而設定底下的 **取得 API 金鑰** 會從選用服務清單開啟它的 說明。文件網站是這個面板的完整版本， 裡頭詳細說明了每一項設定。",
+          "**Brave Search**讓我能搜尋網路。它需要自己的金鑰，而設定底下的 **取得 API 金鑰** 會從選用服務清單開啟它的 說明。文件網站是這個面板的完整版本， 裡頭詳細說明了每一項設定。",
       },
     },
     personal_profile: {

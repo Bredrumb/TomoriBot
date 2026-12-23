@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `Thiết lập API key cho Brave Search`,
-      brave_description: `Brave Search là tùy chọn và chỉ mở rộng tìm kiếm. Không cấp quyền AI vì đã có nhà cung cấp chính.
+      brave_description: `Brave Search là tùy chọn và chỉ giúp mình tìm kiếm trên web. Không cấp quyền AI vì đã có nhà cung cấp chính.
 - Bật tìm kiếm hình ảnh, video và tin tức
 - Cung cấp thông tin theo thời gian thực từ internet
 - Giúp mình trả lời tốt hơn các câu hỏi thời sự`,
@@ -189,7 +189,7 @@ export default {
 5. Sao chép và nhập API key bằng lệnh {configBraveapiSet}`,
       brave_important_title: `Lưu ý quan trọng:`,
       brave_important_description: `- Phần này tách biệt với nhà cung cấp AI chính của bạn
-- Không có Brave, mình vẫn dùng được tìm kiếm web có sẵn
+- Không có Brave API key, mình vẫn hoạt động được. Khi đó mình tìm kiếm web bằng SearXNG, OpenRouter hoặc MCP tìm kiếm, nếu một trong số đó đã được thiết lập
 - Brave tặng $5 miễn phí mỗi tháng, dùng quá có thể bị tính phí. Để chỉ dùng gói miễn phí, hãy đặt giới hạn $5 tại [trang quản lý hạn mức Brave](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits)`,
       brave_footer: `Với nhà cung cấp AI chính, chọn mục khác ở trang API Keys trong \`/help\``,
       google_title: `Thiết lập API key cho Google Gemini`,
@@ -373,7 +373,7 @@ Nhập \`{project_id}::{location}\` bằng {configSetup} hoặc {configApikeySet
         description:
           "Thiết lập đã xong. Đây là những gì mình có thể làm:\n- **Dùng emoji và sticker của máy chủ** sau khi bạn chạy {expressionsInitialize}.\n- **Chào mừng thành viên mới** từ {configWelcome}.\n- **Ghi nhớ và nhắc nhở**: chỉ cần bảo mình nhắc bạn, hoặc nói cho mình điều đáng ghi nhớ.\n- **Tìm kiếm trên web** và dùng công cụ khác qua {configTools}.\n- **Tạo ảnh, video và giọng nói** bằng {generateImage}, {generateVideo} và {generateVoice}.\n\nHầu hết cài đặt nằm trong {config}, nhưng không phải tất cả.",
         footer:
-          "**Brave Search** bổ sung kết quả web cho tìm kiếm có sẵn. Cần key riêng, và mục **Lấy API key** trong Thiết lập sẽ mở hướng dẫn từ danh sách dịch vụ tùy chọn. Trang tài liệu là bản đầy đủ của bảng này và giải thích chi tiết từng cài đặt.",
+          "**Brave Search** cho phép mình tìm kiếm trên web. Cần key riêng, và mục **Lấy API key** trong Thiết lập sẽ mở hướng dẫn từ danh sách dịch vụ tùy chọn. Trang tài liệu là bản đầy đủ của bảng này và giải thích chi tiết từng cài đặt.",
       },
     },
     personal_profile: {

@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `Brave Search APIキーの設定`,
-      brave_description: `Brave Searchはオプションで、検索機能を強化するだけです。これは私のAIを動かすものではありません（それはメインプロバイダーが担当します）。
+      brave_description: `Brave Searchはオプションで、私がウェブを検索できるようにするだけです。これは私のAIを動かすものではありません（それはメインプロバイダーが担当します）。
 - 画像、動画、ニュース検索を有効化
 - インターネットからリアルタイム情報を提供
 - 最新の質問に答える能力を強化`,
@@ -189,7 +189,7 @@ export default {
 5. {configBraveapiSet}コマンドでAPIキーをコピーして入力`,
       brave_important_title: `重要な注意事項：`,
       brave_important_description: `- これはメインAIプロバイダーとは別です
-- Brave APIキーがなくても、組み込みウェブ検索で機能します
+- Brave APIキーがなくても、私は動作します。その場合のウェブ検索には、SearXNG、OpenRouter、検索用MCPのうち設定済みのものを使います
 - Braveでは毎月5ドル分の無料クレジットが含まれますが、それを超えると課金される場合があります。無料枠だけ使いたい場合は、[Braveの使用量上限ダッシュボード](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits)で使用量上限を5ドルに設定してください`,
       brave_footer: `メインAIプロバイダーについては、\`/help\`のAPIキーページで別のプロバイダーを選んでください`,
       google_title: `Google Gemini APIキーの設定`,
@@ -373,7 +373,7 @@ export default {
         description:
           "セットアップが完了しました。話せるようになった私にできることは以下の通りです。\n- {expressionsInitialize} を実行すると、**このサーバーの絵文字とスタンプを使用**できます。\n- {configWelcome} から**新しいメンバーに挨拶**します。\n- **記憶とリマインダー**: リマインドを頼むか、 覚えておく価値のあることを私に伝えてください。\n- **ウェブ検索**などの機能は、{configTools}でオンにできます。\n- {generateImage}、{generateVideo}、{generateVoice}で **画像、動画、音声を作成**できます。\n\n私のスイッチのほとんどは{config}にありますが、すべてではありません。",
         footer:
-          "**Brave Search**は、私が既に行う検索にウェブ結果を追加します。 独自のキーが必要で、セットアップの下の **APIキーの取得** から オプションサービスとしてガイドを開くことができます。 ドキュメントサイトはこのパネルの完全版で、すべての設定を詳しく説明しています。",
+          "**Brave Search**を使うと、私がウェブを検索できるようになります。 独自のキーが必要で、セットアップの下の **APIキーの取得** から オプションサービスとしてガイドを開くことができます。 ドキュメントサイトはこのパネルの完全版で、すべての設定を詳しく説明しています。",
       },
     },
     personal_profile: {

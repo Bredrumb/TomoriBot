@@ -125,10 +125,13 @@ export default {
           footer: `Abre /help en Configuración, luego Paso 1: Obtener una clave de API`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `Límite de tasa de DuckDuckGo`,
-        description: `La búsqueda de DuckDuckGo está actualmente limitada. Para búsquedas más confiables, un miembro del servidor con permisos de \`Gestionar servidor\` puede configurar Brave Search usando \`/providers\`.`,
-        footer: `Abre /help en Configuración, luego Paso 1: Obtener una clave de API`,
+      web_search_needs_setup: {
+        title: `Falta configurar la búsqueda web`,
+        description: `Aquí no tengo ningún motor de búsqueda que funcione. Un miembro con permiso de \`Gestionar servidor\` puede agregar una clave de Brave Search en \`/providers\` o conectar un MCP de búsqueda en \`/config\` > Plugins > Servidores MCP. Quien aloja este bot también puede ejecutar SearXNG. Consulta [Búsqueda web](https://docs.tomoribot.app/es-419/features/capabilities/tools-and-extensions/web-search/).`,
+      },
+      web_search_failed: {
+        title: `Falló la búsqueda web`,
+        description: `Ninguno de los motores de búsqueda que puedo usar aquí funcionó. Inténtalo de nuevo en unos minutos.`,
       },
       operation_failed_title: `Error en la operación`,
       operation_failed_description: `La operación solicitada no se pudo completar. Por favor, inténtalo de nuevo.`,
