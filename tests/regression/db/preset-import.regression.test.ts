@@ -1070,25 +1070,25 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
   }
 
   it("reads the host setting on each call and falls back for missing, zero or invalid limits", () => {
-    expect(getMemoryLimits().maxPersonasPerServer).toBe(40);
+    expect(getMemoryLimits().maxPersonasPerServer).toBe(50);
     for (const [setting, expected] of [
       ["5", 5],
       ["200", 200],
-      ["0", 40],
-      ["invalid", 40],
+      ["0", 50],
+      ["invalid", 50],
     ] as const) {
       process.env.MAX_PERSONAS_PER_SERVER = setting;
       expect(getMemoryLimits().maxPersonasPerServer).toBe(expected);
     }
   });
 
-  for (const limit of [40, 5, 200]) {
+  for (const limit of [50, 5, 200]) {
     it.each([
       "default",
       "import",
       "Import Now",
     ] as const)(`%s fills only the last of ${limit} places`, async (source) => {
-      if (limit !== 40) process.env.MAX_PERSONAS_PER_SERVER = String(limit);
+      if (limit !== 50) process.env.MAX_PERSONAS_PER_SERVER = String(limit);
       await fillTo(limit - 1);
       expect(await roster()).toHaveLength(limit - 1);
       const accepted = await submit(source, "_rt_iris");
@@ -1107,26 +1107,26 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
   }
 
   it("allows both main replacements at capacity and reuses a removed alter's place", async () => {
-    await fillTo(40);
+    await fillTo(50);
     expect(await submit("default", "_rt_hazel", "main")).toContain(
       localizedCopy(locale, "commands.persona.default.success_title"),
     );
     const replaced = await roster();
-    expect(replaced).toHaveLength(40);
+    expect(replaced).toHaveLength(50);
     expect(replaced[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, is_pointer: true });
 
     expect(await submit("import", "_rt_mira", "main")).toContain(
       localizedCopy(locale, "commands.persona.import.success_title"),
     );
     const imported = await roster();
-    expect(imported).toHaveLength(40);
+    expect(imported).toHaveLength(50);
     expect(imported[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, persona_nickname: "_rt_mira" });
 
     expect(await personaRepository.removePersona(imported[1].persona_id)).toBe(true);
-    expect(await roster()).toHaveLength(39);
+    expect(await roster()).toHaveLength(49);
     expect(await submit("import", "_rt_poppy")).toContain(
       localizedCopy(locale, "commands.persona.import.alter_success_title"),
     );
-    expect(await roster()).toHaveLength(40);
+    expect(await roster()).toHaveLength(50);
   });
 });
