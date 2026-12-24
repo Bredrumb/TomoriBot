@@ -824,7 +824,17 @@ export async function promptWithUnacknowledgedConfirmation(
       message = await interaction.fetchReply();
     }
   } catch (error) {
-    log.error("Failed to send modal confirmation prompt:", error);
+    if (isUnknownInteractionError(error)) {
+      log.metric("interaction_expired", { operation: "modal_confirmation" });
+      log.warn(
+        "Modal confirmation interaction expired",
+        error,
+        { metadata: { interactionId: interaction.id, interactionAgeMs: Date.now() - interaction.createdTimestamp } },
+        { retain: true },
+      );
+    } else {
+      log.error("Failed to send modal confirmation prompt:", error);
+    }
     return { outcome: "timeout" };
   }
 
