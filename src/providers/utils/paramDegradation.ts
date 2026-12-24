@@ -223,9 +223,11 @@ function describeDegradationTrigger(kind: DegradableErrorKind | null, queuedImag
 type RequestBody = Record<string, unknown>;
 
 function readRejection(error: DegradableErrorInput): DegradableErrorInput {
-  if (!error.message.trimStart().startsWith("{")) return error;
+  const first = error.message.trimStart()[0];
+  if (first !== "{" && first !== "[") return error;
   try {
-    const parsed: unknown = JSON.parse(error.message);
+    const payload: unknown = JSON.parse(error.message);
+    const parsed: unknown = Array.isArray(payload) && payload.length === 1 ? payload[0] : payload;
     if (!parsed || typeof parsed !== "object") return error;
     const detail = "error" in parsed ? parsed.error : parsed;
     if (!detail || typeof detail !== "object") return error;
