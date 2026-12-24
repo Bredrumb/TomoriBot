@@ -33,7 +33,7 @@ facts and memories that each persona can hold, see [Memory](/features/knowledge/
 
 ### Main and alter personas
 
-By default, a server can have 40 personas, including the main persona and up to 39 alters.
+By default, a server can have 50 personas, including the main persona and up to 49 alters.
 Hosts can change the limit with `MAX_PERSONAS_PER_SERVER`. At the limit, you can still replace
 the main persona. To add another alter, remove one with `/persona remove` first.
 

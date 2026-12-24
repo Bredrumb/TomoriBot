@@ -15,7 +15,7 @@ The runtime strings come first; see [Adding a Locale](/contributing/localization
 | Consumer | Uses |
 |---|---|
 | `apps/docs/astro.config.mts` | Starlight locales, sitemap, sidebar label fallbacks, locale-root redirects, `llms.txt` exclusions |
-| `apps/docs/src/routeData.ts` | `hreflang`, `noindex` on fallback routes, description budget |
+| `apps/docs/src/routeData.ts` | Sidebar and pagination links, `hreflang`, `noindex` on fallback routes, description budget |
 | `apps/docs/src/components/MarkdownContent.astro` | Which review notice a page shows, and its wording |
 | `apps/landing/src/pages/index.astro`, `apps/landing/src/landingCopy.ts` | Product landing pages and their language links |
 | `src/utils/discord/docsLinks.ts`, `src/utils/misc/docsUrl.ts` | The locale prefix on bot docs links |
@@ -54,9 +54,9 @@ Astro redirect map is generated and needs no edit.
 Translate legal text conservatively: never expand, soften, or add a commitment. When no safe
 equivalent exists, stay close to the English and flag the sentence for review.
 
-A page with no translation is served at its locale URL with English content. That fallback route is
-`noindex`, has no `hreflang`, is left out of the sitemap, and shows the locale's draft disclaimer, so a
-partial tree is safe to publish. Translating the page reverses all four.
+When a translation is missing, the sidebar and the Previous and Next links open the English page.
+The locale URL still serves English content for readers with a direct link. This fallback page
+shows the locale's draft disclaimer, carries `noindex`, has no `hreflang` and stays out of the sitemap.
 
 ## Review state
 <!-- anchor: review-state -->
@@ -163,14 +163,24 @@ link sweep, resets the baseline even if the prose was not retranslated.
 
 ## Site roots
 
-`tomoribot.app` serves an indexable English landing page at `/` and one per published locale at
-`/{locale}/`, each with its own canonical URL and `hreflang` set. Visitors choose a language; there is
-no `Accept-Language` redirect. The landing language menu and the docs header logo are the only
-crawlable links into those pages, so both stay plain `<a href>` links rather than script navigation. `docs.tomoribot.app/` redirects to `/en/introduction/`, and that redirect
-must match in `apps/docs/astro.config.mts` and `apps/docs/public/_redirects`.
+`tomoribot.app` serves the English landing page at `/` and each translation at `/{locale}/`.
+Each page has its own canonical URL and `hreflang` set. Keep the language menu and docs header logo
+as plain `<a href>` links so crawlers can reach every version. Visitors choose their language.
+The site never redirects based on `Accept-Language`.
+
+On each landing page, **Docs** opens the introduction and **Get started** opens Quickstart in the
+visitor's language. The footer links to the two hosted policies published on `release`.
+`docs.tomoribot.app/` redirects to `/en/introduction/`. Keep that redirect in sync between
+`apps/docs/astro.config.mts` and `apps/docs/public/_redirects`.
 
 The two hosts are separate Cloudflare Pages projects: `apps/landing/dist` and the docs build. Never
 attach the apex hostname to the docs project, because the same pages on two hosts are duplicate URLs.
+
+Build with full Git history for complete sitemap dates. `apps/sitemap.ts` uses the last commit that
+changed each docs file on the branch being built. Following the first parent of each merge keeps
+changes confined to `main` from affecting dates on `release`. The landing pages share the latest
+change under `apps/landing/src/`. Each sitemap index uses its child sitemap's latest date.
+If a file's history is unavailable, the build omits its `lastmod` value.
 
 Both `public/` folders serve the same IndexNow key file, which must match `INDEXNOW_KEY` in
 `scripts/devtools/submitIndexNow.ts`. After each successful Cloudflare Pages deployment of `release`,
@@ -180,15 +190,16 @@ host. `bun run submit-indexnow` with no options sends every sitemap URL from bot
 does not read IndexNow, so it relies on the submitted sitemaps.
 
 `llms.txt` and its siblings are English only: `starlight-llms-txt` reads the default locale.
-`apps/docs/scripts/checkLlmsOutput.ts` runs in the docs build and fails on a non-English URL in those
-files, on a fallback route that emits `hreflang`, on a translated pair missing its full set and
-`x-default`, and on a missing docs root redirect.
+`apps/docs/scripts/checkLlmsOutput.ts` checks the generated indexes, docs root redirect and
+`hreflang` sets. It also checks the Media Generation cards and rejects links to untranslated
+copies or fallback pages missing `noindex`.
 
 ## Verify
 
 ```bash
-cd apps/docs && bun run build   # also runs checkLlmsOutput.ts
-bun test tests/unit/docs/
+(cd apps/docs && bun run build)
+(cd apps/landing && bun run build)
+bun run test tests/unit/docs/*.test.ts
 bun run check-locales
 bun run check
 bun run lint

@@ -13,7 +13,9 @@ export interface LandingCopy {
   docs: string;
   community: string;
   developmentStatus: string;
-  readDocs: string;
+  getStarted: string;
+  privacyPolicy: string;
+  termsOfService: string;
   invite: string;
   viewGitHub: string;
   language: string;
@@ -53,7 +55,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "Docs",
     community: "Community",
     developmentStatus: "Currently in active development",
-    readDocs: "Read the docs",
+    getStarted: "Get started",
+    privacyPolicy: "Privacy Policy",
+    termsOfService: "Terms of Service",
     invite: "Invite TomoriBot",
     viewGitHub: "View on GitHub",
     language: "Language",
@@ -130,7 +134,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "ドキュメント",
     community: "コミュニティ",
     developmentStatus: "現在開発中",
-    readDocs: "ドキュメントを読む",
+    getStarted: "はじめる",
+    privacyPolicy: "プライバシーポリシー",
+    termsOfService: "利用規約",
     invite: "TomoriBotを招待",
     viewGitHub: "GitHubで見る",
     language: "言語",
@@ -182,7 +188,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "文件",
     community: "社群",
     developmentStatus: "目前正在積極開發中",
-    readDocs: "閱讀文件",
+    getStarted: "開始使用",
+    privacyPolicy: "隱私權政策",
+    termsOfService: "服務條款",
     invite: "邀請 TomoriBot",
     viewGitHub: "在 GitHub 上查看",
     language: "語言",
@@ -234,7 +242,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "文档",
     community: "社区",
     developmentStatus: "目前正在积极开发中",
-    readDocs: "阅读文档",
+    getStarted: "快速上手",
+    privacyPolicy: "隐私政策",
+    termsOfService: "服务条款",
     invite: "邀请 TomoriBot",
     viewGitHub: "在 GitHub 上查看",
     language: "语言",
@@ -286,7 +296,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "Documentación",
     community: "Comunidad",
     developmentStatus: "Actualmente en desarrollo activo",
-    readDocs: "Leer la documentación",
+    getStarted: "Empezar",
+    privacyPolicy: "Política de privacidad",
+    termsOfService: "Términos de servicio",
     invite: "Invitar a TomoriBot",
     viewGitHub: "Ver en GitHub",
     language: "Idioma",
@@ -338,7 +350,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "Documentação",
     community: "Comunidade",
     developmentStatus: "Atualmente em desenvolvimento ativo",
-    readDocs: "Ler a documentação",
+    getStarted: "Começar",
+    privacyPolicy: "Política de Privacidade",
+    termsOfService: "Termos de Serviço",
     invite: "Convidar TomoriBot",
     viewGitHub: "Ver no GitHub",
     language: "Idioma",
@@ -390,7 +404,9 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
     docs: "Tài liệu",
     community: "Cộng đồng",
     developmentStatus: "Hiện đang được phát triển tích cực",
-    readDocs: "Đọc tài liệu",
+    getStarted: "Bắt đầu",
+    privacyPolicy: "Chính sách quyền riêng tư",
+    termsOfService: "Điều khoản dịch vụ",
     invite: "Mời TomoriBot",
     viewGitHub: "Xem trên GitHub",
     language: "Ngôn ngữ",

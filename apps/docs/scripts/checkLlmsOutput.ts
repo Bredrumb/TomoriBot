@@ -1,7 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_DOCS_LOCALE_ID, PUBLISHED_DOCS_LOCALES } from "../../../src/constants/docsLocales";
+import {
+  DEFAULT_DOCS_LOCALE_ID,
+  DOCS_ROUTES,
+  PUBLISHED_DOCS_LOCALES,
+  pageIdToRoute,
+} from "../../../src/constants/docsLocales";
 
 const distRoot = fileURLToPath(new URL("../dist/", import.meta.url));
 const contentRoot = fileURLToPath(new URL("../src/content/docs/", import.meta.url));
@@ -141,11 +146,16 @@ function isInternalPage(pageId: string): boolean {
 // Built HTML is checked directly instead of route middleware because Starlight emits hreflang alternates for every
 // configured locale even when no page exists.
 const alternatePattern = /<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g;
+const noindexPattern = /<meta[^>]+name="robots"[^>]+content="noindex"/i;
+const routeIds = allRouteIds();
 let checkedPairs = 0;
 let checkedFallbacks = 0;
 
 for (const locale of translatedLocales) {
-  for (const pageId of allRouteIds()) {
+  const fallbackPaths = new Set(
+    routeIds.filter((id) => !localeHasPage(locale, id)).map((id) => `/${locale}/${pageIdToRoute(id)}/`),
+  );
+  for (const pageId of routeIds) {
     const htmlPath = join(distRoot, locale, pageId.replace(/(^|\/)index$/, ""), "index.html");
     if (!existsSync(htmlPath)) continue;
 
@@ -154,12 +164,21 @@ for (const locale of translatedLocales) {
     // A page under an internal-only section is noindex on purpose and is never advertised.
     if (isInternalPage(pageId)) continue;
 
-    const isFallback = !localeHasPage(locale, pageId);
+    const isFallback = fallbackPaths.has(`/${locale}/${pageIdToRoute(pageId)}/`);
     const isTranslation = localeHasPage(defaultLocale, pageId);
     const publishedLocales = [defaultLocale, ...translatedLocales];
 
+    for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"?#]+)/g)) {
+      if (fallbackPaths.has(href)) {
+        throw new Error(`${locale}/${pageId} links to the untranslated fallback ${href}`);
+      }
+    }
+
     if (isFallback) {
       checkedFallbacks += 1;
+      if (!noindexPattern.test(html)) {
+        throw new Error(`${locale}/${pageId} must keep its noindex directive until translated`);
+      }
       if (hreflangs.length > 0) {
         throw new Error(
           `${locale}/${pageId}/ is a locale-fallback route but advertises hreflang [${hreflangs.join(", ")}]`,
@@ -169,6 +188,14 @@ for (const locale of translatedLocales) {
     }
 
     if (!isTranslation) continue;
+
+    if (pageId === "introduction/index" || pageId === "features/index") {
+      const main = html.match(/<main\b[\s\S]*?<\/main>/)?.[0];
+      const imageGuide = `/${locale}${DOCS_ROUTES.MEDIA_GENERATION}`;
+      if (!main?.includes(`href="${imageGuide}"`) || !existsSync(join(distRoot, imageGuide, "index.html"))) {
+        throw new Error(`${locale}/${pageId} must link to the image generation guide at ${imageGuide}`);
+      }
+    }
 
     checkedPairs += 1;
     // Computed dynamically from published locales rather than hardcoded pairs so adding a third locale tree works.
@@ -192,7 +219,7 @@ if (checkedPairs === 0) {
 }
 
 const wikiHtml = readRequired(join(defaultLocale, "wiki", "threat-models", "index.html"));
-if (!/<meta[^>]+name="robots"[^>]+content="noindex"/i.test(wikiHtml)) {
+if (!noindexPattern.test(wikiHtml)) {
   throw new Error("English wiki pages must include a noindex robots directive");
 }
 

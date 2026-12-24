@@ -10,6 +10,7 @@ import { remarkLocaleLinks } from "./src/remarkLocaleLinks";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sourceDates } from "../sitemap";
 import {
   DEFAULT_DOCS_LOCALE_ID,
   DOCS_LOCALES,
@@ -25,6 +26,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const junctionPath = resolve(__dirname, "src/content/docs");
 const docsTarget = resolve(__dirname, "../../docs");
 const defaultLocaleTarget = resolve(docsTarget, DEFAULT_DOCS_LOCALE_ID);
+const lastmodByPath = new Map<string, string>();
+for (const [file, date] of sourceDates(docsTarget)) {
+  if (isMarkdownFile(file)) lastmodByPath.set(`/${pageIdToRoute(normalizePageId(file))}/`, date.toISOString());
+}
 
 if (!existsSync(junctionPath)) {
   mkdirSync(resolve(__dirname, "src/content"), { recursive: true });
@@ -719,6 +724,7 @@ export default defineConfig({
         locales: Object.fromEntries(sidebarLocales.map((locale) => [locale.id, sitemapLanguageTag(locale.lang)])),
       },
       filter: (page) => !isInternalOrFallbackPath(new URL(page).pathname),
+      serialize: (item) => ({ ...item, lastmod: lastmodByPath.get(new URL(item.url).pathname) }),
     }),
     starlight({
       title: "TomoriBot",
@@ -821,7 +827,6 @@ export default defineConfig({
       components: {
         SiteTitle: "./src/components/SiteTitle.astro",
         MarkdownContent: "./src/components/MarkdownContent.astro",
-        Pagination: "./src/components/Pagination.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
       },
       // Ko-fi lives in SocialIcons.astro rather than here because Starlight's social icon enum excludes it.

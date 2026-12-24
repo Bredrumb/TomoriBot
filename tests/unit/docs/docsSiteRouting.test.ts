@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ import {
   stripLocaleFromEntryId,
   withoutHreflangAlternates,
 } from "../../../apps/docs/src/docsRouting";
+import { sourceDates } from "../../../apps/sitemap";
 
 const SITE = "https://docs.example.test";
 
@@ -78,6 +80,43 @@ describe("docs site routing", () => {
     expect(entryRoute("ja", "features/pair")).toBe("/ja/features/pair/");
     expect(entryRoute("en", "features/index")).toBe("/en/features/");
     expect(entryRoute("en", "index")).toBe("/en/");
+  });
+
+  it("dates sitemap pages when they change on the built branch and skips the shallow boundary", async () => {
+    const repo = await mkdtemp(join(tmpdir(), "tomori-sitemap-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: repo });
+    const commit = (date: string) =>
+      execFileSync("git", ["commit", "-qam", "Update docs"], {
+        cwd: repo,
+        env: { ...Bun.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+    const initial = "2001-01-01T00:00:00Z";
+    const merged = "2001-03-01T00:00:00Z";
+    try {
+      git("init", "-q", "-b", "main");
+      git("config", "user.name", "Fixture");
+      git("config", "user.email", "fixture@example.test");
+      git("config", "commit.gpgSign", "false");
+      const docs = join(repo, "docs");
+      await mkdir(docs);
+      await writeFile(join(docs, "guide.md"), "Guide");
+      await writeFile(join(docs, "README.mdx"), "Overview");
+      git("add", "docs");
+      commit(initial);
+      git("switch", "-q", "-c", "guide-edit");
+      await writeFile(join(docs, "guide.md"), "Revised guide");
+      commit("2001-02-01T00:00:00Z");
+      git("switch", "-q", "main");
+      git("merge", "--no-ff", "--no-commit", "guide-edit");
+      commit(merged);
+      const dates = sourceDates(docs);
+      expect(dates.get("README.mdx")).toEqual(new Date(initial));
+      expect(dates.get("guide.md")).toEqual(new Date(merged));
+      git("clone", "-q", "--depth=1", "--no-local", ".", "shallow");
+      expect(sourceDates(join(repo, "shallow", "docs")).size).toBe(0);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
   });
 
   describe("hreflang alternates", () => {
