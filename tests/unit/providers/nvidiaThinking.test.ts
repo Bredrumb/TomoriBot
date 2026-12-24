@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { NvidiaStreamAdapter, type NvidiaStreamConfig } from "@/providers/nvidia/nvidiaStreamAdapter";
 import type { StreamContext } from "@/types/stream/interfaces";
 import { buildNvidiaThinkingRequest } from "@/utils/provider/thinkingControl";
+import { stubGlobalFetch } from "../../helpers/fetchStub";
 
 const originalFetch = globalThis.fetch;
 
@@ -71,6 +72,26 @@ async function captureRequestBodies(
   }
   return bodies;
 }
+
+it("lets a streaming response outlive the first-byte timeout and still forwards cancellation", async () => {
+  const controller = new AbortController();
+  const context = { ...makeStreamContext("auto"), abortSignal: controller.signal };
+  const stream = new NvidiaStreamAdapter().startStream(makeStreamConfig(), context);
+  const request = stubGlobalFetch(okResponse);
+  jest.useFakeTimers();
+  try {
+    expect((await stream.next()).value).toMatchObject({ data: { choices: [{ delta: { content: "Hi" } }] } });
+    const signal = request.mock.calls[0]?.[1]?.signal;
+    jest.advanceTimersByTime(121_000);
+    expect(signal?.aborted).toBe(false);
+    controller.abort();
+    expect(signal?.aborted).toBe(true);
+  } finally {
+    await stream.return();
+    jest.useRealTimers();
+    request.mockRestore();
+  }
+});
 
 describe("buildNvidiaThinkingRequest", () => {
   it("leaves auto to the model's own default", () => {
