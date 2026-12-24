@@ -1,4 +1,6 @@
-import { afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { generateEmbeddingsBatched } from "@/utils/embeddings/embeddingProvider";
+import { log } from "@/utils/misc/logger";
 import { OpenrouterStreamAdapter, type OpenrouterStreamConfig } from "@/providers/openrouter/openrouterStreamAdapter";
 import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpeech";
 import { speechModelSchema } from "@/types/db/schema";
@@ -214,6 +216,39 @@ describe("provider request hook in the stream adapter", () => {
 });
 
 describe("provider request hook in the embedding SDK", () => {
+  it("reports a structured OpenRouter key limit once and keeps the denial for the caller", async () => {
+    const fetchStub = stubGlobalFetch(() =>
+      Response.json(
+        { error: { code: 403, message: "Limit for fixture-key", metadata: { limit_source: "openrouter_key_limit" } } },
+        { status: 403 },
+      ),
+    );
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
+    const metrics = spyOn(log, "metric").mockImplementation(() => {});
+    try {
+      await expect(
+        generateEmbeddingsBatched({
+          provider: "openrouter",
+          apiKey: "fixture-key",
+          model: "example/embedding",
+          inputs: ["fixture input"],
+        }),
+      ).rejects.toMatchObject({ cause: { status: 403, limitSource: "openrouter_key_limit" } });
+      expect(errors).not.toHaveBeenCalled();
+      expect(metrics).toHaveBeenCalledWith("provider_failure", expect.objectContaining({ providerStatus: 403 }));
+      const retained = warnings.mock.calls.filter((call) => call[3]?.retain);
+      expect(retained).toHaveLength(1);
+      expect(retained[0]?.[0]).toContain("openrouter_key_limit");
+      expect(retained[0]?.[0]).not.toContain("fixture-key");
+    } finally {
+      metrics.mockRestore();
+      warnings.mockRestore();
+      errors.mockRestore();
+      fetchStub.mockRestore();
+    }
+  });
+
   it("admits the request before sending and settles its cost without consuming the embedding response", async () => {
     const holds = installTestHook();
     const fetchStub = stubGlobalFetch(() => {

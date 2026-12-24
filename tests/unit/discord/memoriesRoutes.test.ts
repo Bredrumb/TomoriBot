@@ -1,4 +1,5 @@
 import { createModalPicker } from "../../helpers/modalPicker";
+import { OpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { formatDocumentEmbeddingInput } from "@/utils/documents/documentChunker";
 import { handleSummarySaveClick } from "@/utils/compaction/compact/summaryControls";
 import * as modalUi from "@/utils/discord/ui/modals";
@@ -3561,16 +3562,16 @@ describe("memories document operation ordering", () => {
     });
     const quotaSpy = spyOn(rateLimiter, "reserveDocumentQuota").mockReturnValue({ allowed: true });
     const credentialSpy = spyOn(credentialResolver, "resolveCapabilityCredentials").mockResolvedValue({
-      provider: "google",
+      provider: "openrouter",
       apiKey: "test-key",
       keyVersion: 1,
-      savedConfig: SAVED_PROVIDER_CONFIG,
+      savedConfig: { ...SAVED_PROVIDER_CONFIG, provider: "openrouter" },
       source: "server",
     });
     const modelIdSpy = spyOn(credentialResolver, "getResolvedCapabilityModelId").mockReturnValue(5);
     const modelSpy = spyOn(llmModelRepo, "loadEmbeddingModelById").mockResolvedValue({
       embedding_model_id: 5,
-      provider: "google",
+      provider: "openrouter",
       codename: "embedding-model",
       model_family: "embedding-family",
       is_scoped_registration: false,
@@ -3631,6 +3632,12 @@ describe("memories document operation ordering", () => {
       expect(order).toEqual(["insert", "invalidate"]);
 
       order.length = 0;
+      embeddingSpy.mockRejectedValueOnce(
+        new Error("HTTP 403", { cause: new OpenRouterLimitError("openrouter_key_limit", 403, null) }),
+      );
+      expect(await serverDocumentsOperations.vectorize(input)).toEqual({ status: "embedding-limited" });
+      expect(order).toEqual([]);
+
       embeddingSpy.mockRejectedValueOnce(new Error("embedding failed"));
       await expect(serverDocumentsOperations.vectorize(input)).rejects.toThrow("embedding failed");
       expect(order).toEqual([]);
