@@ -30,6 +30,7 @@ import { personaRepository, userRepository } from "@/utils/db/repositories";
 import type { PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
 import { userNamingRepository } from "@/utils/db/repositories/UserNamingRepository";
 import * as interactionCore from "@/utils/discord/ui/interactionCore";
+import * as credentialResolver from "@/utils/provider/credentialResolver";
 import * as models from "@/utils/provider/generationModels";
 import * as textModels from "@/utils/provider/textModelSelection";
 import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
@@ -223,7 +224,9 @@ async function planFirstTurn(input: TomoriChatInput) {
     spyOn(guards, "enforceServerTriggerCooldownForAdmission").mockResolvedValue(true),
     spyOn(guards, "checkTextQuotaForAdmission").mockResolvedValue({ allowed: true, state: null }),
     spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map()),
-    spyOn(textModels, "resolveTextRouteCredentials").mockResolvedValue({
+    spyOn(textModels, "resolveServerTextModel").mockImplementation(async (state) => state.persona_llm ?? state.llm),
+    spyOn(credentialResolver, "resolvePersonalCapabilityCredentials").mockResolvedValue(null),
+    spyOn(credentialResolver, "resolveCapabilityCredentials").mockResolvedValue({
       source: "server",
       provider: "google",
       apiKey: "fixture-key",
