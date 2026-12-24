@@ -1,6 +1,8 @@
+import { OpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import type { EmbeddingRequest } from "@/types/provider/featureInterfaces";
 import { log } from "@/utils/misc/logger";
 import { resolveEmbeddingsCapability } from "@/utils/provider/providerCapabilityResolver";
+import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 
 export async function providerSupportsEmbeddingTaskType(providerName: string): Promise<boolean> {
   const capability = await resolveEmbeddingsCapability(providerName);
@@ -71,7 +73,35 @@ async function generateEmbeddings(request: EmbeddingRequest): Promise<number[][]
       async (batch) => await generateEmbeddingsOnce({ ...request, inputs: batch }),
     );
   } catch (error) {
-    log.error(`Failed to generate embeddings for provider ${request.provider} model ${request.model}`, error);
+    if (error instanceof Error && error.cause instanceof OpenRouterLimitError) {
+      const limit = error.cause;
+      await reportProviderFailure({
+        summary: "Embedding request limited",
+        errorType: "EmbeddingProviderLimit",
+        expected: true,
+        error,
+        detail:
+          "responseBody" in error && typeof error.responseBody === "string"
+            ? `HTTP ${limit.status}: ${error.responseBody}`
+            : limit.message,
+        dimensions: {
+          provider: request.provider,
+          model: request.model,
+          providerStatus: limit.status,
+          limitSource: limit.limitSource,
+        },
+        redactValues: [request.apiKey],
+      });
+    } else {
+      log.error(
+        `Failed to generate embeddings for provider ${request.provider} model ${request.model}`,
+        error,
+        undefined,
+        {
+          redactValues: [request.apiKey],
+        },
+      );
+    }
     throw error;
   }
 }

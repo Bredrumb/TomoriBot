@@ -952,14 +952,16 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
   async removePersona(personaId: number): Promise<boolean> {
     try {
       const speechOwners = await loadPersonaSpeechCredentialOwners(personaId);
-      const result = await sql.transaction(async (tx) => {
+      const [removed] = await sql.transaction(async (tx) => {
         const affected = await tx`
           SELECT c.custom_expression_id FROM custom_expressions c
           JOIN custom_expression_personas p USING (custom_expression_id)
           WHERE p.persona_id = ${personaId} ORDER BY c.custom_expression_id FOR UPDATE OF c
         `;
-        const deleted = await tx`
-          DELETE FROM personas WHERE persona_id = ${personaId} RETURNING persona_id, server_id
+        const deleted = await tx<Array<{ server_id: number; server_disc_id: string }>>`
+          DELETE FROM personas p USING servers s
+          WHERE p.persona_id = ${personaId} AND p.server_id = s.server_id
+          RETURNING p.server_id, s.server_disc_id
         `;
         for (const row of affected) {
           // Cascading membership removal preserves restricted, including a now-empty whitelist.
@@ -967,26 +969,26 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         }
         return deleted;
       });
-      for (const row of result) invalidateEmojiStickerCache(Number(row.server_id));
-      if (result.length > 0) invalidatePersonaAppearance(personaId);
-      if (result.length > 0) {
-        for (const owner of speechOwners) {
-          try {
-            const credential = await loadSpeechCredentialForCleanup(owner, owner.provider);
-            if (credential) {
-              const apiKey = await decryptApiKey(credential.apiKey, credential.keyVersion);
-              await withStoredCredentialUsage(credential.apiKey, apiKey, () =>
-                cleanupPendingGoogleVoices(owner, credential.credentialId, credential.credentialRevision, apiKey, []),
-              );
-            }
-          } catch {
-            log.error("Persona speech cleanup failed; remove unused voices in the provider console.", undefined, {
-              personaId,
-            });
+      if (!removed) return false;
+      invalidateTomoriStateCache(removed.server_disc_id);
+      invalidateEmojiStickerCache(removed.server_id);
+      invalidatePersonaAppearance(personaId);
+      for (const owner of speechOwners) {
+        try {
+          const credential = await loadSpeechCredentialForCleanup(owner, owner.provider);
+          if (credential) {
+            const apiKey = await decryptApiKey(credential.apiKey, credential.keyVersion);
+            await withStoredCredentialUsage(credential.apiKey, apiKey, () =>
+              cleanupPendingGoogleVoices(owner, credential.credentialId, credential.credentialRevision, apiKey, []),
+            );
           }
+        } catch {
+          log.error("Persona speech cleanup failed; remove unused voices in the provider console.", undefined, {
+            personaId,
+          });
         }
       }
-      return result.length > 0;
+      return true;
     } catch (e) {
       log.error(`Error removing persona ${personaId}:`, e);
       return false;

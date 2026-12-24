@@ -42,6 +42,12 @@ an oversized document fails as a whole. Defaults are 150 chunks per document and
 Existing chunks, imported history facts, and edits retain their boundaries. Model switches embed
 stored chunks in place, and editing still accepts up to 4,000 characters.
 
+The `/memories` panel embeds content before adding a document, converting a memory or updating
+a chunk. If OpenRouter reports a spending or concurrency limit, the panel first checks for a
+[request denial](/architecture/pipelines/provider/#usage-reporting-and-request-denial) tied to
+the credentials used. Otherwise it reports the provider limit. Both paths leave the original
+memory or document intact.
+
 The chunker starts a new section at each Markdown ATX heading and stores the actual depths,
 including skipped levels. It merges small blocks only within the same section, so sibling labels
 remain distinct. Paragraphs, list items with continuation lines, and `Field: value` blocks precede

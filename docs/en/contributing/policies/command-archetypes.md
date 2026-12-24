@@ -61,8 +61,9 @@ These apply to all three panel archetypes.
 - The entity select lists saved entities with stable database IDs as option values and localized
   names as labels. The add action is its first option.
 - Selecting an entity opens its page. Activating, enabling, or removing it takes a separate button.
-- Past 25 entities, page the select (`resolveRangeSelection()` and `buildRangeSelectOptions()`); never
-  truncate or merge labels.
+- Past 25 options, page the panel select with `resolveRangeSelection()` and `buildPaginationRow()`.
+  For a persona select inside a modal, keep the action button and use `resolvePersonaFormPage()`
+  to offer [pages by name](/contributing/policies/panel-prose-and-layout/#modals).
 - A panel that serves two ownership scopes with one builder names the scope in its title, as
   `/providers` (`Server Providers`) and `/personal providers` (`Personal Providers`) do.
 

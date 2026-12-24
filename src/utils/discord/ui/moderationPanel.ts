@@ -69,6 +69,7 @@ export interface ModerationPanelRenderInput {
   removeTarget?: UserBlacklistRemovalTarget;
   channelRemoveTarget?: string;
   roleRemoveTarget?: string;
+  personaPages?: ComponentInContainerData[];
 }
 
 export interface ModerationPanelPayload {
@@ -681,7 +682,7 @@ export function buildModerationPanelPayload(input: ModerationPanelRenderInput): 
 export function buildTriggerAccessBody(
   input: Pick<
     ModerationPanelRenderInput,
-    "locale" | "whitelistPage" | "rangeIndex" | "channelRemoveTarget" | "roleRemoveTarget"
+    "locale" | "whitelistPage" | "rangeIndex" | "channelRemoveTarget" | "roleRemoveTarget" | "personaPages"
   > & {
     data: Pick<ModerationScopeData, "readStatus" | "whitelist">;
   },
@@ -724,6 +725,7 @@ export function buildTriggerAccessBody(
     ],
   };
 
+  if (input.personaPages) return [pageSelectMenu, ...input.personaPages];
   components.push(pageSelectMenu);
 
   if (whitelistPage === "channels") {

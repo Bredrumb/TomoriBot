@@ -85,18 +85,12 @@ import {
   buildCategoryButtonRow,
   buildOptionalThumbnailSection,
   buildPaginationRow,
-  buildRangeSelectOptions,
   buildStateControlRow,
   buildPanelContainer,
   buildPanelReceiptContainer,
   withLinePrefix,
 } from "@/utils/discord/ui/panel";
-import { DEFAULT_STM_RENDER_MODE, RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE } from "@/utils/discord/ui/configBehaviorModals";
-import {
-  SELECT_OPTION_LIMIT as AUTO_TRIGGER_PERSONA_PAGE_SIZE,
-  selectablePersonas,
-  WELCOME_PERSONA_PAGE_SIZE,
-} from "@/utils/discord/ui/configChannelModals";
+import { DEFAULT_STM_RENDER_MODE } from "@/utils/discord/ui/configBehaviorModals";
 import {
   buildConfigModelsBody,
   type ConfigFallbacksView,
@@ -119,7 +113,6 @@ import {
   DISCORD_BUTTON_LABEL_MAX,
   DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX,
   DISCORD_SELECT_OPTION_DESCRIPTION_MAX,
-  DISCORD_SELECT_PLACEHOLDER_MAX,
   getDiscordTextLength,
 } from "@/utils/discord/ui/componentsV2Limits";
 import { measureFormattedPanelTextLength } from "@/utils/discord/ui/panelProse";
@@ -154,6 +147,7 @@ export interface ConfigPanelPayload {
 }
 
 export type ConfigPanelView =
+  | { kind: "persona-pages"; components: ComponentInContainerData[] }
   | { kind: "main" }
   | { kind: "promote-confirm"; personaId: number; nonce: string }
   | { kind: "resync-confirm"; personaId: number; nonce: string; presetName: string; diff: PersonaResyncDiff }
@@ -2742,18 +2736,19 @@ function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInCon
         "commands.config.panel.random_triggers_description",
       )}\n${withLinePrefix("-# ", localizer(locale, "commands.config.panel.random_triggers_help_hint"))}\n${triggerSummary}`,
     },
-    ...buildPersonaRangeEntry({
-      locale,
-      personas: input.personas,
-      pageSize: RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE,
-      // A fresh Add carries no stored persona, so no page can open marked over the others.
-      selectedPersonaId: null,
-      disabled: writesDisabled,
-      buttonCustomId: buildConfigRouteId({ action: "behavior-random-add-open", locale }),
-      buttonLabelKey: "commands.config.panel.add_random_trigger_button",
-      selectCustomId: buildConfigRouteId({ action: "behavior-random-add-range-select", locale }),
-      selectPlaceholderKey: "commands.config.panel.random_trigger_add_persona_range_placeholder",
-      siblingButtons: [
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildConfigRouteId({ action: "behavior-random-add-open", locale }),
+          label: safeSelectOptionText(
+            localizer(locale, "commands.config.panel.add_random_trigger_button"),
+            DISCORD_BUTTON_LABEL_MAX,
+          ),
+          disabled: writesDisabled,
+        },
         {
           type: ComponentType.Button,
           style: ButtonStyle.Danger,
@@ -2762,7 +2757,7 @@ function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInCon
           disabled: writesDisabled || view.randomTriggers.length === 0,
         },
       ],
-    }),
+    },
     {
       type: ComponentType.TextDisplay,
       content: `${naturalNudgesHint}**${localizer(locale, "commands.config.panel.trigger_matching_title")}**\n${localizer(
@@ -3490,89 +3485,6 @@ ${localizer(locale, "commands.config.panel.plugins_nsfw_jailbreaks_description",
   ];
 }
 
-interface PersonaRangeEntryInput {
-  locale: string;
-  personas: readonly TomoriState[];
-  pageSize: number;
-  selectedPersonaId: number | null;
-  disabled: boolean;
-  buttonCustomId: string;
-  buttonLabelKey: string;
-  selectCustomId: string;
-  selectPlaceholderKey: string;
-  siblingButtons?: ButtonComponentData[];
-  siblingsFirst?: boolean;
-}
-
-function buildPersonaRangeEntry(input: PersonaRangeEntryInput): ComponentInContainerData[] {
-  const roster = selectablePersonas(input.personas);
-  const siblings = input.siblingButtons ?? [];
-
-  if (roster.length <= input.pageSize) {
-    const entryButton: ButtonComponentData = {
-      type: ComponentType.Button,
-      style: ButtonStyle.Secondary,
-      customId: input.buttonCustomId,
-      label: safeSelectOptionText(localizer(input.locale, input.buttonLabelKey), DISCORD_BUTTON_LABEL_MAX),
-      disabled: input.disabled,
-    };
-    return [
-      {
-        type: ComponentType.ActionRow,
-        components: input.siblingsFirst ? [...siblings, entryButton] : [entryButton, ...siblings],
-      } satisfies ActionRowData<ButtonComponentData>,
-    ];
-  }
-
-  const selectedIndex = roster.findIndex((persona) => persona.persona_id === input.selectedPersonaId);
-  const rows: ComponentInContainerData[] = [
-    {
-      type: ComponentType.ActionRow,
-      components: [
-        {
-          type: ComponentType.StringSelect,
-          customId: input.selectCustomId,
-          placeholder: safeSelectOptionText(
-            localizer(input.locale, input.selectPlaceholderKey),
-            DISCORD_SELECT_PLACEHOLDER_MAX,
-          ),
-          options: buildRangeSelectOptions({
-            totalCount: roster.length,
-            pageSize: input.pageSize,
-            selectedIndex: selectedIndex >= 0 ? selectedIndex : null,
-            describe: (start, end) => ({
-              label: safeSelectOptionText(
-                localizer(input.locale, "commands.config.panel.channels_persona_range_label", {
-                  start: start + 1,
-                  end,
-                }),
-                100,
-              ),
-              description: safeSelectOptionText(
-                localizer(input.locale, "commands.config.panel.channels_persona_range_description", {
-                  first: roster[start]?.persona_nickname ?? "",
-                  last: roster[end - 1]?.persona_nickname ?? "",
-                }),
-                100,
-              ),
-            }),
-          }),
-          disabled: input.disabled,
-        },
-      ],
-    } satisfies ActionRowData<StringSelectMenuComponentData>,
-  ];
-  if (siblings.length > 0) {
-    const siblingRow = {
-      type: ComponentType.ActionRow,
-      components: siblings,
-    } satisfies ActionRowData<ButtonComponentData>;
-    if (input.siblingsFirst) rows.unshift(siblingRow);
-    else rows.push(siblingRow);
-  }
-  return rows;
-}
-
 function buildChannelsDestinationsBody(input: ConfigPanelRenderInput): ComponentInContainerData[] {
   const { locale, actor } = input;
   const view = input.channelsView?.destinations;
@@ -3661,17 +3573,19 @@ ${localizer(locale, "commands.config.panel.channels_welcome_prompt_value_label")
           : renderFencedCollectionContent(none)
       }`,
     },
-    ...buildPersonaRangeEntry({
-      locale,
-      personas: input.personas,
-      pageSize: WELCOME_PERSONA_PAGE_SIZE,
-      selectedPersonaId: view.welcomePersonaId,
-      disabled: actionDisabled,
-      buttonCustomId: buildConfigRouteId({ action: "channels-welcome-open", locale }),
-      buttonLabelKey: "commands.config.panel.channels_configure_welcome_button",
-      selectCustomId: buildConfigRouteId({ action: "channels-welcome-range-select", locale }),
-      selectPlaceholderKey: "commands.config.panel.channels_welcome_range_placeholder",
-      siblingButtons: [
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildConfigRouteId({ action: "channels-welcome-open", locale }),
+          label: safeSelectOptionText(
+            localizer(locale, "commands.config.panel.channels_configure_welcome_button"),
+            DISCORD_BUTTON_LABEL_MAX,
+          ),
+          disabled: actionDisabled,
+        },
         {
           type: ComponentType.Button,
           style: ButtonStyle.Secondary,
@@ -3684,7 +3598,7 @@ ${localizer(locale, "commands.config.panel.channels_welcome_prompt_value_label")
           disabled: clearWelcomeDisabled,
         },
       ],
-    }),
+    },
   );
   return components;
 }
@@ -3751,12 +3665,9 @@ ${localizer(locale, "commands.config.panel.channels_auto_trigger_enabled_descrip
 ${localizer(locale, "commands.config.panel.channels_auto_trigger_threshold_description")}
 > ${localizer(locale, "commands.config.panel.channels_auto_trigger_threshold_value_label")}: ${threshold}`,
   };
-  const personaRangeEntry = buildPersonaRangeEntry({
-    locale,
-    personas: input.personas,
-    pageSize: AUTO_TRIGGER_PERSONA_PAGE_SIZE,
-    siblingsFirst: true,
-    siblingButtons: [
+  const channelButtons: ActionRowData<ButtonComponentData> = {
+    type: ComponentType.ActionRow,
+    components: [
       {
         type: ComponentType.Button,
         style: ButtonStyle.Secondary,
@@ -3764,19 +3675,22 @@ ${localizer(locale, "commands.config.panel.channels_auto_trigger_threshold_descr
         label: localizer(locale, "commands.config.panel.channels_auto_trigger_manage_button"),
         disabled: actionDisabled || input.channelsView.availableTextChannels.length === 0,
       },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
+        customId: buildConfigRouteId({ action: "channels-autoch-configure-open", locale }),
+        label: safeSelectOptionText(
+          localizer(locale, "commands.config.panel.channels_auto_trigger_configure_button"),
+          DISCORD_BUTTON_LABEL_MAX,
+        ),
+        disabled: actionDisabled || input.channelsView.availableTextChannels.length === 0,
+      },
     ],
-    // Auto-Trigger assigns a persona per channel, so no single stored value can be marked here.
-    selectedPersonaId: null,
-    disabled: actionDisabled || input.channelsView.availableTextChannels.length === 0,
-    buttonCustomId: buildConfigRouteId({ action: "channels-autoch-configure-open", locale }),
-    buttonLabelKey: "commands.config.panel.channels_auto_trigger_configure_button",
-    selectCustomId: buildConfigRouteId({ action: "channels-autoch-range-select", locale }),
-    selectPlaceholderKey: "commands.config.panel.channels_auto_trigger_range_placeholder",
-  });
+  };
 
   const baseAllowance = getBasePageTextAllowance(input, false);
   const fixedTextLength =
-    measureFormattedPanelTextLength([components[0], ...personaRangeEntry, thresholdTextDisplay]) +
+    measureFormattedPanelTextLength([components[0], channelButtons, thresholdTextDisplay]) +
     measurePanelTextLength(enabledHeader);
   const autoTriggerBudget = Math.max(0, baseAllowance - fixedTextLength);
 
@@ -3785,7 +3699,7 @@ ${localizer(locale, "commands.config.panel.channels_auto_trigger_threshold_descr
       type: ComponentType.TextDisplay,
       content: `${enabledHeader}${renderBoundedChannelRows(locale, enabledRows, autoTriggerBudget, localizer(locale, "commands.config.panel.channels_auto_trigger_none"))}`,
     },
-    ...personaRangeEntry,
+    channelButtons,
     {
       type: ComponentType.TextDisplay,
       content: `**${localizer(locale, "commands.config.panel.channels_auto_trigger_threshold_title")}**
@@ -4467,6 +4381,10 @@ export function buildConfigPanelPayload(input: ConfigPanelRenderInput): ConfigPa
       ],
     };
     components.push(pageSelectorRow);
+  }
+
+  if (input.view?.kind === "persona-pages") {
+    return buildPayload([...components, ...input.view.components], receipt);
   }
 
   if (input.view && input.view.kind === "promote-confirm") {

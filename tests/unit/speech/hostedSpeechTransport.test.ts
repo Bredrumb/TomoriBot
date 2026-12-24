@@ -110,6 +110,21 @@ describe("hosted speech transports", () => {
     expect(payloads[0]).toEqual(payloads[1]);
   });
 
+  it("recognizes Google's transcription safety code without treating a field error as a refusal", async () => {
+    const transport = createGoogleSpeechTransport("google", "fixture-key");
+    for (const [code, kind] of [
+      ["safety", "content_blocked"],
+      ["invalid_argument", "invalid_request"],
+    ] as const) {
+      stubFetch(async () => Response.json({ error: { code, message: "Check safety settings" } }, { status: 400 }));
+      await expect(transport.transcribe(mp3, "gemini-3.5-transcribe", signal(), [])).rejects.toMatchObject({
+        kind,
+        providerStatus: 400,
+        providerCode: kind === "content_blocked" ? "SAFETY" : undefined,
+      });
+    }
+  });
+
   it("treats a voice prompt safety refusal as expected while preserving malformed request incidents", async () => {
     for (const [message, kind, expected] of [
       ["Voice prompt was blocked by safety policies.", "content_blocked", true],

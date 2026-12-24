@@ -13,6 +13,10 @@ Request construction and streaming both happen inside `BaseStreamAdapter.startSt
 this stage covers opening and consuming the response. The adapter uses its provider SDK or fetch
 implementation. Custom endpoints retain the SSRF-guarded fetch path on every retry.
 
+The OpenAI-compatible adapter clears its per-attempt connection timeout when response headers
+arrive. The [tool loop](/architecture/pipelines/tool-loop/01-stream-once/) owns the first-token
+and idle deadlines, so a stream can continue as long as it makes progress.
+
 The adapter wraps responses in `RawStreamChunk` objects with provider identity and metadata.
 The [orchestrator](/architecture/pipelines/provider/04-orchestrator-state-machine/) consumes them
 and calls the same adapter's `processChunk()` for

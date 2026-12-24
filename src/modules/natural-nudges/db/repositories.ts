@@ -33,6 +33,7 @@ import {
   type EnabledIdleNudgeServer,
   type IdleNudgeAvailability,
   type IdleNudgePersonaScopes,
+  type NaturalNudgeCategory,
   type NaturalNudgeFireRow,
   type NaturalNudgeInterest,
   type NaturalNudgeRuntimeState,
@@ -259,25 +260,52 @@ class NaturalNudgeRepository {
     }
   }
 
-  // Disabling an idle nudge drops its persona scope in the same transaction, so re-enabling it starts from the
-  // personas checked then rather than stale ones.
   async saveIdleNudgeAvailability(
     serverId: number,
     idleNudgeKey: string,
-    customIdleNudgeId: number | null,
-    availability: IdleNudgeAvailability,
-  ): Promise<boolean> {
+    category: NaturalNudgeCategory,
+    update: (current: IdleNudgeAvailability) => IdleNudgeAvailability | null,
+  ): Promise<"success" | "unchanged" | "stale" | "write-failed"> {
     try {
-      await sql.transaction(async (tx) => {
-        if (customIdleNudgeId === null) {
-          const disabled = new Set((await this.loadServerConfig(serverId, tx)).disabled_builtin_idle_nudges);
+      return await sql.transaction(async (tx) => {
+        const customId = idleNudgeKey.startsWith(CUSTOM_IDLE_NUDGE_KEY_PREFIX)
+          ? Number(idleNudgeKey.slice(CUSTOM_IDLE_NUDGE_KEY_PREFIX.length))
+          : null;
+        let enabled: boolean;
+        let disabled: Set<string> | undefined;
+        if (customId === null) {
+          const [server] = await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR NO KEY UPDATE`;
+          if (!server) return "stale";
+          disabled = new Set((await this.loadServerConfig(serverId, tx)).disabled_builtin_idle_nudges);
+          enabled = !disabled.has(idleNudgeKey);
+        } else {
+          const [custom] = await tx<{ enabled: boolean }[]>`
+            SELECT enabled FROM server_natural_nudge_custom_idle_nudges
+            WHERE server_id = ${serverId} AND custom_idle_nudge_id = ${customId} AND category = ${category}
+            FOR UPDATE
+          `;
+          if (!custom) return "stale";
+          enabled = custom.enabled;
+        }
+        const [row] = await tx`
+          SELECT idle_nudge_key, persona_ids FROM server_natural_nudge_persona_scopes
+          WHERE server_id = ${serverId} AND idle_nudge_key = ${idleNudgeKey}
+        `;
+        const scope = row ? personaScopeRowSchema.parse(row).persona_ids : null;
+        const availability = update(enabled ? { enabled, scope } : { enabled });
+        if (!availability) return "unchanged";
+        if (disabled && enabled !== availability.enabled) {
           if (availability.enabled) disabled.delete(idleNudgeKey);
           else disabled.add(idleNudgeKey);
-          await this.saveServerConfigOrThrow(serverId, { disabled_builtin_idle_nudges: [...disabled] }, tx);
-        } else {
+          await tx`
+            INSERT INTO server_natural_nudge_configs (server_id, disabled_builtin_idle_nudges)
+            VALUES (${serverId}, ${sql.array([...disabled], "TEXT")})
+            ON CONFLICT (server_id) DO UPDATE SET disabled_builtin_idle_nudges = EXCLUDED.disabled_builtin_idle_nudges
+          `;
+        } else if (customId !== null && enabled !== availability.enabled) {
           await tx`
             UPDATE server_natural_nudge_custom_idle_nudges SET enabled = ${availability.enabled}
-            WHERE server_id = ${serverId} AND custom_idle_nudge_id = ${customIdleNudgeId}
+            WHERE server_id = ${serverId} AND custom_idle_nudge_id = ${customId}
           `;
         }
         if (availability.enabled && availability.scope) {
@@ -292,13 +320,13 @@ class NaturalNudgeRepository {
             WHERE server_id = ${serverId} AND idle_nudge_key = ${idleNudgeKey}
           `;
         }
+        return "success";
       });
-      return true;
     } catch (error) {
       await log.error("Natural Nudges: failed to save idle nudge availability", error, {
         metadata: { serverId, idleNudgeKey },
       });
-      return false;
+      return "write-failed";
     }
   }
 

@@ -741,6 +741,10 @@ const RECEIPT_LOCALE_KEYS = {
     heading: "commands.memories.embedding_credentials_missing_heading",
     detail: "commands.memories.embedding_credentials_missing_detail",
   },
+  embedding_limited: {
+    heading: "commands.memories.embedding_limited_heading",
+    detail: "commands.memories.embedding_limited_detail",
+  },
   embedding_model_missing: {
     heading: "commands.memories.embedding_model_missing_heading",
     detail: "commands.memories.embedding_model_missing_detail",
@@ -901,6 +905,7 @@ const ERROR_RECEIPT_KEYS = new Set<string>([
   "document_duplicate",
   "document_quota",
   "embedding_credentials_missing",
+  "embedding_limited",
   "embedding_model_missing",
   "document_reembed_failed",
   "vectorize_partial_failure",
@@ -1074,6 +1079,7 @@ export const DOCUMENT_RESULT_RECEIPT_KEYS: Record<string, MemoryReceiptKey> = {
   duplicate: "document_duplicate",
   "quota-exceeded": "document_quota",
   "credentials-missing": "embedding_credentials_missing",
+  "embedding-limited": "embedding_limited",
   "model-missing": "embedding_model_missing",
   "nothing-to-reembed": "document_reembed_up_to_date",
   "reembed-failed": "document_reembed_failed",

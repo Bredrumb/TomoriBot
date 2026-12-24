@@ -1,3 +1,11 @@
+import {
+  checkFormPages,
+  checkPageChanges,
+  formPersonas,
+  formButtons,
+  formButton,
+} from "../../helpers/personaFormPages";
+import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { parseConfigPanelRoute } from "@/utils/discord/configPanelCatalog";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -10,7 +18,7 @@ import {
   type ModalSubmitInteraction,
   type StringSelectMenuInteraction,
 } from "discord.js";
-import { CooldownType } from "@/types/db/schema";
+import { CooldownType, type TomoriState } from "@/types/db/schema";
 import {
   buildInitialModerationPanel,
   createModerationInteractionRoute,
@@ -25,7 +33,11 @@ import {
   parseModerationPanelRoute,
   type ModerationPanelRoute,
 } from "@/utils/discord/moderationPanelCatalog";
-import { parseInteractionRoute, type ParsedInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
+import {
+  type GlobalRoutableInteraction,
+  parseInteractionRoute,
+  type ParsedInteractionRoute,
+} from "@/utils/discord/interactions/routeRegistry";
 import { MODERATION_PANEL_RANGE_SIZE } from "@/utils/discord/interactions/panelController";
 import { dispatchGlobalInteraction } from "@/utils/discord/interactions/router";
 import {
@@ -44,7 +56,7 @@ import { moderationOperations, type ModerationScopeData } from "@/utils/moderati
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
-import { createRouteInteraction } from "../../helpers/routeInteraction";
+import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
 
 function serializedPanelProse(markdown: string): string {
   return JSON.stringify(formatPanelProse(markdown)).slice(1, -1);
@@ -85,6 +97,144 @@ function createScopeData(overrides: Partial<ModerationScopeData> = {}): Moderati
 function blacklistIds(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `1234567890123${String(index).padStart(5, "0")}`);
 }
+
+function personaChannelScenario() {
+  const scope = createScopeData();
+  const modals: RawModalPayload[] = [];
+  const saves: { personaId: number; channels: string[] }[] = [];
+  const setPersonas = (rows: TomoriState[]) => {
+    scope.whitelist.personaNames = new Map(rows.map((row) => [Number(row.persona_id), row.persona_nickname]));
+  };
+  setPersonas(formPersonas(40));
+  const newChannel = "222222222222222222";
+  let reads = 0;
+  const route = createModerationInteractionRoute({
+    resolveScope: async () => {
+      reads++;
+      return scope;
+    },
+    showPersonaChannelAddModal: async (_, locale, nonce, personas) => {
+      modals.push(buildPersonaChannelAddModal(locale, nonce, personas));
+    },
+    takePersonaChannelPersonaValue: () => "40",
+    takePersonaChannelChannelValues: () => [newChannel],
+    recordAction: () => {},
+    operations: {
+      ...moderationOperations,
+      replacePersonaChannelWhitelist: async ({ personaId, selectedChannelIds }) => {
+        saves.push({ personaId, channels: [...selectedChannelIds] });
+        return { status: "success", channelIds: [...selectedChannelIds] };
+      },
+    },
+  });
+  return {
+    scope,
+    modals,
+    saves,
+    newChannel,
+    setPersonas,
+    capacity: 25,
+    get reads() {
+      return reads;
+    },
+    openId: buildModerationRouteId({ action: "persona-channel-add-open", locale: "en-US" }),
+    dispatch: (interaction: RouteInteraction) =>
+      route.execute(
+        {} as Client,
+        interaction as unknown as GlobalRoutableInteraction,
+        parsedRoute(interaction.customId),
+      ),
+  };
+}
+
+describe("persona channel pages", () => {
+  it.each([25, 26, 40, 1000])("opens every advertised page for %i personas", async (count) => {
+    const scenario = personaChannelScenario();
+    await checkFormPages(scenario, count);
+    const panel = buildModerationPanelPayload({
+      locale: "en-US",
+      category: "whitelist",
+      whitelistPage: "persona-channels",
+      rangeIndex: 0,
+      data: scenario.scope,
+    });
+    expect(formButton(panel, localizedCopy("en-US", "commands.moderation.add_persona"))).toMatchObject({
+      customId: scenario.openId,
+      disabled: false,
+    });
+  });
+
+  it("revalidates page labels when the roster changes", async () => {
+    await checkPageChanges(personaChannelScenario());
+  });
+
+  it.each([
+    "saved",
+    "denied",
+    "removed",
+  ])("adds a channel to persona 40 only while authorized and present (%s)", async (status) => {
+    const scenario = personaChannelScenario();
+    const oldChannel = "111111111111111111";
+    scenario.scope.whitelist.personaChannels = [
+      { server_id: 1, persona_id: 40, channel_disc_id: oldChannel },
+      { server_id: 1, persona_id: 12, channel_disc_id: "333333333333333333" },
+    ];
+    const picker = createRouteInteraction({ customId: scenario.openId });
+    await scenario.dispatch(picker);
+    expect(scenario.reads).toBe(1);
+    const page = formButton(picker.edits[0], "C");
+    await scenario.dispatch(createRouteInteraction({ customId: page.customId }));
+    expect(scenario.reads).toBe(2);
+    const modal = scenario.modals[0];
+    expect(modal.components[0].component?.options?.some((option) => option.value === "40")).toBe(true);
+    if (status === "removed") scenario.scope.whitelist.personaNames.delete(40);
+    const submission = createRouteInteraction({
+      kind: "modal",
+      customId: modal.custom_id,
+      isManager: status !== "denied",
+      channelCache: new Map([[scenario.newChannel, { name: "cafe", type: ChannelType.GuildText }]]),
+    });
+    await scenario.dispatch(submission);
+    expect(scenario.saves).toEqual(
+      status === "saved" ? [{ personaId: 40, channels: [oldChannel, scenario.newChannel] }] : [],
+    );
+    if (status === "saved") expect(JSON.stringify(submission.edits)).toContain(scenario.openId);
+  });
+
+  it("checks Manage Server before showing the page buttons or opening their forms", async () => {
+    const scenario = personaChannelScenario();
+    const picker = createRouteInteraction({ customId: scenario.openId });
+    await scenario.dispatch(picker);
+    const page = formButton(picker.edits[0], "C");
+    for (const customId of [scenario.openId, page.customId]) {
+      const denied = createRouteInteraction({ customId, isManager: false });
+      await scenario.dispatch(denied);
+      expect(JSON.stringify(denied.replies)).toContain(localizedCopy("en-US", "commands.config.panel.denied_heading"));
+    }
+    expect(scenario.reads).toBe(1);
+    expect(scenario.modals).toHaveLength(0);
+  });
+
+  it("keeps the access menu and returns to Personas on Cancel", async () => {
+    const scenario = personaChannelScenario();
+    const picker = createRouteInteraction({ customId: scenario.openId });
+    await scenario.dispatch(picker);
+    const cancel = formButtons(picker.edits[0]).find(
+      (button) => button.label === localizedCopy("en-US", "general.pagination.cancel"),
+    );
+    if (!cancel) throw new Error("Missing Cancel button");
+    const back = createRouteInteraction({ customId: cancel.customId });
+    await scenario.dispatch(back);
+    expect(JSON.stringify(back.edits)).toContain(scenario.openId);
+    const menu = buildModerationRouteId({ action: "select-page", locale: "en-US" });
+    expect(JSON.stringify(picker.edits)).toContain(menu);
+    const roles = createRouteInteraction({ kind: "string-select", customId: menu, values: ["roles"] });
+    await scenario.dispatch(roles);
+    expect(JSON.stringify(roles.edits)).toContain(
+      buildModerationRouteId({ action: "whitelist-role-add-open", locale: "en-US" }),
+    );
+  });
+});
 
 describe("moderation interaction routes", () => {
   it("acknowledges with deferUpdate and repaints on category switch without writing to database", async () => {
@@ -4426,6 +4576,10 @@ const WIRE_CONTRACT_V1: ReadonlyArray<readonly [string, ModerationPanelRoute]> =
     { action: "whitelist-role-remove-confirm", locale: "en-US", roleId: "123456789012345678" },
   ],
   ["moderation:v2:whitelist-role-remove-cancel:en-US", { action: "whitelist-role-remove-cancel", locale: "en-US" }],
+  [
+    "moderation:v2:persona-channel-add-page:en-US:3:abcd1234",
+    { action: "persona-channel-add-page", locale: "en-US", index: 3, fp: "abcd1234" },
+  ],
   ["moderation:v2:persona-channel-add-open:en-US", { action: "persona-channel-add-open", locale: "en-US" }],
   [
     "moderation:v2:persona-channel-add-submit:en-US:nonce12345678",
@@ -4452,13 +4606,14 @@ function parsedRoute(customId: string) {
   return route;
 }
 
-const ACCEPTED_35_ACTIONS: readonly ModerationPanelRoute["action"][] = [
+const ACCEPTED_ACTIONS: readonly ModerationPanelRoute["action"][] = [
   "category",
   "member-access-open",
   "member-access-submit",
   "model-access-set",
   "page",
   "persona-channel-add-open",
+  "persona-channel-add-page",
   "persona-channel-add-submit",
   "persona-channel-remove-open",
   "persona-channel-remove-submit",
@@ -4500,8 +4655,8 @@ describe("moderation route codec wire contract, exhaustiveness, and producer cov
     expect(buildModerationRouteSegments(expected)).toEqual(customId.split(":").slice(2));
   });
 
-  it("guarantees 35-action exhaustiveness across accepted actions, wire contract, codecs, and route handlers", () => {
-    const sortedAccepted = [...ACCEPTED_35_ACTIONS].sort();
+  it("guarantees exhaustiveness across accepted actions, wire contract, codecs, and route handlers", () => {
+    const sortedAccepted = [...ACCEPTED_ACTIONS].sort();
     const wireActions = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
 
     const fixedCodecActions = Object.keys(MODERATION_ROUTE_CODECS);
@@ -4520,19 +4675,20 @@ describe("moderation route codec wire contract, exhaustiveness, and producer cov
     expect(wireActions).toEqual(sortedAccepted);
     expect(allCodecActions).toEqual(sortedAccepted);
 
-    expect(handlerActions.size).toBe(35);
     expect([...handlerActions].sort()).toEqual(sortedAccepted);
   });
 
   const PRODUCERLESS_ACTIONS = [
-    "page",
     "user-blacklist-remove-prompt",
     "whitelist-channel-remove-prompt",
     "whitelist-role-remove-prompt",
   ] as const;
 
-  function collectPanelSurfaceCustomIds(): string[] {
-    const customIds: string[] = [];
+  async function collectPanelSurfaceCustomIds(): Promise<string[]> {
+    const scenario = personaChannelScenario();
+    const picker = createRouteInteraction({ customId: scenario.openId });
+    await scenario.dispatch(picker);
+    const customIds = formButtons(picker.edits[0]).map((button) => button.customId);
 
     customIds.push(
       buildMemberAccessModal(
@@ -4757,8 +4913,8 @@ describe("moderation route codec wire contract, exhaustiveness, and producer cov
     return producedActions;
   }
 
-  it("routes every control through the moderation or config codec", () => {
-    const customIds = collectPanelSurfaceCustomIds();
+  it("routes every control through the moderation or config codec", async () => {
+    const customIds = await collectPanelSurfaceCustomIds();
 
     let routable = 0;
     for (const id of customIds) {
@@ -4774,19 +4930,19 @@ describe("moderation route codec wire contract, exhaustiveness, and producer cov
     expect(routable).toBeGreaterThan(0);
   });
 
-  it("leaves the compatibility actions without a rendered producer", () => {
-    const producedActions = collectedProducedActions(collectPanelSurfaceCustomIds());
+  it("leaves the compatibility actions without a rendered producer", async () => {
+    const producedActions = collectedProducedActions(await collectPanelSurfaceCustomIds());
 
     for (const producerless of PRODUCERLESS_ACTIONS) {
       expect(producedActions.has(producerless)).toBe(false);
     }
   });
 
-  it("unions the rendered producers and the compatibility allowlist to every accepted action", () => {
-    const producedActions = collectedProducedActions(collectPanelSurfaceCustomIds());
+  it("unions the rendered producers and the compatibility allowlist to every accepted action", async () => {
+    const producedActions = collectedProducedActions(await collectPanelSurfaceCustomIds());
 
     const unionedActions = [...new Set([...producedActions, ...PRODUCERLESS_ACTIONS])].sort();
-    expect(unionedActions).toEqual([...ACCEPTED_35_ACTIONS].sort());
+    expect(unionedActions).toEqual([...ACCEPTED_ACTIONS].sort());
   });
 
   it("enforces exact 97-character bound for the maximum persona-block removal route and all IDs under 100", () => {

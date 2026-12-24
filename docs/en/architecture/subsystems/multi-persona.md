@@ -67,6 +67,13 @@ Because official character presets include the shared base name (`tomori`), poin
 
 This deduplication runs at read time, so routing remains consistent across imports, materialization, and preset updates.
 
+### Generation persona selection
+
+`/generate scene` and automatic `/generate image` encode persona suggestions with a prefix longer
+than the nickname limit. The command resolves a selected suggestion by ID and typed text by
+nickname, including numeric nicknames. If the selected ID is unavailable, the command refuses
+privately. Both forms recheck the resolved IDs against the eligible personas on submission.
+
 ### Turn queuing and cascade limits
 
 When an incoming message triggers multiple personas:

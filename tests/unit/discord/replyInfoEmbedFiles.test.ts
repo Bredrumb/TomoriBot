@@ -6,7 +6,11 @@ import {
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
 } from "discord.js";
-import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/ui/interactionCore";
+import {
+  promptWithUnacknowledgedConfirmation,
+  replyInfoEmbed,
+  replyWithCommandError,
+} from "@/utils/discord/ui/interactionCore";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
@@ -51,6 +55,41 @@ it("logs a private command error without replacing an existing reply", async () 
     expect(warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice")).toHaveLength(1);
   } finally {
     warnings.mockRestore();
+  }
+});
+
+it("ends an expired modal confirmation without retrying or logging an incident", async () => {
+  const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+  const errors = spyOn(log, "error").mockResolvedValue(undefined);
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
+  const { interaction } = makeFakeInteraction({
+    reply: async () => {
+      throw expired;
+    },
+  });
+  const send = spyOn(interaction, "reply");
+  try {
+    const result = await promptWithUnacknowledgedConfirmation(
+      interaction as unknown as ModalSubmitInteraction,
+      "en-US",
+      {
+        embedTitleKey: "commands.scheduled-task.edit.confirm_title",
+        embedDescriptionKey: "commands.scheduled-task.edit.confirm_details",
+        continueLabelKey: "general.confirm",
+        cancelLabelKey: "general.pagination.cancel",
+        continueCustomId: "confirm",
+        cancelCustomId: "cancel",
+        useComponentsV2: true,
+      },
+    );
+    expect(result.outcome).toBe("timeout");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(errors).not.toHaveBeenCalled();
+    expect(warnings.mock.calls.some((call) => call[1] === expired && call[3]?.retain)).toBe(true);
+  } finally {
+    send.mockRestore();
+    warnings.mockRestore();
+    errors.mockRestore();
   }
 });
 

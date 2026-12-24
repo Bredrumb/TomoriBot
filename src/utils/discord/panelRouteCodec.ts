@@ -13,6 +13,16 @@ export interface RouteCodec<TRoute extends Record<string, unknown> = Record<stri
   fields: readonly RouteFieldCodec<keyof TRoute & string, unknown>[];
 }
 
+export type PersonaPageTarget = {
+  index: number;
+  fp?: string;
+};
+
+export const personaPageFields = [
+  { key: "index", encode: String, decode: parseNonNegativeInt },
+  { key: "fp", optional: true, encode: String, decode: (value) => (/^[A-Za-z0-9_-]{8}$/.test(value) ? value : null) },
+] as const satisfies readonly RouteFieldCodec<keyof PersonaPageTarget>[];
+
 export function parsePositiveId(value: string | undefined): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
   const parsed = Number(value);

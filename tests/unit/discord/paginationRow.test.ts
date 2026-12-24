@@ -10,6 +10,16 @@ import { parseInteractionRoute } from "@/utils/discord/interactions/routeRegistr
 import { buildPaginationRow, type PaginationRouteSegments } from "@/utils/discord/ui/panel";
 import { buildModerationPanelPayload } from "@/utils/discord/ui/moderationPanel";
 import type { ModerationScopeData } from "@/utils/moderation/moderationOperations";
+import { PrivacyLevel } from "@/types/db/schema";
+import type { ComponentsV2MessagePayload } from "@/utils/discord/ui/componentsV2Limits";
+import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
+import { buildMemoriesPanelPayload } from "@/utils/discord/ui/memoriesPanel";
+import { buildPersonalConfigPanelPayload } from "@/utils/discord/ui/personalConfigPanel";
+import { buildPersonalMemoriesPanelPayload } from "@/utils/discord/ui/personalMemoriesPanel";
+import { dashboardPayload } from "@/utils/metrics/status/statusPageRenderer";
+import { createPersona, createUserRow } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
+import { expectSafePanelPayload } from "../../helpers/panelLimits";
 import { initializeLocalizer } from "@/utils/text/localizer";
 
 beforeAll(async () => initializeLocalizer());
@@ -231,4 +241,122 @@ describe("moderation pagination wiring", () => {
     expect(lastPage).toContain("> <@user-11>");
     expect(lastPage).toContain("moderation:v2:range:en-US:user-blacklist:none:0");
   });
+});
+
+it.each([40, 200])("reaches every one of %i personas across panel pages", (count) => {
+  const personas = Array.from({ length: count }, (_, i) =>
+    createPersona({
+      persona_id: i + 1,
+      persona_lineage_id: 1000 + i,
+      persona_nickname: `Rose ${i + 1}`,
+      is_alter: i > 0,
+    }),
+  );
+  const ids = personas.map((persona) => String(persona.persona_id));
+  const lineages = personas.map((persona) => String(persona.persona_lineage_id));
+  const locale = "en-US";
+  const common = { locale, personas, readStatus: "fresh" } as const;
+
+  function check(label: string, expected: string[], render: (page: number) => ComponentsV2MessagePayload) {
+    const seen: string[] = [];
+    for (let page = 0; page < Math.ceil(count / 25); page++) {
+      const payload = render(page);
+      let canAdvance = false;
+      expectSafePanelPayload(payload, `${label} page ${page}`);
+      for (const container of payload.components) {
+        if (!("components" in container)) continue;
+        for (const row of container.components) {
+          if (!("components" in row) || row.type !== ComponentType.ActionRow) continue;
+          for (const control of row.components) {
+            if ("options" in control && control.customId.includes("persona-select:")) {
+              expect(control.disabled).not.toBe(true);
+              seen.push(...control.options.map(({ value }) => value));
+            }
+            if (
+              "label" in control &&
+              "customId" in control &&
+              "disabled" in control &&
+              control.customId?.includes("persona-page:")
+            ) {
+              if (control.label === localizedCopy(locale, "general.pagination.next")) canAdvance = !control.disabled;
+            }
+          }
+        }
+      }
+      expect(canAdvance, `${label} page ${page}`).toBe(seen.length < count);
+    }
+    expect(seen, label).toEqual(expected);
+  }
+
+  check("config", ids, (page) =>
+    buildConfigPanelPayload({
+      ...common,
+      actor: { workspaceKind: "guild", isManager: true },
+      category: "persona",
+      page: "general",
+      selectedPersonaId: 1,
+      personaSelectStart: page * 25,
+    }),
+  );
+  check("status", ids, (page) =>
+    dashboardPayload(
+      "status-test",
+      locale,
+      [
+        {
+          id: "persona",
+          labelKey: "commands.status.scope_choice_persona",
+          pages: [
+            {
+              titleKey: "commands.status.persona_page1_title",
+              titleVars: { persona_name: personas[0].persona_nickname },
+              fields: [],
+            },
+          ],
+        },
+      ],
+      "persona",
+      0,
+      false,
+      { personas, selectedPersonaId: 1, personaSelectStart: page * 25 },
+    ),
+  );
+  for (const category of ["memories", "lorebooks", "documents", "stm"] as const) {
+    check(category, category === "memories" || category === "lorebooks" ? lineages : ids, (personaRangeIndex) =>
+      buildMemoriesPanelPayload({
+        ...common,
+        category,
+        selectedLineageId: 1000,
+        selectedDocumentPersonaId: 1,
+        memories: [],
+        canManage: true,
+        stmView: { personaId: 1, channelId: null, stmCategories: [] },
+        page: { kind: category === "documents" || category === "lorebooks" ? category : "main", personaRangeIndex },
+      }),
+    );
+  }
+  check("personal config", lineages, (personaRangeIndex) =>
+    buildPersonalConfigPanelPayload({
+      ...common,
+      category: "profile",
+      page: "persona",
+      user: createUserRow(),
+      resolvedNickname: "Iris",
+      guildId: "guild-123",
+      memoryCount: 0,
+      stmCount: 0,
+      personaRangeIndex,
+    }),
+  );
+  check("personal memories", lineages, (personaRangeIndex) =>
+    buildPersonalMemoriesPanelPayload({
+      ...common,
+      category: "persona",
+      selectedLineageId: 1000,
+      memories: [],
+      stmCount: 0,
+      privacyLevel: PrivacyLevel.MINIMAL,
+      page: { kind: "main", personaRangeIndex },
+    }),
+  );
 });

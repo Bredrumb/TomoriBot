@@ -1,3 +1,5 @@
+import { checkFormPages, checkPageChanges, formPersonas, formButton } from "../../helpers/personaFormPages";
+import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { humanizerSettingsFromDegree, pickHumanizerSettings } from "@/constants/humanizer";
 import { type HumanizerCheckboxGroup, humanizerCheckboxFieldName } from "@/utils/discord/humanizerOptions";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
@@ -127,7 +129,7 @@ interface Harness {
   scope: ConfigScope;
   readonly edits: unknown[];
   readonly replies: unknown[];
-  modals: unknown[];
+  modals: RawModalPayload[];
   deferredAtWrite: boolean[];
   telemetry: string[];
   selectValues: Map<string, Map<string, string>>;
@@ -348,7 +350,10 @@ const D9_WIRE_CONTRACT: ReadonlyArray<readonly [string, Parameters<typeof buildC
     { action: "behavior-timezone-submit", locale: "en-US", nonce: "nonce1234567" },
   ],
   ["config:v2:beh-random-add-open:en-US", { action: "behavior-random-add-open", locale: "en-US" }],
-  ["config:v2:beh-random-add-range:en-US", { action: "behavior-random-add-range-select", locale: "en-US" }],
+  [
+    "config:v2:behavior-random-add-page-open:en-US:2:abcd1234",
+    { action: "behavior-random-add-page-open", locale: "en-US", index: 2, fp: "abcd1234" },
+  ],
   [
     "config:v2:beh-random-add-sub:en-US:nonce1234567",
     { action: "behavior-random-add-submit", locale: "en-US", nonce: "nonce1234567" },
@@ -527,7 +532,7 @@ describe("config Behavior routes", () => {
       "behavior-timezone-open": { wireToken: "beh-timezone-open", fields: [] },
       "behavior-timezone-submit": { wireToken: "beh-timezone-sub", fields: ["nonce"] },
       "behavior-random-add-open": { wireToken: "beh-random-add-open", fields: [] },
-      "behavior-random-add-range-select": { wireToken: "beh-random-add-range", fields: [] },
+      "behavior-random-add-page-open": { wireToken: "behavior-random-add-page-open", fields: ["index", "fp"] },
       "behavior-random-add-submit": { wireToken: "beh-random-add-sub", fields: ["nonce"] },
       "behavior-random-remove-open": { wireToken: "beh-random-rem-open", fields: ["start"] },
       "behavior-random-remove-select": { wireToken: "beh-random-rem-select", fields: [] },
@@ -639,36 +644,34 @@ describe("config Behavior routes", () => {
     );
   });
 
-  it("opens the Random Trigger Add modal on the persona page its range entry names", async () => {
-    // A roster past one page is reachable only through the range select, so the start the option
-    // carries has to reach the builder: otherwise every range would reopen page one.
-    const personas = Array.from({ length: 60 }, (_unused, index) => ({
-      ...makeState(),
-      persona_id: index + 1,
-      persona_nickname: `Persona ${index + 1}`,
-      is_alter: index !== 0,
-    }));
-    const harness = makeHarness(true);
-    harness.scope.personas = personas;
-    await dispatch(
-      harness,
-      makeInteraction(harness, buildConfigRouteId({ action: "behavior-random-add-range-select", locale: "en-US" }), {
-        kind: "select",
-        values: ["24"],
-      }),
-    );
-    expect(harness.modals).toHaveLength(1);
-    const personaWrapper = (harness.modals[0] as { components: unknown[] }).components[1] as
-      | { component?: { options?: Array<{ value: string }> } }
-      | undefined;
-    const options = personaWrapper?.component?.options ?? [];
-    expect(options[0]?.value).toBe("random");
-    expect(options).toHaveLength(25);
-    const values = options.map((option) => option.value);
-    expect(values).toContain("25");
-    expect(values).toContain("48");
-    expect(values).not.toContain("1");
-    expect(values).not.toContain("49");
+  function randomScenario(harness: Harness) {
+    return {
+      openId: buildConfigRouteId({ action: "behavior-random-add-open", locale: "en-US" }),
+      capacity: 24,
+      modals: harness.modals,
+      setPersonas: (rows: TomoriState[]) => {
+        harness.scope.personas = rows;
+      },
+      dispatch: (interaction: RouteInteraction) => dispatch(harness, interaction),
+    };
+  }
+
+  it.each([24, 25, 40, 1000])("opens each random trigger page for %i personas", async (count) => {
+    const triggerCount = spyOn(serverScheduleRepository, "getServerTriggerCount").mockResolvedValue(0);
+    try {
+      await checkFormPages(randomScenario(makeHarness()), count);
+    } finally {
+      triggerCount.mockRestore();
+    }
+  });
+
+  it("checks random trigger page labels after a roster change", async () => {
+    const triggerCount = spyOn(serverScheduleRepository, "getServerTriggerCount").mockResolvedValue(0);
+    try {
+      await checkPageChanges(randomScenario(makeHarness()));
+    } finally {
+      triggerCount.mockRestore();
+    }
   });
 
   it("acknowledges before a permitted DM General write", async () => {
@@ -1347,6 +1350,7 @@ describe("config Behavior routes", () => {
 
   it("preserves random-trigger fields while updating the existing persona/channel identity", async () => {
     const harness = makeHarness(true);
+    harness.scope.personas = formPersonas(40);
     const nonce = "nonce1234567";
     const fields = {
       [buildConfigModalFieldId(BEHAVIOR_RANDOM_SETTINGS_FIELD, nonce)]: "6,35,2,4,3",
@@ -1355,24 +1359,25 @@ describe("config Behavior routes", () => {
     harness.dependencies.takeChannelSelectValues = (_interactionId, fieldId) =>
       fieldId === buildConfigModalFieldId(BEHAVIOR_RANDOM_CHANNEL_FIELD, nonce) ? ["channel-1"] : undefined;
     harness.dependencies.takeSelectValue = (_interactionId, fieldId) =>
-      fieldId === buildConfigModalFieldId(BEHAVIOR_RANDOM_PERSONA_FIELD, nonce) ? "55" : undefined;
+      fieldId === buildConfigModalFieldId(BEHAVIOR_RANDOM_PERSONA_FIELD, nonce) ? "40" : undefined;
     harness.dependencies.takeCheckboxValues = () => ["yes"];
-    const existing = makeRandomTrigger();
+    const existing = { ...makeRandomTrigger(), persona_id: 40 };
     const count = spyOn(serverScheduleRepository, "getServerTriggerCount").mockResolvedValue(1);
     const lookup = spyOn(serverScheduleRepository, "getTriggerByPersonaAndChannel").mockResolvedValue(existing);
     const upsert = spyOn(serverScheduleRepository, "upsertTrigger").mockResolvedValue(existing);
-    await dispatch(
-      harness,
-      makeInteraction(harness, buildConfigRouteId({ action: "behavior-random-add-submit", locale: "en-US", nonce }), {
-        kind: "modal",
-        fields,
-      }),
-    );
-    expect(lookup).toHaveBeenCalledWith(9, "channel-1", 55);
+    const openId = randomScenario(harness).openId;
+    await dispatch(harness, makeInteraction(harness, openId));
+    const page = formButton(harness.edits.at(-1), "C");
+    await dispatch(harness, makeInteraction(harness, page.customId));
+    const modal = harness.modals[0];
+    expect(modal.components[1].component?.options?.some((option) => option.value === "40")).toBe(true);
+    await dispatch(harness, makeInteraction(harness, modal.custom_id, { kind: "modal", fields }));
+    expect(JSON.stringify(harness.edits.at(-1))).toContain(openId);
+    expect(lookup).toHaveBeenCalledWith(9, "channel-1", 40);
     expect(upsert).toHaveBeenCalledWith(9, {
       serverId: 9,
       channelDiscId: "channel-1",
-      personaId: 55,
+      personaId: 40,
       timerHours: 6,
       chancePercent: 35,
       randomOffsetRange: 2,

@@ -146,8 +146,6 @@ Mình có các tính năng tích hợp sẵn để giúp giảm chi phí từ ng
         setting_snapshot_description: `Bố cục vuông cân đối cho khoảnh khắc hiện tại`,
         setting_vertical_label: `Hình nền điện thoại`,
         setting_vertical_description: `Khung hình dọc cao với bóng dáng rõ nét hơn`,
-        persona_label: `Persona người gửi`,
-        persona_description: `Chọn persona sẽ đăng hình ảnh được tạo`,
       },
     },
   },

@@ -5,6 +5,7 @@ import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
 import { normalizeProviderUsage } from "@/utils/text/tokenEstimate";
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
+import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
 import { callOpenRouterDecisions } from "@/providers/openrouter/openrouterDecisions";
 import type { ProviderDecisionRequest, DecisionResult, SupportsDecisions } from "@/types/provider/featureInterfaces";
 
@@ -303,7 +304,11 @@ export class OpenrouterProvider
         typeof err?.statusCode === "number" && typeof err.body === "string" && err.headers instanceof Headers
           ? readOpenRouterLimitError(err.statusCode, err.headers, err.body)
           : null;
-      if (limit) throw new Error(`OpenRouter embedding request failed: HTTP ${err.statusCode}`, { cause: limit });
+      if (limit) {
+        throw Object.assign(new Error(`OpenRouter embedding request failed: HTTP ${limit.status}`, { cause: limit }), {
+          responseBody: redactProviderDetail(err.body, request.apiKey),
+        });
+      }
 
       if (err.name === "ResponseValidationError" && err.rawValue?.error) {
         const orError = err.rawValue.error;

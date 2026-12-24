@@ -19,6 +19,8 @@ import {
 } from "@/utils/discord/channelChecklistManager";
 import {
   repaint,
+  resolveSelectedPersona,
+  selectConfigPersonaPage,
   staleReceipt,
   type ConfigRepaintOptions,
   type ConfigChannelsView,
@@ -76,10 +78,10 @@ import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 export const CONFIG_CHANNEL_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "channels-log-open",
   "channels-welcome-open",
-  "channels-welcome-range-select",
+  "channels-welcome-page-open",
   "channels-autoch-manage-open",
   "channels-autoch-configure-open",
-  "channels-autoch-range-select",
+  "channels-autoch-page-open",
   "channels-autoch-threshold-open",
   "channels-private-manage-open",
   "channels-rp-manage-open",
@@ -90,11 +92,7 @@ export const CONFIG_CHANNEL_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["actio
   "channels-overrides-text-model-range-select",
 ]);
 
-// Range triggers use selects rather than buttons so the page index rides the option value, keeping the route id under
-// Discord's customId limit.
 export const CONFIG_CHANNEL_SELECT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
-  "channels-welcome-range-select",
-  "channels-autoch-range-select",
   "channels-overrides-text-model-range-select",
 ]);
 
@@ -143,12 +141,6 @@ const CHANNEL_OVERRIDE_TYPES = new Set<ChannelOverrideChannelTarget["type"]>([
   ChannelType.PrivateThread,
   ChannelType.AnnouncementThread,
 ]);
-
-function personaRangeStart(interaction: GlobalRoutableInteraction): number {
-  if (!interaction.isStringSelectMenu()) return 0;
-  const start = Number.parseInt(interaction.values[0] ?? "", 10);
-  return Number.isInteger(start) && start >= 0 ? start : 0;
-}
 
 function modal(interaction: GlobalRoutableInteraction): ModalSubmitInteraction {
   return interaction as ModalSubmitInteraction;
@@ -1711,16 +1703,24 @@ export async function handleConfigChannelModalOpen(
     }
   } else if (route.action === "channels-log-open") {
     await dependencies.showModal(interaction, buildConfigLogChannelModal(route.locale, nonce));
-  } else if (route.action === "channels-welcome-open" || route.action === "channels-welcome-range-select") {
+  } else if (route.action === "channels-welcome-open" || route.action === "channels-welcome-page-open") {
+    const personas = await selectConfigPersonaPage(
+      interaction,
+      scope,
+      dependencies,
+      route.locale,
+      "channels-welcome-page-open",
+      "index" in route ? route : undefined,
+    );
+    if (!personas) return true;
     await dependencies.showModal(
       interaction,
       buildConfigWelcomeModal(
         route.locale,
         nonce,
-        scope.personas,
+        personas,
         state.config.welcome_prompt ?? null,
         state.config.welcome_persona_id ?? null,
-        personaRangeStart(interaction),
       ),
     );
   } else if (route.action === "channels-autoch-manage-open") {
@@ -1751,7 +1751,16 @@ export async function handleConfigChannelModalOpen(
         selectedIds,
       ),
     );
-  } else if (route.action === "channels-autoch-configure-open" || route.action === "channels-autoch-range-select") {
+  } else if (route.action === "channels-autoch-configure-open" || route.action === "channels-autoch-page-open") {
+    const personas = await selectConfigPersonaPage(
+      interaction,
+      scope,
+      dependencies,
+      route.locale,
+      "channels-autoch-page-open",
+      "index" in route ? route : undefined,
+    );
+    if (!personas) return true;
     const channelsView = await dependencies.loadChannelsView(interaction);
     if (channelsView.availableTextChannels.length === 0) {
       await replyPanelReceipt(interaction, {
@@ -1763,7 +1772,7 @@ export async function handleConfigChannelModalOpen(
     }
     // Its persona select carries no Random entry, so an empty roster would build a zero-option
     // select and Discord would reject the whole modal rather than the one control.
-    if (scope.personas.length === 0) {
+    if (personas.length === 0) {
       await replyPanelReceipt(interaction, {
         tone: "info",
         heading: localizer(route.locale, "general.panel_notice.empty_heading"),
@@ -1777,11 +1786,10 @@ export async function handleConfigChannelModalOpen(
         route.locale,
         nonce,
         autoTriggerFingerprint(state, channelsView.availableTextChannels),
-        scope.personas,
+        personas,
         null,
         false,
-        null,
-        personaRangeStart(interaction),
+        resolveSelectedPersona(scope.personas, null)?.persona_id,
       ),
     );
   } else if (route.action === "channels-autoch-threshold-open") {

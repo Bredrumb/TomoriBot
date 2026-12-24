@@ -36,7 +36,12 @@ import { getLastDbError } from "@/utils/cache/tomoriStateCache";
 import type { AddressingStyle } from "@/types/personaNaming";
 import type { ConditioningGroup } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import type { PersonaStmView } from "@/utils/discord/ui/personaStm";
-import type { ConfigCategory, ConfigModelCapability, ConfigPage } from "@/utils/discord/configPanelCatalog";
+import {
+  buildConfigRouteId,
+  type ConfigCategory,
+  type ConfigModelCapability,
+  type ConfigPage,
+} from "@/utils/discord/configPanelCatalog";
 import type {
   BlocklistChannelTarget,
   ChannelOverrideChannelTarget,
@@ -82,6 +87,14 @@ import {
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { type PersonaPanelAvatarData, withPersonaPanelAvatar } from "@/utils/discord/personaPanelAvatar";
 import type { PersonaPanelCharacterReferenceData } from "@/utils/discord/personaPanelCharacterReference";
+import { resolvePersonaFormPage } from "@/utils/discord/ui/personaFormPages";
+import type { PersonaPageTarget } from "@/utils/discord/panelRouteCodec";
+import {
+  selectablePersonas,
+  SELECT_OPTION_LIMIT,
+  WELCOME_PERSONA_PAGE_SIZE,
+} from "@/utils/discord/ui/configChannelModals";
+import { RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE } from "@/utils/discord/ui/configBehaviorModals";
 import { buildConfigPanelPayload, type ConfigPanelView } from "@/utils/discord/ui/configPanel";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { buildPanelContainer } from "@/utils/discord/ui/panel";
@@ -523,13 +536,70 @@ export interface ConfigRepaintOptions {
   dependencies: ConfigRouteDependencies;
 }
 
+const PERSONA_FORMS = {
+  "channels-welcome-page-open": {
+    category: "channels",
+    page: "destinations",
+    pageSize: WELCOME_PERSONA_PAGE_SIZE,
+    questionKey: "commands.config.panel.welcome_persona_question",
+  },
+  "channels-autoch-page-open": {
+    category: "channels",
+    page: "auto-trigger",
+    pageSize: SELECT_OPTION_LIMIT,
+    questionKey: "commands.config.panel.auto_trigger_persona_question",
+  },
+  "behavior-random-add-page-open": {
+    category: "behavior",
+    page: "trigger",
+    pageSize: RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE,
+    questionKey: "commands.config.panel.random_trigger_persona_question",
+  },
+} as const;
+
+export async function selectConfigPersonaPage(
+  interaction: GlobalRoutableInteraction,
+  scope: ConfigScope,
+  dependencies: ConfigRouteDependencies,
+  locale: string,
+  action: keyof typeof PERSONA_FORMS,
+  target?: PersonaPageTarget,
+): Promise<readonly TomoriState[] | null> {
+  const { category, page, pageSize, questionKey } = PERSONA_FORMS[action];
+  const result = resolvePersonaFormPage({
+    locale,
+    personas: selectablePersonas(scope.personas),
+    pageSize,
+    questionKey,
+    target,
+    pageId: (choice) => buildConfigRouteId({ action, locale, ...choice }),
+    cancelId: buildConfigRouteId({ action: "retry", locale, category, page }),
+  });
+  if (result.kind === "form") return result.personas;
+
+  await interaction.deferUpdate();
+  await repaint(interaction, {
+    locale,
+    scope,
+    dependencies,
+    category,
+    page,
+    selectedPersonaId: null,
+    view: result.components ? { kind: "persona-pages", components: result.components } : undefined,
+    receipt: result.stale ? staleReceipt(locale) : undefined,
+  });
+  return null;
+}
+
 export async function repaint(
   interaction: GlobalRoutableInteraction | ChatInputCommandInteraction,
   options: ConfigRepaintOptions,
 ): Promise<void> {
   const { locale, scope, category, page, selectedPersonaId, dependencies } = options;
 
+  const choosingPersona = options.view?.kind === "persona-pages";
   const accessRead =
+    !choosingPersona &&
     scope.guildId &&
     scope.internalServerId &&
     scope.actor.isManager &&
@@ -722,7 +792,7 @@ export async function repaint(
   }
 
   let channelsView = options.channelsView;
-  if (category === "channels" && !channelsView) {
+  if (!choosingPersona && category === "channels" && !channelsView) {
     channelsView = await dependencies.loadChannelsView(
       interaction,
       page === "overrides" ? (options.channelsSelectedChannelId ?? undefined) : undefined,
@@ -730,6 +800,7 @@ export async function repaint(
   }
 
   if (
+    !choosingPersona &&
     ((category === "behavior" && page !== "trigger-access") ||
       (category === "plugins" && page === "context-additions")) &&
     !behaviorView

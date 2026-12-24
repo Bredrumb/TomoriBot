@@ -184,6 +184,8 @@ export default {
     document_quota_detail: `Your document-processing quota is currently exhausted.`,
     embedding_credentials_missing_heading: `Embedding Credentials Missing`,
     embedding_credentials_missing_detail: `Configure an embedding provider before continuing.`,
+    embedding_limited_heading: `Embedding provider limit reached`,
+    embedding_limited_detail: `No changes were saved. Try again later or check the provider's spending limits and available credits.`,
     embedding_model_missing_heading: `Embedding Model Missing`,
     embedding_model_missing_detail: `Configure an embedding model before continuing.`,
     lorebooks_title: `[Lorebooks](https://docs.tomoribot.app/en/features/knowledge/memory/lorebooks/)`,

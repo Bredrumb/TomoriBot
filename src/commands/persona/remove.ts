@@ -8,7 +8,6 @@ import { MessageFlags } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
 import { replyInfoEmbed } from "../../utils/discord/interactionHelper";
-import { invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
 import type { TomoriState, UserRow } from "../../types/db/schema";
 import { personaRepository } from "@/utils/db/repositories";
 import { deletePersonaAvatarFromStorage } from "../../utils/storage/avatarStorage";
@@ -124,8 +123,6 @@ export async function execute(
     if (personaToRemove.webhook_avatar_url) {
       await deletePersonaAvatarFromStorage(personaToRemove.webhook_avatar_url);
     }
-
-    invalidateTomoriStateCache(interaction.guild.id);
 
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.persona.remove.success_title",

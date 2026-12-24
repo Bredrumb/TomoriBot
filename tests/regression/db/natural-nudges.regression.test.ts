@@ -11,6 +11,7 @@ import {
 import { loadLatestPersonaAgenda } from "@/modules/natural-nudges/runtime/agendas";
 import {
   defaultServerNaturalNudgeConfig,
+  type IdleNudgeAvailability,
   PERSONA_AUTHORED_IDLE_NUDGE_ID_PATTERN,
   type PersonaAuthoredIdleNudge,
 } from "@/modules/natural-nudges/db/types";
@@ -32,6 +33,7 @@ import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import { cache } from "@/utils/cache/tomoriStateCacheStore";
 import { getShortTermMemoriesForUser } from "@/utils/cache/shortTermMemoryCache";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
+import { createCustomIdleNudge } from "../../helpers/fixtures";
 import { cleanupFixtures, FIXTURE_IDS, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
@@ -1268,6 +1270,42 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
     expect(await naturalNudgeRepository.listCustomIdleNudges(refs.serverId)).toHaveLength(0);
   });
 
+  it("merges concurrent edits to separate availability pages for built-in and custom nudges", async () => {
+    const rows = await testSql<{ persona_id: number }[]>`
+      INSERT INTO personas (server_id, persona_nickname, is_alter)
+      SELECT ${otherServerId}, CASE WHEN n = 51 THEN 'Zed' ELSE 'Aster ' || n END, n > 1
+      FROM generate_series(1, 51) n ORDER BY n
+      RETURNING persona_id
+    `;
+    const ids = rows.map((row) => row.persona_id);
+    const custom = await naturalNudgeRepository.insertCustomIdleNudge(
+      otherServerId,
+      createCustomIdleNudge({ server_id: otherServerId, category: "ping_user" }),
+      25,
+    );
+    if (typeof custom !== "number") throw new Error("Custom idle nudge fixture was not inserted");
+    try {
+      for (const key of ["ping_user.check_in", `custom:${custom}`]) {
+        const save = (page: number[], checked: number[]) =>
+          nudgeStudioOperations.setIdleNudgeAvailability(otherServerId, "ping_user", key, ids, page, new Set(checked));
+        const first = ids.slice(0, 50);
+        const second = ids.slice(50);
+        expect(await Promise.all([save(first, first.slice(1)), save(second, [])])).toEqual(["success", "success"]);
+        expect((await naturalNudgeRepository.loadPersonaScopes(otherServerId)).get(key)).toEqual(first.slice(1));
+        expect(await Promise.all([save(first, first), save(second, second)])).toEqual(["success", "success"]);
+        expect((await naturalNudgeRepository.loadPersonaScopes(otherServerId)).has(key)).toBe(false);
+        expect(await save(second, second)).toBe("unchanged");
+        expect(await Promise.all([save(first, []), save(second, [])])).toEqual(["success", "success"]);
+        expect(await save(first, [])).toBe("unchanged");
+        expect(await Promise.all([save(first, first), save(second, second)])).toEqual(["success", "success"]);
+        expect((await naturalNudgeRepository.loadPersonaScopes(otherServerId)).has(key)).toBe(false);
+      }
+    } finally {
+      await naturalNudgeRepository.deleteCustomIdleNudges(otherServerId, [custom]);
+      await testSql`DELETE FROM personas WHERE server_id = ${otherServerId} AND persona_id = ANY(${testSql.array(ids, "INT")})`;
+    }
+  });
+
   it("saves built-in and custom availability, and removes only the named custom idle nudges", async () => {
     const idleNudge = {
       category: "ping_user" as const,
@@ -1283,13 +1321,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
     if (typeof first !== "number" || typeof second !== "number")
       throw new Error("Custom idle nudge fixtures were not inserted");
 
-    const off = { enabled: false } as const;
-    expect(await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, "ping_user.check_in", null, off)).toBe(
-      true,
-    );
-    expect(await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, `custom:${first}`, first, off)).toBe(
-      true,
-    );
+    const off = () => ({ enabled: false }) as const;
+    expect(
+      await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, "ping_user.check_in", "ping_user", off),
+    ).toBe("success");
+    expect(
+      await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, `custom:${first}`, "ping_user", off),
+    ).toBe("success");
     expect((await naturalNudgeRepository.loadServerConfig(refs.serverId)).disabled_builtin_idle_nudges).toEqual([
       "ping_user.check_in",
     ]);
@@ -1303,6 +1341,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
     ]);
 
     expect(await naturalNudgeRepository.deleteCustomIdleNudges(refs.serverId, [first, 999_999])).toBe(1);
+    expect(
+      await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, `custom:${first}`, "ping_user", off),
+    ).toBe("stale");
     expect(
       (await naturalNudgeRepository.listCustomIdleNudges(refs.serverId)).map((row) => row.custom_idle_nudge_id),
     ).toEqual([second]);
@@ -1325,25 +1366,19 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
       const id = await naturalNudgeRepository.insertCustomIdleNudge(refs.serverId, idleNudge, 25);
       if (typeof id !== "number") throw new Error("Custom idle nudge fixture was not inserted");
       expect(
-        await naturalNudgeRepository.saveIdleNudgeAvailability(
-          refs.serverId,
-          `custom:${id}`,
-          id,
+        await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, `custom:${id}`, "start_topic", () =>
           scoped(refs.personaId),
         ),
-      ).toBe(true);
+      ).toBe("success");
       return id;
     };
     const scopedKeys = async () => [...(await naturalNudgeRepository.loadPersonaScopes(refs.serverId)).keys()].sort();
 
     expect(
-      await naturalNudgeRepository.saveIdleNudgeAvailability(
-        refs.serverId,
-        "start_topic.hot_take",
-        null,
+      await naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, "start_topic.hot_take", "start_topic", () =>
         scoped(refs.personaId, otherPersonaId),
       ),
-    ).toBe(true);
+    ).toBe("success");
     expect((await naturalNudgeRepository.loadPersonaScopes(refs.serverId)).get("start_topic.hot_take")).toEqual([
       refs.personaId,
       otherPersonaId,
@@ -1363,16 +1398,16 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
 
   it("drops a scope when its idle nudge opens to everyone or turns off, and turning off disables it", async () => {
     const key = "ping_user.remind_you";
-    const save = (availability: Parameters<typeof naturalNudgeRepository.saveIdleNudgeAvailability>[3]) =>
-      naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, key, null, availability);
+    const save = (availability: IdleNudgeAvailability) =>
+      naturalNudgeRepository.saveIdleNudgeAvailability(refs.serverId, key, "ping_user", () => availability);
     const hasScope = async () => (await naturalNudgeRepository.loadPersonaScopes(refs.serverId)).has(key);
 
     await save({ enabled: true, scope: [refs.personaId] });
-    expect(await save({ enabled: true, scope: null })).toBe(true);
+    expect(await save({ enabled: true, scope: null })).toBe("success");
     expect(await hasScope()).toBe(false);
 
     await save({ enabled: true, scope: [refs.personaId] });
-    expect(await save({ enabled: false })).toBe(true);
+    expect(await save({ enabled: false })).toBe("success");
     expect(await hasScope()).toBe(false);
     expect((await naturalNudgeRepository.loadServerConfig(refs.serverId)).disabled_builtin_idle_nudges).toContain(key);
     await save({ enabled: true, scope: null });

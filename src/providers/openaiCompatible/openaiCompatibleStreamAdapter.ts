@@ -327,6 +327,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             }
             throw error;
           });
+          clearTimeout(firstByteTimer);
 
           if (!response.ok) {
             const responseErrorText = await response.text();

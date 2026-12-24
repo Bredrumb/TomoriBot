@@ -7,6 +7,8 @@ import {
   parseNonNegativeInt,
   parseNonce,
   parsePositiveId,
+  personaPageFields,
+  type PersonaPageTarget,
   parseSnowflake,
   type RouteCodec,
   type RouteFieldCodec,
@@ -77,6 +79,7 @@ export type ModerationPanelRoute =
   | { action: "whitelist-role-remove-confirm"; locale: string; roleId: string }
   | { action: "whitelist-role-remove-cancel"; locale: string }
   | { action: "persona-channel-add-open"; locale: string }
+  | ({ action: "persona-channel-add-page"; locale: string } & PersonaPageTarget)
   | { action: "persona-channel-add-submit"; locale: string; nonce: string }
   | { action: "persona-channel-remove-open"; locale: string; rangeIndex: number }
   | { action: "persona-channel-remove-submit"; locale: string; nonce: string }
@@ -311,6 +314,7 @@ export const MODERATION_ROUTE_CODECS: ModerationRouteCodecs = {
     wireToken: "whitelist-role-remove-cancel",
     fields: [],
   },
+  "persona-channel-add-page": { wireToken: "persona-channel-add-page", fields: personaPageFields },
   "persona-channel-add-open": {
     wireToken: "persona-channel-add-open",
     fields: [],

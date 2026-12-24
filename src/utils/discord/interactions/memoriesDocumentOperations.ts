@@ -1,3 +1,4 @@
+import { OpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { formatDocumentEmbeddingInput, type StructuredDocumentChunk } from "@/utils/documents/documentChunker";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
@@ -45,7 +46,7 @@ export type DocumentWriteResult =
   | { status: "invalid-name" | "invalid-file" | "file-too-large" | "download-failed" }
   | { status: "empty-content" | "content-too-long" | "too-many-chunks" | "document-limit" | "chunk-limit" }
   | { status: "duplicate" | "quota-exceeded" | "credentials-missing" | "model-missing" | "not-found" }
-  | { status: "write-failed" }
+  | { status: "write-failed" | "embedding-limited" }
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
   | { status: "success"; documentId: number; documentName: string; chunkCount: number };
 
@@ -91,7 +92,7 @@ export type DocumentRemoveResult =
 
 export type ChunkEditResult =
   | { status: "forbidden" | "not-found" | "empty-content" | "content-too-long" }
-  | { status: "credentials-missing" | "model-missing" | "write-failed" | "unchanged" }
+  | { status: "credentials-missing" | "model-missing" | "write-failed" | "unchanged" | "embedding-limited" }
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
   | { status: "success" };
 
@@ -136,7 +137,9 @@ async function resolveEmbedding(serverId: number, userId: number | null, configu
 async function embedChunks(
   chunks: StructuredDocumentChunk[],
   resolved: Extract<Awaited<ReturnType<typeof resolveEmbedding>>, { status: "success" }>,
-): Promise<number[][] | { status: "provider-denied"; denied: ProviderRequestDeniedError }> {
+): Promise<
+  number[][] | { status: "provider-denied"; denied: ProviderRequestDeniedError } | { status: "embedding-limited" }
+> {
   return withProviderUsageContext(resolved.credentials.usageContext, async () =>
     generateEmbeddingsBatched({
       provider: resolved.model.provider,
@@ -151,6 +154,9 @@ async function embedChunks(
   ).catch((error: unknown) => {
     const denied = findProviderRequestDeniedError(error, resolved.credentials.usageContext);
     if (denied) return { status: "provider-denied" as const, denied };
+    if (error instanceof Error && error.cause instanceof OpenRouterLimitError) {
+      return { status: "embedding-limited" as const };
+    }
     throw error;
   });
 }

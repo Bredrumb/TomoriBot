@@ -1,11 +1,25 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { MessageFlags, type ChatInputCommandInteraction, type Client, type ModalSubmitInteraction } from "discord.js";
+import { execute as generateImage } from "@/commands/generate/image";
+import { execute as generateScene } from "@/commands/generate/scene";
+import { execute as removePersona } from "@/commands/persona/remove";
+import * as chat from "@/events/messageCreate/tomoriChat";
 import { forkPointerForAvatarChange } from "@/utils/persona/pointerFork";
 import type { TomoriPresetRow } from "@/types/db/schema";
 import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
+import { getCachedAllPersonas, invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
+import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { loadVoiceSamples } from "@/utils/db/repositories/SpeechRepository";
+import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
 import { configPersonaOperations } from "@/utils/discord/interactions/configPersonaOperations";
+import * as interactionCore from "@/utils/discord/ui/interactionCore";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
+import * as models from "@/utils/provider/generationModels";
+import * as planner from "@/utils/provider/hiddenImageTurn";
+import * as imageQuota from "@/utils/quota/imageQuotaManager";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import {
   configRepository,
   llmModelRepo,
@@ -20,6 +34,9 @@ import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 import { personaSpriteMessageRepository } from "@/utils/db/repositories/PersonaSpriteMessageRepository";
 import { log } from "@/utils/misc/logger";
+import { callMethods, makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 
 async function executeMigrationFile(fileName: string): Promise<void> {
   const sqlText = await readFile(join(import.meta.dir, "..", "..", "..", "src", "db", "migrations", fileName), "utf-8");
@@ -38,6 +55,132 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
 
   afterAll(async () => {
     await cleanupFixtures(testSql);
+  });
+
+  it.each([
+    { mode: "scene", generate: generateScene, errorKey: "speakers_changed_description" },
+    { mode: "image", generate: generateImage, errorKey: "persona_changed_description" },
+  ] as const)("refuses a deleted persona on $mode submission while voice cleanup is pending", async ({
+    mode,
+    generate,
+    errorKey,
+  }) => {
+    await initializeLocalizer();
+    const serverDiscId = FIXTURE_IDS.serverDiscId;
+    const alter = await personaRepository.createAlterPersona({
+      serverId: refs.serverId,
+      nickname: "Rin",
+      attributes: [],
+      sampleDialoguesIn: [],
+      sampleDialoguesOut: [],
+    });
+    if (!alter?.persona_id) throw new Error("Missing alter fixture");
+    const personaId = alter.persona_id;
+    const client = {} as Client;
+    const user = createUserRow({ user_id: refs.userId, user_disc_id: FIXTURE_IDS.userDiscId });
+    const channel = {
+      id: "_rt_generation_channel",
+      isThread: () => false,
+      permissionsFor: () => ({ has: () => true }),
+      messages: { fetch: async () => ({ first: () => ({ id: "_rt_scene_message" }) }) },
+    };
+    const guild = { id: serverDiscId, members: { me: {} }, channels: { cache: new Map([[channel.id, channel]]) } };
+    const model: models.GenerationModelChoice = {
+      kind: "image",
+      source: "server",
+      provider: "google",
+      modelId: 7,
+      name: "Fixture Model",
+    };
+    const values: Record<string, string> = {
+      persona_1: generationPersonaOptionValue(personaId),
+      persona_2: generationPersonaOptionValue(refs.personaId),
+      ...(mode === "image" && {
+        mode: "auto",
+        persona: generationPersonaOptionValue(personaId),
+        model: models.generationModelValue(model),
+      }),
+    };
+    const command = makeFakeInteraction({
+      guild,
+      guildId: serverDiscId,
+      channel,
+      options: { getString: (name) => values[name] ?? null, getBoolean: () => null },
+    });
+    Object.assign(command.interaction.options, { getSubcommand: () => mode });
+    const removal = makeFakeInteraction({
+      guild,
+      guildId: serverDiscId,
+      memberPermissions: { has: () => true },
+      options: { getString: () => String(personaId), getBoolean: () => null },
+    });
+    const submission = makeFakeInteraction({ deferred: mode === "image" });
+    const cleanupEntered = Promise.withResolvers<void>();
+    const releaseCleanup = Promise.withResolvers<void>();
+    let removing: Promise<void> | undefined;
+    const startScene = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+    const startImage = spyOn(planner, "runHiddenImageTurn").mockResolvedValue({ success: true });
+    const restores = [
+      startScene,
+      startImage,
+      spyOn(personaRepository, "loadState").mockResolvedValue(
+        createPersona({
+          server_id: refs.serverId,
+          persona_id: refs.personaId,
+          llm: createLlmRow({ has_tools: true }),
+          config: { imagegen_enabled: true },
+        }),
+      ),
+      spyOn(models, "loadGenerationModelChoices").mockResolvedValue([model]),
+      spyOn(models, "validateGenerationModelSelection").mockResolvedValue(model),
+      spyOn(imageQuota, "checkImageQuota").mockResolvedValue({ allowed: true }),
+      spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(),
+      spyOn(speechRepository, "loadPersonaSpeechCredentialOwners").mockResolvedValue([
+        { kind: "server", ownerId: refs.serverId, provider: "google" },
+      ]),
+      spyOn(speechRepository, "loadSpeechCredentialForCleanup").mockImplementation(async () => {
+        cleanupEntered.resolve();
+        await releaseCleanup.promise;
+        return null;
+      }),
+      spyOn(interactionCore, "promptWithRawModal").mockImplementation(async () => {
+        removing = removePersona(client, removal.interaction as unknown as ChatInputCommandInteraction, user, "en-US");
+        await Promise.race([
+          cleanupEntered.promise,
+          removing.then(() => {
+            throw new Error("Removal ended before voice cleanup");
+          }),
+        ]);
+        expect(await testSql`SELECT persona_id FROM personas WHERE persona_id = ${personaId}`).toHaveLength(0);
+        return {
+          outcome: "submit",
+          interaction: submission.interaction as unknown as ModalSubmitInteraction,
+          values: { generate_scene_cycles: "1", generate_image_auto_setting: "snapshot" },
+        };
+      }),
+    ];
+    try {
+      invalidateTomoriStateCache(serverDiscId);
+      expect((await getCachedAllPersonas(serverDiscId)).map((persona) => persona.persona_id)).toContain(personaId);
+
+      await generate(client, command.interaction as unknown as ChatInputCommandInteraction, user, "en-US");
+
+      expect(command.calls).toEqual([]);
+      expect(callMethods(removal.calls)).toEqual(["deferReply"]);
+      expect(callMethods(submission.calls)).toEqual([mode === "scene" ? "reply" : "editReply"]);
+      if (mode === "scene") expect(submission.calls[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+      expect(JSON.stringify(submission.calls)).toContain(
+        localizedCopy("en-US", `commands.generate.${mode}.${errorKey}`),
+      );
+      expect(startScene).not.toHaveBeenCalled();
+      expect(startImage).not.toHaveBeenCalled();
+    } finally {
+      releaseCleanup.resolve();
+      await removing;
+      for (const restore of restores.reverse()) restore.mockRestore();
+      await testSql`DELETE FROM personas WHERE persona_id = ${personaId}`;
+      invalidateTomoriStateCache(serverDiscId);
+    }
   });
 
   it("replaces bundle sprites and reference atomically and rolls them back when a staged voice disappears", async () => {

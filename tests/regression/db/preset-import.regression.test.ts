@@ -1,11 +1,27 @@
+import { EventEmitter } from "node:events";
+import { execute as runDefault } from "@/commands/persona/default";
+import { execute as runImport } from "@/commands/persona/import";
+import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
+import * as guildIdentity from "@/utils/discord/guildIdentity";
+import * as interactions from "@/utils/discord/interactionHelper";
+import * as avatarHelper from "@/utils/image/avatarHelper";
+import { ColorCode } from "@/utils/misc/logger";
+import { getMemoryLimits } from "@/utils/misc/memoryLimits";
+import { attachImportNowCollector } from "@/utils/persona/importNowButton";
+import * as download from "@/utils/security/safeDownload";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { useEnvSandbox } from "../../helpers/env";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createUserRow } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 import { taggedMemoryToLorebook } from "@/modules/lorebooks/imports";
-import type { Client } from "discord.js";
+import type { ChatInputCommandInteraction, Client, Message, ModalSubmitInteraction } from "discord.js";
 import { createHash } from "node:crypto";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { saveSpeechVoiceBinding, loadSpeechVoiceBinding } from "@/utils/db/repositories/SpeechRepository";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
 import { embedMetadataInPNG, extractMetadataFromPNG } from "@/utils/image/pngMetadata";
-import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { UNPAIRED_SAMPLE_DIALOGUE_SENTINEL, type PresetExportData } from "@/types/preset/presetExport";
 import { presetRepository, personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
@@ -933,5 +949,184 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     expect(await testSql`SELECT persona_id FROM personas WHERE server_id = ${refs.serverId}`).toHaveLength(
       personasBefore.length,
     );
+  });
+});
+
+describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
+  useEnvSandbox(["MAX_PERSONAS_PER_SERVER"]);
+  const locale = "en-US";
+  const serverDiscId = FIXTURE_IDS.serverDiscId;
+  const preset = "_rt_liora";
+  const spies: { mockRestore(): void }[] = [];
+  let refs: FixtureRefs;
+
+  beforeAll(async () => {
+    await setupTestDb();
+    await initializeLocalizer();
+    await insertCardPreset(preset, 900_650, []);
+  });
+
+  beforeEach(async () => {
+    delete process.env.MAX_PERSONAS_PER_SERVER;
+    refs = await insertFixtures(testSql);
+    spies.push(
+      spyOn(avatarHelper, "getPresetAvatarBuffer").mockResolvedValue(null),
+      spyOn(guildIdentity, "setGuildBotAvatar").mockResolvedValue({ success: true }),
+      spyOn(guildIdentity, "setGuildBotNickname").mockResolvedValue({ success: true }),
+    );
+  });
+
+  afterEach(async () => {
+    for (const spy of spies.splice(0).reverse()) spy.mockRestore();
+    invalidateTomoriStateCache(serverDiscId);
+    await cleanupFixtures(testSql);
+  });
+
+  afterAll(async () => {
+    await testSql`DELETE FROM persona_presets WHERE persona_preset_name = ${preset}`;
+  });
+
+  async function fillTo(total: number) {
+    await testSql`
+      WITH added AS (
+        INSERT INTO personas (server_id, persona_nickname, is_alter)
+        SELECT ${refs.serverId}, '_rt_rose_' || n, true FROM generate_series(1, ${total - 1}) n
+        RETURNING persona_id, persona_nickname
+      )
+      INSERT INTO persona_configs (persona_id, trigger_words)
+      SELECT persona_id, ARRAY[persona_nickname] FROM added
+    `;
+  }
+
+  function roster() {
+    return testSql<Array<{ persona_id: number; persona_nickname: string; is_alter: boolean; is_pointer: boolean }>>`
+      SELECT persona_id, persona_nickname, is_alter, is_pointer FROM personas
+      WHERE server_id = ${refs.serverId} ORDER BY persona_id
+    `;
+  }
+
+  type Source = "default" | "import" | "Import Now";
+
+  async function submit(source: Source, nickname: string, target: "main" | "alter" = "alter") {
+    const client = {} as Client;
+    const data = cardData(nickname, { trigger_words: [nickname] });
+    const command = makeFakeInteraction({
+      guild: { id: serverDiscId, members: { me: null, fetchMe: async () => null } },
+      channel: { send: async () => {}, isThread: () => false, permissionsFor: () => ({ has: () => true }) },
+      memberPermissions: { has: () => true },
+      options: {
+        getString: (name) => {
+          if (name === "type") return target === "main" && source === "default" ? "default" : target;
+          return name === "triggers" ? nickname : null;
+        },
+        getBoolean: () => null,
+      },
+    });
+    const interaction = command.interaction as unknown as ChatInputCommandInteraction;
+    if (source === "default") {
+      const modal = makeFakeInteraction({ deferred: true });
+      spies.push(
+        spyOn(interactions, "promptWithRawModal").mockResolvedValue({
+          outcome: "submit",
+          interaction: modal.interaction as unknown as ModalSubmitInteraction,
+          values: { preset_select: preset },
+        }),
+      );
+      await runDefault(client, interaction, createUserRow(), locale);
+      return JSON.stringify(modal.calls);
+    }
+    if (source === "import") {
+      const buffer = Buffer.from(
+        JSON.stringify({ version: "1.0.0", type: "preset", exported_at: new Date().toISOString(), data }),
+      );
+      Object.assign(interaction.options, {
+        getAttachment: () => ({ name: "card.json", url: "https://cdn.example.com/card.json", size: buffer.length }),
+      });
+      spies.push(spyOn(download, "safeDownload").mockResolvedValue({ success: true, buffer }));
+      await runImport(client, interaction, createUserRow(), locale);
+    } else {
+      const collector = Object.assign(new EventEmitter(), { stop: () => {} });
+      attachImportNowCollector({
+        message: { createMessageComponentCollector: () => collector } as unknown as Message,
+        client,
+        guild: interaction.guild,
+        serverDiscId,
+        locale,
+        presetData: data,
+        avatarImageBuffer: null,
+        containerOptions: {
+          locale,
+          color: ColorCode.SUCCESS,
+          titleKey: "commands.persona.create.success_title",
+          titleVars: { character_name: nickname },
+          descriptionKey: "commands.persona.create.success_description",
+          descriptionVars: { character_name: nickname, character_description: CARD_PRESET_PROMPT },
+        },
+        sourceInteraction: interaction,
+      });
+      await collector.listeners("collect")[0](command.interaction);
+    }
+    return JSON.stringify(command.calls);
+  }
+
+  it("reads the host setting on each call and falls back for missing, zero or invalid limits", () => {
+    expect(getMemoryLimits().maxPersonasPerServer).toBe(40);
+    for (const [setting, expected] of [
+      ["5", 5],
+      ["200", 200],
+      ["0", 40],
+      ["invalid", 40],
+    ] as const) {
+      process.env.MAX_PERSONAS_PER_SERVER = setting;
+      expect(getMemoryLimits().maxPersonasPerServer).toBe(expected);
+    }
+  });
+
+  for (const limit of [40, 5, 200]) {
+    it.each([
+      "default",
+      "import",
+      "Import Now",
+    ] as const)(`%s fills only the last of ${limit} places`, async (source) => {
+      if (limit !== 40) process.env.MAX_PERSONAS_PER_SERVER = String(limit);
+      await fillTo(limit - 1);
+      expect(await roster()).toHaveLength(limit - 1);
+      const accepted = await submit(source, "_rt_iris");
+      expect(accepted).toContain(localizedCopy(locale, "commands.persona.import.alter_success_title"));
+      const full = await roster();
+      expect(full).toHaveLength(limit);
+      expect(full.filter((row) => row.is_alter)).toHaveLength(limit - 1);
+
+      const refused = await submit(source, "_rt_sage");
+      expect(refused).toContain(localizedCopy(locale, "commands.persona.import.alter_limit_title"));
+      expect(refused).toContain(
+        localizedCopy(locale, "commands.persona.import.alter_limit_description", { current: limit, max: limit }),
+      );
+      expect(await roster()).toEqual(full);
+    });
+  }
+
+  it("allows both main replacements at capacity and reuses a removed alter's place", async () => {
+    await fillTo(40);
+    expect(await submit("default", "_rt_hazel", "main")).toContain(
+      localizedCopy(locale, "commands.persona.default.success_title"),
+    );
+    const replaced = await roster();
+    expect(replaced).toHaveLength(40);
+    expect(replaced[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, is_pointer: true });
+
+    expect(await submit("import", "_rt_mira", "main")).toContain(
+      localizedCopy(locale, "commands.persona.import.success_title"),
+    );
+    const imported = await roster();
+    expect(imported).toHaveLength(40);
+    expect(imported[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, persona_nickname: "_rt_mira" });
+
+    expect(await personaRepository.removePersona(imported[1].persona_id)).toBe(true);
+    expect(await roster()).toHaveLength(39);
+    expect(await submit("import", "_rt_poppy")).toContain(
+      localizedCopy(locale, "commands.persona.import.alter_success_title"),
+    );
+    expect(await roster()).toHaveLength(40);
   });
 });

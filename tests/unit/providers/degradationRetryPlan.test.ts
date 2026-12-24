@@ -23,6 +23,16 @@ const body = {
 const rejection = { statusCode: 400, message: "Unknown parameter: 'top_k'. Did you mean 'top_p'?" };
 
 describe("shared degradation retry planning", () => {
+  it("drops only the rejected context option from an array-wrapped endpoint error", () => {
+    const request = { ...body, options: { num_ctx: 8192 }, max_context_length: 8192 };
+    const { attempts, planRetry } = createDegradationQueue(request, scope);
+    const message = JSON.stringify([
+      { error: { code: 400, message: 'Invalid JSON payload received. Unknown name "options": Cannot find field.' } },
+    ]);
+    expect(planRetry(0, { statusCode: 400, message })).not.toBeNull();
+    expect(attempts[1].body).toEqual({ ...body, max_context_length: 8192 });
+  });
+
   it("keeps targeted removals across generic probes and replaces stale probes on a new rejection", () => {
     const { planRetry, attempts } = createDegradationQueue(body, scope);
     expect(planRetry(0, rejection)).not.toBeNull();

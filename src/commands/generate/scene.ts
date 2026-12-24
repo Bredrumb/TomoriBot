@@ -3,6 +3,7 @@ import {
   createGenerationModelAutocomplete,
   resolveGenerationModelOption,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
+import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
 import {
   EmbedBuilder,
   MessageFlags,
@@ -14,66 +15,65 @@ import {
   type Message,
   type SlashCommandSubcommandBuilder,
 } from "discord.js";
-import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
-import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
+import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { personaRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
 import { normalizeMessageFetchLimit } from "@/utils/discord/messageFetchLimit";
-import { safeSelectOptionText } from "@/utils/discord/interactionHelper";
-import {
-  DISCORD_SELECT_OPTION_DESCRIPTION_MAX,
-  DISCORD_SELECT_OPTIONS_MAX,
-} from "@/utils/discord/ui/componentsV2Limits";
-import { resolvePersonaSnippet } from "@/utils/text/personaPrompt";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
 import { promptWithRawModal } from "@/utils/discord/ui/modals";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ColorCode, log } from "@/utils/misc/logger";
-import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
+import { generationPersonaOptionValue, resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import { localizer } from "@/utils/text/localizer";
 import { buildSceneTextQuotaTriggerKey, buildSceneTurnDirective } from "@/utils/chat/sceneTurn";
 import type { SceneTurnMetadata, SceneTurnSpeaker } from "@/utils/chat/types";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 
 const MODAL_CUSTOM_ID = "generate_scene_modal";
-const CHARACTER_1_INPUT_ID = "generate_scene_character_1";
-const CHARACTER_2_INPUT_ID = "generate_scene_character_2";
-const CHARACTER_3_INPUT_ID = "generate_scene_character_3";
 const CYCLES_INPUT_ID = "generate_scene_cycles";
 const INSTRUCTIONS_INPUT_ID = "generate_scene_instructions";
-const MAX_PERSONA_SELECT_OPTIONS = 25;
+const SPEAKER_OPTIONS = ["persona_1", "persona_2", "persona_3"] as const;
 
 // Kept low at 10 because each cycle runs one LLM turn per selected speaker and posts every turn to the channel.
 const GENERATE_SCENE_MAX_CYCLES = 10;
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   addGenerationModelOption(
-    subcommand.setName("scene").setDescription(localizer("en-US", "commands.generate.scene.description")),
+    subcommand
+      .setName("scene")
+      .setDescription(localizer("en-US", "commands.generate.scene.description"))
+      .addStringOption((option) =>
+        option
+          .setName("persona_1")
+          .setDescription(localizer("en-US", "commands.generate.scene.persona_1_description"))
+          .setRequired(true)
+          .setAutocomplete(true),
+      )
+      .addStringOption((option) =>
+        option
+          .setName("persona_2")
+          .setDescription(localizer("en-US", "commands.generate.scene.persona_2_description"))
+          .setRequired(true)
+          .setAutocomplete(true),
+      )
+      .addStringOption((option) =>
+        option
+          .setName("persona_3")
+          .setDescription(localizer("en-US", "commands.generate.scene.persona_3_description"))
+          .setRequired(false)
+          .setAutocomplete(true),
+      ),
     "commands.generate.scene.model_description",
   );
-export const autocomplete = createGenerationModelAutocomplete("text");
 
-// Capped at 25 because Discord rejects modals past 25 select options, leaving personas beyond that limit uncastable
-// if MAX_PERSONAS_PER_SERVER exceeds 25.
-function getPersonaOptions(personas: TomoriState[], locale: string) {
-  return personas
-    .filter((persona) => typeof persona.persona_id === "number")
-    .map((persona) => ({
-      label: safeSelectOptionText(persona.persona_nickname),
-      value: String(persona.persona_id),
-      description:
-        resolvePersonaSnippet(persona, DISCORD_SELECT_OPTION_DESCRIPTION_MAX) ??
-        localizer(
-          locale,
-          persona.is_alter
-            ? "commands.generate.scene.modal.alter_persona_description"
-            : "commands.generate.scene.modal.main_persona_description",
-        ),
-    }))
-    .slice(0, DISCORD_SELECT_OPTIONS_MAX);
-}
+const modelAutocomplete = createGenerationModelAutocomplete("text");
+export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
+  interaction.options.getFocused(true).name === "model"
+    ? modelAutocomplete(client, interaction)
+    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
 
 function parseCycleCount(rawValue: string | undefined): number | null {
   if (!rawValue?.trim()) return null;
@@ -90,28 +90,13 @@ function buildSceneSequence(speakers: SceneTurnSpeaker[], cycles: number): Scene
 }
 
 function resolveSelectedSpeakers(params: {
-  values: Record<string, string> | undefined;
+  selectedIds: number[];
   availablePersonas: TomoriState[];
 }): SceneTurnSpeaker[] | null {
-  const selectedIds = [
-    params.values?.[CHARACTER_1_INPUT_ID],
-    params.values?.[CHARACTER_2_INPUT_ID],
-    params.values?.[CHARACTER_3_INPUT_ID],
-  ].filter((value): value is string => Boolean(value?.trim()));
-
-  if (selectedIds.length < 2 || new Set(selectedIds).size !== selectedIds.length) {
-    return null;
-  }
-
-  const personasById = new Map(
-    params.availablePersonas
-      .filter((persona) => typeof persona.persona_id === "number")
-      .map((persona) => [String(persona.persona_id), persona]),
-  );
   const speakers: SceneTurnSpeaker[] = [];
 
-  for (const selectedId of selectedIds) {
-    const persona = personasById.get(selectedId);
+  for (const selectedId of params.selectedIds) {
+    const persona = params.availablePersonas.find((candidate) => candidate.persona_id === selectedId);
     if (!persona?.persona_id) {
       return null;
     }
@@ -246,24 +231,18 @@ export async function execute(
     return;
   }
 
-  const allPersonas = await personaRepository.loadAllForServer(serverDiscId);
-  const parentChannelId = interaction.channel.isThread() ? interaction.channel.parent?.id : undefined;
-  const whitelistStatus = await getCachedWhitelistStatus(
+  const personaScope = {
     serverDiscId,
-    interaction.channel.id,
-    invokingMember?.roles.cache.map((role) => role.id),
-    parentChannelId,
-  );
-  const personalSpotlightStatus = userData.user_id
-    ? await getCachedPersonalSpotlightStatus(
-        tomoriState.server_id,
-        userData.user_id,
-        parentChannelId ?? interaction.channel.id,
-      )
-    : null;
-  const availablePersonas = filterPersonasForTrigger(allPersonas, whitelistStatus, personalSpotlightStatus).filter(
-    (persona) => typeof persona.persona_id === "number",
-  );
+    serverId: tomoriState.server_id,
+    userId: userData.user_id,
+    channelId: interaction.channel.id,
+    parentChannelId: interaction.channel.isThread() ? interaction.channel.parent?.id : undefined,
+  };
+  const availablePersonas = await loadAvailablePersonas({
+    ...personaScope,
+    personas: getCachedAllPersonas(serverDiscId),
+    member: invokingMember,
+  });
 
   if (availablePersonas.length < 2) {
     await replyInfoEmbed(interaction, locale, {
@@ -275,14 +254,29 @@ export async function execute(
     return;
   }
 
-  if (availablePersonas.length > MAX_PERSONA_SELECT_OPTIONS) {
+  const selectedIds: number[] = [];
+  for (const option of SPEAKER_OPTIONS) {
+    const rawPersona = interaction.options.getString(option);
+    if (rawPersona === null) continue;
+
+    const personaId = resolveGenerationPersona(availablePersonas, rawPersona)?.persona_id;
+    if (!personaId) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: "commands.generate.scene.invalid_personas_title",
+        descriptionKey: "commands.generate.scene.persona_unavailable_description",
+        descriptionVars: { option },
+        color: ColorCode.WARN,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    selectedIds.push(personaId);
+  }
+
+  if (new Set(selectedIds).size !== selectedIds.length) {
     await replyInfoEmbed(interaction, locale, {
-      titleKey: "commands.generate.scene.too_many_personas_title",
-      descriptionKey: "commands.generate.scene.too_many_personas_description",
-      descriptionVars: {
-        count: String(availablePersonas.length),
-        max: String(MAX_PERSONA_SELECT_OPTIONS),
-      },
+      titleKey: "commands.generate.scene.invalid_personas_title",
+      descriptionKey: "commands.generate.scene.invalid_personas_description",
       color: ColorCode.WARN,
       flags: MessageFlags.Ephemeral,
     });
@@ -303,7 +297,6 @@ export async function execute(
     return;
   }
 
-  const personaOptions = getPersonaOptions(availablePersonas, locale);
   const maxCycles = GENERATE_SCENE_MAX_CYCLES;
 
   const modalResult = await promptWithRawModal(
@@ -313,30 +306,6 @@ export async function execute(
       modalCustomId: MODAL_CUSTOM_ID,
       modalTitleKey: "commands.generate.scene.modal.title",
       components: [
-        {
-          customId: CHARACTER_1_INPUT_ID,
-          labelKey: "commands.generate.scene.modal.character_1_label",
-          descriptionKey: "commands.generate.scene.modal.character_description",
-          placeholder: localizer(locale, "commands.generate.scene.modal.character_placeholder"),
-          required: true,
-          options: personaOptions,
-        },
-        {
-          customId: CHARACTER_2_INPUT_ID,
-          labelKey: "commands.generate.scene.modal.character_2_label",
-          descriptionKey: "commands.generate.scene.modal.character_description",
-          placeholder: localizer(locale, "commands.generate.scene.modal.character_placeholder"),
-          required: true,
-          options: personaOptions,
-        },
-        {
-          customId: CHARACTER_3_INPUT_ID,
-          labelKey: "commands.generate.scene.modal.character_3_label",
-          descriptionKey: "commands.generate.scene.modal.character_3_description",
-          placeholder: localizer(locale, "commands.generate.scene.modal.character_3_placeholder"),
-          required: false,
-          options: personaOptions,
-        },
         {
           customId: CYCLES_INPUT_ID,
           labelKey: "commands.generate.scene.modal.cycles_label",
@@ -360,8 +329,8 @@ export async function execute(
         },
       ],
     },
-    // Skips auto-defer so the non-ephemeral reply enters channel context, which stays safe because post-submit work
-    // is synchronous within Discord's 3s window.
+    // Skips auto-defer so refusals stay private while the public reply enters channel context, which stays safe because
+    // only cached reads run before either answer.
   );
 
   if (modalResult.outcome !== "submit" || !modalResult.interaction) {
@@ -370,14 +339,18 @@ export async function execute(
 
   const modalInteraction = modalResult.interaction;
   const speakers = resolveSelectedSpeakers({
-    values: modalResult.values,
-    availablePersonas,
+    selectedIds,
+    availablePersonas: await loadAvailablePersonas({
+      ...personaScope,
+      personas: getCachedAllPersonas(serverDiscId),
+      member: modalInteraction.member as GuildMember | null,
+    }),
   });
 
   if (!speakers) {
     await replyInfoEmbed(modalInteraction, locale, {
       titleKey: "commands.generate.scene.invalid_personas_title",
-      descriptionKey: "commands.generate.scene.invalid_personas_description",
+      descriptionKey: "commands.generate.scene.speakers_changed_description",
       color: ColorCode.WARN,
       flags: MessageFlags.Ephemeral,
     });
@@ -394,18 +367,6 @@ export async function execute(
       flags: MessageFlags.Ephemeral,
     });
     return;
-  }
-
-  for (const speaker of speakers) {
-    if (!isPersonaAllowedForTrigger(whitelistStatus, personalSpotlightStatus, speaker.personaId)) {
-      await replyInfoEmbed(modalInteraction, locale, {
-        titleKey: "general.message_cooldown_title",
-        descriptionKey: "commands.generate.scene.persona_access_blocked",
-        color: ColorCode.WARN,
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
   }
 
   const sequence = buildSceneSequence(speakers, cycles);

@@ -15,6 +15,8 @@ interface CatalogCase {
 }
 
 const LEGACY_MESSAGE = "a panel message sent before this action was retired can still send it";
+const CONFIG_PERSONA_PAGE_PRODUCER =
+  "selectConfigPersonaPage passes the action to buildConfigRouteId by shorthand, which the literal scan skips";
 
 // Moderation is left out because it builds its actions through lookup maps this literal scan cannot read.
 const CATALOGS: readonly CatalogCase[] = [
@@ -25,6 +27,9 @@ const CATALOGS: readonly CatalogCase[] = [
     retained: {
       "voice-provider-clear":
         "configVoicePanel builds it through its clearActions list, which the literal scan cannot read",
+      "channels-welcome-page-open": CONFIG_PERSONA_PAGE_PRODUCER,
+      "channels-autoch-page-open": CONFIG_PERSONA_PAGE_PRODUCER,
+      "behavior-random-add-page-open": CONFIG_PERSONA_PAGE_PRODUCER,
     },
   },
   {

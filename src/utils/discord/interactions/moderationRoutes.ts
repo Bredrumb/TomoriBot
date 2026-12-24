@@ -1,3 +1,6 @@
+import { staleReceipt } from "@/utils/discord/interactions/configRouteContext";
+import { resolvePersonaFormPage } from "@/utils/discord/ui/personaFormPages";
+import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import {
   ChannelType,
   ComponentType,
@@ -27,6 +30,7 @@ import { createNonce } from "@/utils/discord/panelRouteTokens";
 import {
   buildMemberAccessModalFieldId,
   buildModerationRemoveModalFieldId,
+  buildModerationRouteId,
   buildPersonaChannelAddModalFieldId,
   buildQuotaModalFieldId,
   buildUserBlacklistAddModalFieldId,
@@ -1949,7 +1953,7 @@ export function createModerationInteractionRoute(
         return;
       }
 
-      if (route.action === "persona-channel-add-open") {
+      if (route.action === "persona-channel-add-open" || route.action === "persona-channel-add-page") {
         if (!isAuthorized(interaction)) {
           await replyPanelReceipt(interaction, {
             tone: "error",
@@ -1976,11 +1980,50 @@ export function createModerationInteractionRoute(
           );
           return;
         }
+        const locale = route.locale;
+        const result = resolvePersonaFormPage({
+          locale,
+          personas: Array.from(scope.whitelist.personaNames, ([persona_id, persona_nickname]) => ({
+            persona_id,
+            persona_nickname,
+          })),
+          pageSize: DISCORD_SELECT_OPTIONS_MAX,
+          questionKey: "commands.config.panel.channel_restriction_persona_question",
+          target: "index" in route ? route : undefined,
+          pageId: (choice) => buildModerationRouteId({ action: "persona-channel-add-page", locale, ...choice }),
+          cancelId: buildModerationRouteId({ action: "page", locale, page: "persona-channels" }),
+        });
+        if (result.kind === "picker") {
+          await interaction.deferUpdate();
+          const receipt = result.stale ? staleReceipt(locale) : undefined;
+          await deliverGuardedPanel(
+            interaction,
+            buildModerationPanelPayload({
+              locale,
+              category: "whitelist",
+              whitelistPage: "persona-channels",
+              rangeIndex: 0,
+              data: scope,
+              personaPages: result.components,
+              receipt,
+            }),
+            { locale, receipt },
+          );
+          return;
+        }
+        if (!result.personas.length) {
+          await replyPanelReceipt(interaction, {
+            tone: "info",
+            heading: localizer(locale, "general.panel_notice.empty_heading"),
+            detail: localizer(locale, "commands.config.panel.no_personas"),
+          });
+          return;
+        }
         await dependencies.showPersonaChannelAddModal(
           interaction as ButtonInteraction,
           route.locale,
           dependencies.createNonce(),
-          scope.whitelist.personaNames,
+          new Map(result.personas.map((row) => [row.persona_id, row.persona_nickname])),
         );
         return;
       }
