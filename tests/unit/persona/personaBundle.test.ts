@@ -78,7 +78,7 @@ function wav(seconds = 1): Buffer {
   return bytes;
 }
 
-// Mu-law audio at one byte per sample, with a `fact` chunk that claims one second of it.
+// The metadata parser trusts the `fact` chunk, so this mu-law file claims to last one second whatever its length.
 function mislabeledWav(seconds: number): Buffer {
   const bytes = Buffer.alloc(58 + 8000 * seconds, 0xff);
   bytes.write("RIFF");

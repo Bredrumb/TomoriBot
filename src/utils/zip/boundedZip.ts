@@ -1,5 +1,5 @@
 import { promisify } from "node:util";
-import { crc32, inflateRaw } from "node:zlib";
+import { constants, crc32, inflateRaw } from "node:zlib";
 import JSZip from "jszip";
 
 const DIRECTORY_SIGNATURE = 0x02014b50;
@@ -19,7 +19,7 @@ interface CompressedEntry {
 
 export class ZipRecordLimitError extends Error {}
 
-// Zipping on a Mac adds a second copy of every file and folder records, and CHARX tools add a metadata file per asset.
+// Four per file, plus folders, because a Mac doubles every file and CHARX tools add a metadata file per asset.
 export function zipRecordAllowance(files: number): number {
   return files * 4 + 100;
 }
@@ -37,12 +37,17 @@ export async function readBoundedZipFile(file: JSZip.JSZipObject, maxBytes: numb
   const { _data: entry } = file as unknown as { _data: CompressedEntry | Promise<unknown> };
   // JSZip keeps no compressed data for an entry that declares zero bytes.
   if (!("compressedContent" in entry)) return Buffer.alloc(0);
-  if (entry.uncompressedSize > maxBytes) throw new Error("ZIP entry exceeds its size limit");
+  const { compressedContent, uncompressedSize } = entry;
+  if (uncompressedSize > maxBytes) throw new Error("ZIP entry exceeds its size limit");
+  // One chunk saves zlib from joining small ones, and its spare byte stops a longer entry before a second chunk.
   const bytes =
     entry.compression.magic === "\x00\x00"
-      ? entry.compressedContent
-      : await inflate(entry.compressedContent, { maxOutputLength: entry.uncompressedSize });
-  if (bytes.length !== entry.uncompressedSize || crc32(bytes) !== entry.crc32 >>> 0) {
+      ? compressedContent
+      : await inflate(compressedContent, {
+          maxOutputLength: uncompressedSize,
+          chunkSize: Math.max(constants.Z_MIN_CHUNK, uncompressedSize + 1),
+        });
+  if (bytes.length !== uncompressedSize || crc32(bytes) !== entry.crc32 >>> 0) {
     throw new Error("ZIP entry does not match its directory record");
   }
   return bytes;
