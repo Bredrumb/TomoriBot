@@ -11,11 +11,12 @@ import {
   VOICE_SAMPLE_MAX_WAV_BYTES,
   normalizeVoiceSampleToWav,
 } from "@/utils/speech/voiceSampleAddOperation";
-import { readBoundedZipFile } from "@/utils/zip/boundedZip";
+import { loadBoundedZip, readBoundedZipFile } from "@/utils/zip/boundedZip";
 import { EmotionKey } from "@/types/misc/emotions";
 import { MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
 
 export const PERSONA_BUNDLE_MAX_BYTES = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
+const MAX_BUNDLE_FILES = 6;
 const IMAGE_MAX_BYTES = 1024 * 1024;
 const IMAGE_MAX_PIXELS = 4096 * 4096;
 const VOICE_MAX_BYTES = SPEECH_SAMPLE_MAX_MB * 1024 * 1024;
@@ -126,8 +127,7 @@ export async function buildPersonaBundle(input: {
 
 export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> {
   if (buffer.length > PERSONA_BUNDLE_MAX_BYTES) throw new Error("Persona bundle exceeds import limit");
-  const zip = await JSZip.loadAsync(buffer);
-  if (Object.keys(zip.files).length > 6) throw new Error("Persona bundle contains too many files");
+  const zip = await loadBoundedZip(buffer, MAX_BUNDLE_FILES);
   const read = async (name: string, maxBytes: number): Promise<Buffer> => {
     const file = zip.file(name);
     if (!file || file.dir) throw new Error("Persona bundle is missing an asset");

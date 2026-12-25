@@ -1,7 +1,7 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { z } from "zod";
 import { log } from "@/utils/misc/logger";
-import { readBoundedZipFile } from "@/utils/zip/boundedZip";
+import { loadBoundedZip, readBoundedZipFile, zipRecordAllowance, ZipRecordLimitError } from "@/utils/zip/boundedZip";
 import { getDeclaredUncompressedSize, resolveZipEntryFile } from "@/utils/zip/zipEntryGuards";
 
 const CHARX_CARD_NAME = "card.json";
@@ -58,10 +58,10 @@ const charxAssetSchema = z
 export async function readCharxCard(charxBuffer: Buffer, limits: CharxReadLimits): Promise<CharxReadResult> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(charxBuffer);
+    zip = await loadBoundedZip(charxBuffer, zipRecordAllowance(limits.maxAssets));
   } catch (error) {
     log.warn("Failed to load .charx archive zip", error);
-    return { ok: false, reason: "invalid_zip" };
+    return { ok: false, reason: error instanceof ZipRecordLimitError ? "assets_too_large" : "invalid_zip" };
   }
 
   // Resolved by exact path first, so a `card.json` buried in the asset tree

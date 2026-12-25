@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PersonaSpriteRow } from "@/types/db/schema";
 import { sanitizeAttachmentFilenamePart } from "@/utils/discord/attachmentFilename";
 import { log } from "@/utils/misc/logger";
-import { readBoundedZipFile } from "@/utils/zip/boundedZip";
+import { loadBoundedZip, readBoundedZipFile, zipRecordAllowance, ZipRecordLimitError } from "@/utils/zip/boundedZip";
 import { getDeclaredUncompressedSize, resolveZipEntryFile } from "@/utils/zip/zipEntryGuards";
 
 const SPRITE_ARCHIVE_VERSION = 1;
@@ -136,10 +136,10 @@ export async function readSpriteArchive(
 ): Promise<SpriteArchiveReadResult> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(zipBuffer);
+    zip = await loadBoundedZip(zipBuffer, zipRecordAllowance(limits.maxEntries));
   } catch (error) {
     log.warn("Failed to load sprite archive zip", error);
-    return { ok: false, reason: "invalid_zip" };
+    return { ok: false, reason: error instanceof ZipRecordLimitError ? "too_many_entries" : "invalid_zip" };
   }
 
   const manifestFile = findManifestFile(zip);

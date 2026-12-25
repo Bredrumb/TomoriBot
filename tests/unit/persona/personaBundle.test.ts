@@ -208,6 +208,17 @@ describe("persona bundles", () => {
     }
   });
 
+  it("refuses a directory that repeats a record under one name", async () => {
+    const original = await archive();
+    const end = original.lastIndexOf("PK\x05\x06");
+    const record = original.subarray(original.lastIndexOf("PK\x01\x02"), end);
+    const repeated = Buffer.concat(Array.from({ length: 100 }, () => record));
+    const tail = Buffer.from(original.subarray(end));
+    tail.writeUInt32LE(tail.readUInt32LE(12) + repeated.length, 12);
+
+    await expect(readPersonaBundle(Buffer.concat([original.subarray(0, end), repeated, tail]))).rejects.toThrow();
+  });
+
   it("stops inflating an asset at its declared size", async () => {
     const zip = await JSZip.loadAsync(await archive());
     zip.file("avatar.png", Buffer.alloc(8 * 1024 * 1024));
