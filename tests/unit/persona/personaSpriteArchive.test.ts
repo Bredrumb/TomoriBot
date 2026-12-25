@@ -83,6 +83,30 @@ describe("persona sprite archive", () => {
     expect(result).toEqual({ ok: false, reason: "too_many_entries" });
   });
 
+  it("returns an empty image for the caller to judge", async () => {
+    const built = await buildSpriteArchive({
+      personaNickname: "Tomori",
+      personaId: 7,
+      entries: [{ sprite: spriteRow("mad", "", false), pngBuffer: Buffer.alloc(0) }],
+    });
+
+    const result = await readSpriteArchive(built.buffer, LIMITS);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.entries[0]?.pngBuffer).toHaveLength(0);
+  });
+
+  it("refuses an image that expands past its declared size", async () => {
+    const built = await buildSpriteArchive({
+      personaNickname: "Tomori",
+      personaId: 7,
+      entries: [{ sprite: spriteRow("mad", "", false), pngBuffer: Buffer.alloc(1024 * 1024) }],
+    });
+    const record = built.buffer.lastIndexOf("sprites/01-mad.png") - 46;
+    built.buffer.writeUInt32LE(10, record + 24);
+
+    expect(await readSpriteArchive(built.buffer, LIMITS)).toEqual({ ok: false, reason: "invalid_zip" });
+  });
+
   it("rejects an image that exceeds the per-file size limit", async () => {
     const built = await buildSpriteArchive({
       personaNickname: "Tomori",

@@ -11,7 +11,7 @@ import {
   VOICE_SAMPLE_MAX_WAV_BYTES,
   normalizeVoiceSampleToWav,
 } from "@/utils/speech/voiceSampleAddOperation";
-import { getDeclaredUncompressedSize } from "@/utils/zip/zipEntryGuards";
+import { readBoundedZipFile } from "@/utils/zip/boundedZip";
 import { EmotionKey } from "@/types/misc/emotions";
 import { MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
 
@@ -131,11 +131,7 @@ export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> 
   const read = async (name: string, maxBytes: number): Promise<Buffer> => {
     const file = zip.file(name);
     if (!file || file.dir) throw new Error("Persona bundle is missing an asset");
-    const declared = getDeclaredUncompressedSize(file);
-    if (declared === null || declared > maxBytes) throw new Error("Persona bundle asset exceeds expanded limit");
-    const bytes = await file.async("nodebuffer");
-    if (bytes.length > maxBytes) throw new Error("Persona bundle asset exceeds expanded limit");
-    return bytes;
+    return await readBoundedZipFile(file, maxBytes);
   };
   const manifest = manifestSchema.parse(JSON.parse((await read("manifest.json", MANIFEST_MAX_BYTES)).toString("utf8")));
   const allowed = new Set([

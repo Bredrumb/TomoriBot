@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PersonaSpriteRow } from "@/types/db/schema";
 import { sanitizeAttachmentFilenamePart } from "@/utils/discord/attachmentFilename";
 import { log } from "@/utils/misc/logger";
+import { readBoundedZipFile } from "@/utils/zip/boundedZip";
 import { getDeclaredUncompressedSize, resolveZipEntryFile } from "@/utils/zip/zipEntryGuards";
 
 const SPRITE_ARCHIVE_VERSION = 1;
@@ -146,18 +147,10 @@ export async function readSpriteArchive(
     return { ok: false, reason: "missing_manifest" };
   }
   const maxManifestBytes = 4096 + limits.maxEntries * 8192;
-  const manifestSize = getDeclaredUncompressedSize(manifestFile);
-  if (manifestSize === null || manifestSize > maxManifestBytes) {
-    return { ok: false, reason: "invalid_manifest" };
-  }
 
   let manifestJson: unknown;
   try {
-    const manifestText = await manifestFile.async("string");
-    if (Buffer.byteLength(manifestText, "utf8") > maxManifestBytes) {
-      return { ok: false, reason: "invalid_manifest" };
-    }
-    manifestJson = JSON.parse(manifestText);
+    manifestJson = JSON.parse((await readBoundedZipFile(manifestFile, maxManifestBytes)).toString("utf8"));
   } catch (error) {
     log.warn("Failed to parse sprite archive manifest JSON", error);
     return { ok: false, reason: "invalid_manifest" };
@@ -194,10 +187,12 @@ export async function readSpriteArchive(
       return { ok: false, reason: "file_too_large" };
     }
 
-    const pngBuffer = (await imageFile.async("nodebuffer")) as Buffer;
-
-    if (pngBuffer.length > limits.maxFileBytes) {
-      return { ok: false, reason: "file_too_large" };
+    let pngBuffer: Buffer;
+    try {
+      pngBuffer = await readBoundedZipFile(imageFile, limits.maxFileBytes);
+    } catch (error) {
+      log.warn("Failed to read sprite archive image", error);
+      return { ok: false, reason: "invalid_zip" };
     }
     totalBytes += pngBuffer.length;
     if (totalBytes > limits.maxTotalBytes) {

@@ -50,8 +50,9 @@ directory. The reader in `charxArchive.ts` applies strict safety boundaries:
   case-insensitive basename search. This exact-match priority prevents a decoy `assets/card.json`
   entry from overriding the canonical root specification.
 - **Decompression limits:** The uncompressed size declared in the zip central directory is validated
-  against the card-byte limit before decompression, then the decoded bytes are measured again.
-  The attachment download has a separate archive-byte limit.
+  against the card-byte limit before decompression. `readBoundedZipFile` in
+  `src/utils/zip/boundedZip.ts` stops inflating at that declared size, then checks the length and
+  checksum. The attachment download has a separate archive-byte limit.
 - **Format recognition:** The container accepts cards lacking a `spec` property or declaring any
   `chara_card` specification, deferring schema validation to the conversion layer.
 - **Asset bounds:** After parsing the card, the reader bounds its declared asset list and sums the

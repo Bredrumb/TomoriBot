@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import JSZip from "jszip";
 import { presetRepository } from "@/utils/db/repositories/PresetRepository";
+import { log } from "@/utils/misc/logger";
 import { readCharxCard, type CharxReadLimits } from "@/utils/persona/charxArchive";
 
 const LIMITS: CharxReadLimits = {
@@ -290,6 +291,20 @@ describe("charx archive reader", () => {
 
     const result = await readCharxCard(buffer, { ...LIMITS, maxAssets: 1 });
     expect(result).toEqual({ ok: false, reason: "assets_too_large" });
+  });
+
+  it("stops inflating a card at its declared size", async () => {
+    const zip = new JSZip();
+    zip.file("card.json", Buffer.alloc(8 * 1024 * 1024));
+    const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    buffer.writeUInt32LE(10, buffer.lastIndexOf("card.json") - 46 + 24);
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      expect(await readCharxCard(buffer, LIMITS)).toEqual({ ok: false, reason: "invalid_card" });
+      expect(warn.mock.calls[0]?.[1]).toMatchObject({ code: "ERR_BUFFER_TOO_LARGE" });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("rejects an asset tree whose declared total size exceeds the budget", async () => {

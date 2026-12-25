@@ -208,6 +208,15 @@ describe("persona bundles", () => {
     }
   });
 
+  it("stops inflating an asset at its declared size", async () => {
+    const zip = await JSZip.loadAsync(await archive());
+    zip.file("avatar.png", Buffer.alloc(8 * 1024 * 1024));
+    const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    bytes.writeUInt32LE(10, bytes.lastIndexOf("avatar.png") - 46 + 24);
+
+    await expect(readPersonaBundle(bytes)).rejects.toMatchObject({ code: "ERR_BUFFER_TOO_LARGE" });
+  });
+
   it("restores a voice at the duration limit and one stored slightly past it by conversion", async () => {
     for (const seconds of [SPEECH_SAMPLE_MAX_DURATION_SECS, SPEECH_SAMPLE_MAX_DURATION_SECS + 0.5]) {
       const bundle = await readPersonaBundle(await archive(wav(seconds)));
