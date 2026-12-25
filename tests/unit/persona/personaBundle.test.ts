@@ -15,6 +15,7 @@ import {
 } from "@/utils/persona/personaBundleOperations";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
+import { SPEECH_SAMPLE_MAX_DURATION_SECS } from "@/utils/speech/voiceSampleAddOperation";
 import * as avatarStorage from "@/utils/storage/avatarStorage";
 import * as charrefStorage from "@/utils/storage/charrefStorage";
 import * as voiceStorage from "@/utils/storage/voiceSampleStorage";
@@ -60,8 +61,8 @@ async function png(): Promise<Buffer> {
     .toBuffer();
 }
 
-function wav(): Buffer {
-  const bytes = Buffer.alloc(44 + 22050 * 2);
+function wav(seconds = 1): Buffer {
+  const bytes = Buffer.alloc(44 + 22050 * 2 * seconds);
   bytes.write("RIFF");
   bytes.writeUInt32LE(bytes.length - 8, 4);
   bytes.write("WAVEfmt ", 8);
@@ -77,14 +78,36 @@ function wav(): Buffer {
   return bytes;
 }
 
-async function archive(): Promise<Buffer> {
+// Mu-law audio at one byte per sample, with a `fact` chunk that claims one second of it.
+function mislabeledWav(seconds: number): Buffer {
+  const bytes = Buffer.alloc(58 + 8000 * seconds, 0xff);
+  bytes.write("RIFF");
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write("WAVEfmt ", 8);
+  bytes.writeUInt32LE(18, 16);
+  bytes.writeUInt16LE(7, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(8000, 24);
+  bytes.writeUInt32LE(8000, 28);
+  bytes.writeUInt16LE(1, 32);
+  bytes.writeUInt16LE(8, 34);
+  bytes.writeUInt16LE(0, 36);
+  bytes.write("fact", 38);
+  bytes.writeUInt32LE(4, 42);
+  bytes.writeUInt32LE(8000, 46);
+  bytes.write("data", 50);
+  bytes.writeUInt32LE(bytes.length - 58, 54);
+  return bytes;
+}
+
+async function archive(voice = wav()): Promise<Buffer> {
   const image = await png();
   return await buildPersonaBundle({
     preset,
     avatar: image,
     sprites: [{ sprite, pngBuffer: image }],
     characterReference: image,
-    voice: { name: "Mirri", ref_text: "星空", buffer: wav(), durationMs: 1000 },
+    voice: { name: "Mirri", ref_text: "星空", buffer: voice, durationMs: 1000 },
     customExpressions: [bundledExpression],
   });
 }
@@ -183,6 +206,20 @@ describe("persona bundles", () => {
         readPersonaBundle(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" })),
       ).rejects.toThrow();
     }
+  });
+
+  it("restores a voice at the duration limit and one stored slightly past it by conversion", async () => {
+    for (const seconds of [SPEECH_SAMPLE_MAX_DURATION_SECS, SPEECH_SAMPLE_MAX_DURATION_SECS + 0.5]) {
+      const bundle = await readPersonaBundle(await archive(wav(seconds)));
+      expect(bundle.voice?.durationMs).toBe(seconds * 1000);
+    }
+  });
+
+  it("measures the converted voice when its header understates the duration", async () => {
+    expect((await readPersonaBundle(await archive(mislabeledWav(20)))).voice?.durationMs).toBe(20_000);
+    await expect(
+      readPersonaBundle(await archive(mislabeledWav(SPEECH_SAMPLE_MAX_DURATION_SECS + 30))),
+    ).rejects.toThrow();
   });
 
   it("includes the assigned voice audio and refuses unavailable voice or sprite assets", async () => {

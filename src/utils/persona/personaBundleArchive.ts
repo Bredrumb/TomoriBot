@@ -8,7 +8,7 @@ import { PERSONA_SPRITE_LIMITS, validatePersonaSpriteName } from "@/utils/person
 import { IMPORT_LIMITS } from "@/utils/security/rateLimiter";
 import {
   SPEECH_SAMPLE_MAX_MB,
-  SPEECH_SAMPLE_MAX_DURATION_SECS,
+  VOICE_SAMPLE_MAX_WAV_BYTES,
   normalizeVoiceSampleToWav,
 } from "@/utils/speech/voiceSampleAddOperation";
 import { getDeclaredUncompressedSize } from "@/utils/zip/zipEntryGuards";
@@ -185,16 +185,10 @@ export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> 
     if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") {
       throw new Error("Bundle voice sample is not WAV");
     }
-    const metadata = await parseBuffer(bytes, { mimeType: "audio/wav" });
-    const duration = metadata.format.duration;
-    if (!duration || !Number.isFinite(duration) || duration > SPEECH_SAMPLE_MAX_DURATION_SECS) {
-      throw new Error("Invalid bundle voice duration");
-    }
-    voice = {
-      ...manifest.voice,
-      durationMs: Math.round(duration * 1000),
-      buffer: await normalizeVoiceSampleToWav(bytes, undefined, VOICE_MAX_BYTES),
-    };
+    const converted = await normalizeVoiceSampleToWav(bytes, undefined, VOICE_SAMPLE_MAX_WAV_BYTES);
+    const { duration } = (await parseBuffer(converted, { mimeType: "audio/wav" })).format;
+    if (!duration) throw new Error("Bundle voice sample has no audio");
+    voice = { ...manifest.voice, durationMs: Math.round(duration * 1000), buffer: converted };
   }
   return { preset, avatar, sprites, characterReference, voice, customExpressions: manifest.custom_expressions };
 }
