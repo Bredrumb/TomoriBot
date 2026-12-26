@@ -80,13 +80,6 @@ beforeEach(() => {
     spyOn(models, "loadGenerationModelChoices").mockResolvedValue([MODEL]),
     spyOn(models, "validateGenerationModelSelection").mockResolvedValue(MODEL),
     spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([]),
-    spyOn(personaRepository, "loadServerPersonaSummaries").mockImplementation(async () =>
-      personas.map((p) => ({
-        ...p,
-        persona_id: Number(p.persona_id),
-        webhook_avatar_url: p.webhook_avatar_url ?? null,
-      })),
-    ),
     spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
       isOnCooldown: false,
       remainingSeconds: 0,
@@ -95,10 +88,7 @@ beforeEach(() => {
     spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(),
     spyOn(quota, "checkImageQuota").mockResolvedValue({ allowed: true }),
     spyOn(quota, "reserveImageQuota"),
-    spyOn(webhooks, "getOrCreateWebhook").mockResolvedValue({ webhook }),
-    spyOn(webhooks, "resolvePersonaWebhookIdentity").mockImplementation(async (p) => ({
-      avatarUrl: p.webhook_avatar_url ?? undefined,
-    })),
+    spyOn(webhooks, "resolveManagedChannelWebhook").mockResolvedValue(webhook),
     spyOn(planner, "runHiddenImageTurn").mockImplementation(async (input) => {
       started.push(input);
       return { success: true };
@@ -272,9 +262,14 @@ describe("image options", () => {
     ]);
     expect(started[0]).toMatchObject({
       webhook,
-      personaUsername: "Persona 40",
-      personaAvatarUrl: personas[39].webhook_avatar_url,
-      contextPersonaOverride: { tomoriNickname: "Persona 40", personaPrompt: "Profile 40", personaLineageId: 140 },
+      tomoriState: {
+        persona_id: 40,
+        persona_nickname: "Persona 40",
+        persona_prompt: "Profile 40",
+        persona_lineage_id: 140,
+        webhook_avatar_url: personas[39].webhook_avatar_url,
+        is_alter: true,
+      },
       extraDirection: "night sky",
       aspectRatio: "1:1",
       imageModelSelection: MODEL,
@@ -288,7 +283,7 @@ describe("image options", () => {
 
     await run(nickname);
     await run(String(mira.value));
-    expect(started.map((run) => run.personaUsername)).toEqual([nickname, "Mira"]);
+    expect(started.map((run) => run.tomoriState.persona_nickname)).toEqual([nickname, "Mira"]);
 
     whitelistOnly(1, 7);
     const { command } = await run(String(mira.value));
@@ -303,12 +298,35 @@ describe("image options", () => {
   it.each([1, 3])("defaults to the first available persona %i", async (id) => {
     if (id !== 1) whitelistOnly(3, 4);
     await run();
-    expect(started[0].personaUsername).toBe(personas[id - 1].persona_nickname);
+    expect(started[0].tomoriState.persona_id).toBe(id);
   });
-  it.each(["unknown", "ambiguous", "whitelist", "spotlight"])("refuses %s privately before opening", async (reason) => {
+  it("omits jailed speakers and defaults to the first eligible Alter when the main persona is jailed", async () => {
+    personas[0].jailed_until = new Date(Date.now() + 60_000);
+    expect(await suggestions("persona")).not.toContainEqual(
+      expect.objectContaining({ value: generationPersonaOptionValue(1) }),
+    );
+    await run();
+    expect(started[0].tomoriState.persona_id).toBe(2);
+  });
+  it("does not start a paid image when the Alter cannot post in this channel", async () => {
+    restores.push(spyOn(webhooks, "resolveManagedChannelWebhook").mockResolvedValue(null));
+    const { submission } = await run("Persona 40");
+    expect(JSON.stringify(submission)).toContain(
+      localizedCopy("en-US", "commands.generate.image.webhook_unavailable_description"),
+    );
+    noGeneration();
+  });
+  it.each([
+    "unknown",
+    "ambiguous",
+    "whitelist",
+    "spotlight",
+    "jailed",
+  ])("refuses %s privately before opening", async (reason) => {
     if (reason === "ambiguous") personas[1].persona_nickname = "Persona 40";
     if (reason === "whitelist") whitelistOnly(1);
     if (reason === "spotlight") spotlightOnly(1);
+    if (reason === "jailed") personas[39].jailed_until = new Date(Date.now() + 60_000);
     const { command } = await run(reason === "unknown" ? "Missing" : "Persona 40");
     expect(callMethods(command)).toEqual(["reply"]);
     expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
@@ -318,9 +336,10 @@ describe("image options", () => {
     expect(forms).toHaveLength(0);
     noGeneration();
   });
-  it.each(["removed", "restricted", "default"])("rechecks the %s sender on submit", async (reason) => {
+  it.each(["removed", "restricted", "default", "jailed"])("rechecks the %s sender on submit", async (reason) => {
     const { submission } = await run(reason === "default" ? undefined : generationPersonaOptionValue(40), () => {
       if (reason === "removed") personas.pop();
+      else if (reason === "jailed") personas[39] = { ...personas[39], jailed_until: new Date(Date.now() + 60_000) };
       else if (reason === "restricted") whitelistOnly(1);
       else spotlightOnly(2);
     });
@@ -358,6 +377,6 @@ describe("image options", () => {
     await run("Missing", undefined, { mode: "manual", cancel: true });
     expect(forms).toHaveLength(2);
     expect(forms[0]).toEqual(forms[1]);
-    expect(personaRepository.loadServerPersonaSummaries).not.toHaveBeenCalled();
+    expect(stateCache.getCachedAllPersonas).not.toHaveBeenCalled();
   });
 });

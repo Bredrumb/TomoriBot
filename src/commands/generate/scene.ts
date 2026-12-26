@@ -15,7 +15,6 @@ import {
   type Message,
   type SlashCommandSubcommandBuilder,
 } from "discord.js";
-import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { personaRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
@@ -26,6 +25,7 @@ import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { generationPersonaOptionValue, resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import { localizer } from "@/utils/text/localizer";
 import { buildSceneTextQuotaTriggerKey, buildSceneTurnDirective } from "@/utils/chat/sceneTurn";
@@ -73,7 +73,7 @@ const modelAutocomplete = createGenerationModelAutocomplete("text");
 export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
   interaction.options.getFocused(true).name === "model"
     ? modelAutocomplete(client, interaction)
-    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
+    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue, canPersonaSpeak);
 
 function parseCycleCount(rawValue: string | undefined): number | null {
   if (!rawValue?.trim()) return null;
@@ -240,7 +240,6 @@ export async function execute(
   };
   const availablePersonas = await loadAvailablePersonas({
     ...personaScope,
-    personas: getCachedAllPersonas(serverDiscId),
     member: invokingMember,
   });
 
@@ -342,7 +341,6 @@ export async function execute(
     selectedIds,
     availablePersonas: await loadAvailablePersonas({
       ...personaScope,
-      personas: getCachedAllPersonas(serverDiscId),
       member: modalInteraction.member as GuildMember | null,
     }),
   });

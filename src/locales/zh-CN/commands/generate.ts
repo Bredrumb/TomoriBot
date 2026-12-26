@@ -14,6 +14,8 @@ export default {
       description: `用你自己写的提示词或当前频道场景生成 AI 图像`,
       mode_description: `选择图像的生成方式`,
       mode_choice_manual: `自己写提示词`,
+      webhook_unavailable_description:
+        "我需要用Webhook才能以这个人格的身份发送图像。请服务器管理员在这个频道授予我`管理 Webhook`权限，或改用主人格。",
       mode_choice_auto: `画出现在正在发生的事`,
       modal: {
         title: `生成新图像`,

@@ -19,6 +19,7 @@ export default {
       style_unavailable_title: `Style Snippet Unavailable`,
       persona_unavailable_title: `Persona unavailable`,
       persona_unavailable_description: `Choose a persona from the suggestions or type a unique name you can use in this channel.`,
+      webhook_unavailable_description: `I need a webhook to post as this persona. Ask a server manager to give me Manage Webhooks in this channel or choose the main persona.`,
       persona_changed_description: `Someone removed that persona or you can no longer use it in this channel. Choose another persona.`,
       mode_choice_auto: `Draw what's happening now`,
       modal: {

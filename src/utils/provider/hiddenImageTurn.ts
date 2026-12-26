@@ -19,6 +19,9 @@ import { resolveTextCredentialState } from "@/utils/provider/textModelSelection"
 import { stripBridgePrefix } from "@/utils/bridges";
 import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
+import { isCurrentSpeaker } from "@/utils/persona/personaAccess";
+import { localizer } from "@/utils/text/localizer";
+import { resolvePersonaForMessage, verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import { prepareParticipantContext } from "@/utils/text/participants/preparation";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
@@ -61,14 +64,6 @@ export interface HiddenImageTurnParams {
   aspectRatio: string;
   extraDirection?: string;
   webhook?: Webhook;
-  personaUsername?: string;
-  personaAvatarUrl?: string;
-  contextPersonaOverride?: {
-    tomoriNickname: string;
-    personaPrompt: string | null;
-    tomoriAttributes: string[];
-    personaLineageId: number | null;
-  };
 }
 
 export function buildHiddenImageDirective(
@@ -113,9 +108,6 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     aspectRatio,
     extraDirection,
     webhook,
-    personaUsername,
-    personaAvatarUrl,
-    contextPersonaOverride,
     internalUserId,
   } = params;
 
@@ -148,14 +140,15 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
   const messagesChron = [...rawMessages.values()].reverse();
 
   const botDiscordId = client.user?.id;
+  const personas = await getCachedAllPersonas(serverDiscId).catch(() => [tomoriState]);
   const simplifiedMessages: SimplifiedMessageForContext[] = [];
   const userListSet = new Set<string>();
 
   for (const msg of messagesChron) {
     if (SKIPPED_MESSAGE_TYPES.has(msg.type as number)) continue;
 
-    // Alter-persona webhooks share the bot's author ID, so checking botDiscordId counts them as persona turns.
-    const isBotMessage = msg.author.bot && msg.author.id === botDiscordId;
+    if (msg.webhookId) await verifyMessageWebhook(msg);
+    const speaker = resolvePersonaForMessage(msg, personas, botDiscordId);
 
     const authorId = msg.author.id;
     const authorName = stripBridgePrefix(msg.member?.displayName ?? msg.author.id);
@@ -165,8 +158,10 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       id: msg.id,
       authorId,
       authorName,
-      authorType: isBotMessage ? "persona" : "user",
-      personaName: isBotMessage ? tomoriState.persona_nickname : null,
+      authorType: speaker ? "persona" : "user",
+      personaName: speaker?.persona_nickname ?? null,
+      authorPersonaId: speaker?.persona_id,
+      authorPersonaLineageId: speaker?.persona_lineage_id,
       content: msg.cleanContent || msg.content || null,
       createdAt: msg.createdTimestamp,
       imageAttachments: [],
@@ -194,17 +189,9 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
   let contextItems: StructuredContextItem[];
   let messageIdMap: ToolContext["messageIdMap"];
   try {
-    const persona = contextPersonaOverride ?? {
-      tomoriNickname: tomoriState.persona_nickname,
-      personaPrompt: tomoriState.persona_prompt ?? null,
-      tomoriAttributes: tomoriState.attribute_list,
-      personaLineageId: tomoriState.persona_lineage_id,
-    };
-
     const channelPromptOverride = tomoriState.server_id
       ? await getCachedChannelPrompt(tomoriState.server_id, channel.id)
       : null;
-    const personas = await getCachedAllPersonas(serverDiscId).catch(() => [tomoriState]);
     const preparedParticipantContext = await prepareParticipantContext({
       client,
       guildId: serverDiscId,
@@ -229,12 +216,13 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       triggererName,
       triggererFormattedName: triggererName,
       triggererAddressTerm: "",
-      tomoriNickname: persona.tomoriNickname,
-      tomoriAttributes: persona.tomoriAttributes,
+      tomoriNickname: tomoriState.persona_nickname,
+      tomoriAttributes: tomoriState.attribute_list,
       tomoriConfig: tomoriState.config,
       channelPromptOverride,
-      personaPrompt: persona.personaPrompt,
-      personaLineageId: persona.personaLineageId ?? undefined,
+      personaPrompt: tomoriState.persona_prompt,
+      personaLineageId: tomoriState.persona_lineage_id,
+      snapshot: { tomoriState },
       isDMChannel: false,
       triggererUserId: internalUserId ?? undefined,
       toolStreamContext: { disableYouTubeProcessing: true, imageToolState },
@@ -349,14 +337,14 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     internalUserId: internalUserId ?? undefined,
     guildId: serverDiscId,
     tomoriState,
+    activePersonaId: tomoriState.persona_id,
     locale,
     provider: provider.getInfo().name,
     streamContext: streamingContext,
     usageContext,
     suppressProgressNotices: true,
     webhook,
-    personaUsername,
-    personaAvatarUrl,
+    personaUsername: tomoriState.persona_nickname,
     contextItems,
     messageIdMap,
   };
@@ -429,6 +417,9 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       if (funcName === targetToolName) {
         if (params.spoiler !== undefined) args.nsfw = params.spoiler;
         if (params.styleSnippet !== undefined) args.style_snippet = params.styleSnippet;
+      }
+      if (!isCurrentSpeaker(tomoriState, await getCachedAllPersonas(serverDiscId))) {
+        return { success: false, error: localizer(locale, "commands.generate.image.persona_changed_description") };
       }
       const toolResult = await ToolRegistry.executeTool(funcName, args, toolContext);
       log.info(

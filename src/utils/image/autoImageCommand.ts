@@ -8,18 +8,15 @@ import {
   MessageFlags,
   PermissionFlagsBits,
   TextInputStyle,
-  type BaseGuildTextChannel,
   type ChatInputCommandInteraction,
   type Client,
   type GuildMember,
-  type TextChannel,
 } from "discord.js";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
 import { promptWithRawModal } from "@/utils/discord/ui/modals";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
 import { personaRepository } from "@/utils/db/repositories";
-import { getOrCreateWebhook } from "@/utils/discord/webhook/lifecycle";
-import { resolvePersonaWebhookIdentity } from "@/utils/discord/webhook/identity";
+import { resolveManagedChannelWebhook } from "@/utils/discord/webhook/webhookCore";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { checkImageQuota } from "@/utils/quota/imageQuotaManager";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
@@ -32,7 +29,6 @@ import { createProviderToolFailure } from "@/utils/provider/providerToolFailure"
 import { findProviderRequestDeniedError, getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
 import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
-import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
 import { resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import {
@@ -233,12 +229,10 @@ export async function executeAutoImageCommand(
   if (modelSelection === false) return;
   if ((await resolveImageStyleOption(interaction, baseTomoriState.server_id, locale)) === false) return;
 
-  let activeConfigs:
-    | Awaited<ReturnType<typeof applyPersonalProviderSelectionsToTomoriState>>["activeConfigs"]
-    | undefined;
-  const overlay = await applyPersonalProviderSelectionsToTomoriState(baseTomoriState, userData.user_id ?? null);
-  const tomoriState = overlay.tomoriState;
-  activeConfigs = overlay.activeConfigs;
+  let { tomoriState, activeConfigs } = await applyPersonalProviderSelectionsToTomoriState(
+    baseTomoriState,
+    userData.user_id,
+  );
   const recoveryTips = async (
     tipKeys: string[],
     scopeOverride?: { credentialScope: "server" | "personal"; managedProvider: string | null },
@@ -307,13 +301,12 @@ export async function executeAutoImageCommand(
     channelId: interaction.channel.id,
     parentChannelId: !isDMChannel && interaction.channel.isThread() ? interaction.channel.parent?.id : undefined,
   };
-  const availablePersonaSummaries = await loadAvailablePersonas({
+  const availablePersonas = await loadAvailablePersonas({
     ...personaScope,
     member: invokingMember,
-    personas: personaRepository.loadServerPersonaSummaries(tomoriState.server_id),
   });
 
-  if (availablePersonaSummaries.length === 0) {
+  if (availablePersonas.length === 0) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "general.message_cooldown_title",
       descriptionKey: "commands.tool.visualize.persona_access_blocked",
@@ -324,7 +317,7 @@ export async function executeAutoImageCommand(
   }
   const requested = interaction.options.getString("persona");
   const selectedId = (
-    requested === null ? availablePersonaSummaries[0] : resolveGenerationPersona(availablePersonaSummaries, requested)
+    requested === null ? availablePersonas[0] : resolveGenerationPersona(availablePersonas, requested)
   )?.persona_id;
   if (!selectedId) {
     await replyInfoEmbed(interaction, locale, {
@@ -484,7 +477,6 @@ export async function executeAutoImageCommand(
     const senders = await loadAvailablePersonas({
       ...personaScope,
       member: modalSubmitInteraction.member as GuildMember | null,
-      personas: getCachedAllPersonas(serverDiscId),
     });
     const selectedPersona = senders.find((persona) => persona.persona_id === selectedId);
     if (!selectedPersona) {
@@ -497,27 +489,20 @@ export async function executeAutoImageCommand(
       return;
     }
 
-    let senderWebhook: import("discord.js").Webhook | undefined;
-    let senderPersonaAvatarUrl: string | undefined;
-
-    // Threads and channels without ManageWebhooks skip webhook creation and fall back to posting as the bot.
-    const webhookChannel = interaction.guild?.channels.cache.get(interaction.channel.id) ?? interaction.channel;
-
-    if ("fetchWebhooks" in webhookChannel) {
-      try {
-        const webhookResult = await getOrCreateWebhook(webhookChannel as TextChannel | BaseGuildTextChannel);
-        if (webhookResult.webhook) {
-          senderWebhook = webhookResult.webhook;
-          const identity = await resolvePersonaWebhookIdentity(selectedPersona, interaction.guild ?? null);
-          senderPersonaAvatarUrl = identity.avatarUrl ?? identity.avatarDataUri;
-        }
-      } catch (webhookError) {
-        log.warn(
-          "[/generate image:auto] Failed to resolve persona webhook; image will post as bot",
-          webhookError as Error,
-        );
-      }
+    const senderWebhook = selectedPersona.is_alter ? await resolveManagedChannelWebhook(interaction.channel) : null;
+    if (selectedPersona.is_alter && !senderWebhook) {
+      await replyInfoEmbed(modalSubmitInteraction, locale, {
+        titleKey: "general.errors.webhook_unknown_error_title",
+        descriptionKey: "commands.generate.image.webhook_unavailable_description",
+        color: ColorCode.ERROR,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
     }
+    ({ tomoriState, activeConfigs } = await applyPersonalProviderSelectionsToTomoriState(
+      selectedPersona,
+      userData.user_id,
+    ));
 
     log.info(
       `[/generate image:auto] Starting hidden image agent for channel ${interaction.channel.id}, preset=${settingPreset.plannerLabel}, sender=${selectedPersona.persona_nickname}`,
@@ -538,15 +523,7 @@ export async function executeAutoImageCommand(
       presetInstruction: settingPreset.plannerInstruction,
       aspectRatio: settingPreset.aspectRatio,
       extraDirection,
-      webhook: senderWebhook,
-      personaUsername: selectedPersona.persona_nickname,
-      personaAvatarUrl: senderPersonaAvatarUrl,
-      contextPersonaOverride: {
-        tomoriNickname: selectedPersona.persona_nickname,
-        personaPrompt: selectedPersona.persona_prompt,
-        tomoriAttributes: selectedPersona.attribute_list,
-        personaLineageId: selectedPersona.persona_lineage_id,
-      },
+      webhook: senderWebhook ?? undefined,
     });
 
     if (!agentResult.success) {

@@ -14,6 +14,7 @@ export default {
       description: `自分で入力したプロンプトまたは現在のチャンネルのシーンからAI画像を生成します`,
       mode_description: `画像の作り方を選択します`,
       mode_choice_manual: `自分でプロンプトを書く`,
+      webhook_unavailable_description: `このペルソナとして投稿するにはWebhookが必要です。このチャンネルで私に「ウェブフックの管理」権限を付与するようサーバー管理者に依頼するか、メインペルソナを選んでください。`,
       mode_choice_auto: `今のシーンを描く`,
       modal: {
         title: `画像生成のリクエスト`,

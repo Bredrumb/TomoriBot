@@ -14,6 +14,7 @@ export default {
       description: `用你自己的提示詞或目前頻道的場景生成 AI 圖片`,
       mode_description: `選擇要怎麼建立圖片`,
       mode_choice_manual: `自己寫提示詞`,
+      webhook_unavailable_description: `我需要網路鉤子才能以這個人格的身分發送圖片。請伺服器管理員給我這個頻道的「管理網路鉤子」權限，或改選主要人格。`,
       mode_choice_auto: `畫出目前的場景`,
       modal: {
         title: `生成圖片設定`,

@@ -1,19 +1,20 @@
 import type { GuildMember } from "discord.js";
+import type { TomoriState } from "@/types/db/schema";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
-import { filterPersonasForTrigger } from "@/utils/persona/personaAccess";
+import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak, filterPersonasForTrigger } from "@/utils/persona/personaAccess";
 
-export async function loadAvailablePersonas<T extends { persona_id?: number }>(params: {
-  personas: Promise<T[]>;
+export async function loadAvailablePersonas(params: {
   serverDiscId: string;
   serverId: number;
   userId: number | undefined;
   channelId: string;
   parentChannelId: string | undefined;
   member: GuildMember | null;
-}): Promise<T[]> {
+}): Promise<TomoriState[]> {
   const [personas, whitelistStatus, personalSpotlightStatus] = await Promise.all([
-    params.personas,
+    getCachedAllPersonas(params.serverDiscId),
     getCachedWhitelistStatus(
       params.serverDiscId,
       params.channelId,
@@ -25,6 +26,6 @@ export async function loadAvailablePersonas<T extends { persona_id?: number }>(p
       : null,
   ]);
   return whitelistStatus.isTriggerAllowed
-    ? filterPersonasForTrigger(personas, whitelistStatus, personalSpotlightStatus)
+    ? filterPersonasForTrigger(personas, whitelistStatus, personalSpotlightStatus).filter(canPersonaSpeak)
     : [];
 }

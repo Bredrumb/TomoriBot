@@ -14,6 +14,8 @@ export default {
       description: `Gere uma imagem por IA do seu próprio prompt ou da cena do canal`,
       mode_description: `Escolha como criar a imagem`,
       mode_choice_manual: `Escrever meu próprio prompt`,
+      webhook_unavailable_description:
+        "Preciso de um webhook para publicar a imagem como esta persona. Peça a um administrador para me conceder a permissão `Gerenciar webhooks` neste canal ou escolha a persona principal.",
       mode_choice_auto: `Desenhar o que está acontecendo agora`,
       modal: {
         title: `Gerar Imagem`,

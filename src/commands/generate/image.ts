@@ -83,6 +83,7 @@ import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 
 const MODAL_CUSTOM_ID = "generate_image_modal";
 const PROMPT_INPUT_ID = "prompt_input";
@@ -133,7 +134,7 @@ export const autocomplete: typeof handlePersonaAutocomplete = (client, interacti
   const focused = interaction.options.getFocused(true).name;
   if (focused === "model") return modelAutocomplete(client, interaction);
   if (focused === "style_snippet") return respondWithImageStyleChoices(interaction);
-  return handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
+  return handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue, canPersonaSpeak);
 };
 
 async function getDiffusionModelCodename(diffusionModelId: number): Promise<string> {

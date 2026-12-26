@@ -14,6 +14,8 @@ export default {
       description: `Tạo ảnh AI từ prompt của bạn hoặc từ ngữ cảnh kênh hiện tại`,
       mode_description: `Chọn cách tạo hình ảnh`,
       mode_choice_manual: `Tự viết prompt`,
+      webhook_unavailable_description:
+        "Mình cần webhook để đăng ảnh dưới tên persona này. Hãy nhờ quản trị viên cấp cho mình quyền Quản lý webhook trong kênh này hoặc chọn persona chính.",
       mode_choice_auto: `Vẽ lại diễn biến hiện tại`,
       modal: {
         title: `Tạo ảnh`,

@@ -178,6 +178,17 @@ describe("hidden image planning credentials", () => {
       expect(stream.mock.calls[0]?.[10]?.textCredentialSource).toBe("personal");
       expect(stream.mock.calls[0]?.[10]?.suppressUserErrors).toBe(true);
 
+      const roster = spyOn(personas, "getCachedAllPersonas");
+      roster
+        .mockResolvedValueOnce([state])
+        .mockResolvedValueOnce([{ ...state, jailed_until: new Date(Date.now() + 60_000) }]);
+      execute.mockClear();
+      expect(await runHiddenImageTurn(params)).toMatchObject({
+        success: false,
+        error: localizedCopy("en-US", "commands.generate.image.persona_changed_description"),
+      });
+      expect(execute).not.toHaveBeenCalled();
+
       const errors = spyOn(log, "error").mockResolvedValue(undefined);
       const warnings = spyOn(log, "warn").mockImplementation(() => {});
       const metrics = spyOn(log, "metric").mockImplementation(() => {});

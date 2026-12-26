@@ -13,6 +13,8 @@ export default {
       model_description: `Usa este modelo solo para esta generación; déjalo en blanco para usar tu valor predeterminado`,
       description: `Genera una imagen con IA a partir de tu propia idea o la escena actual del canal`,
       mode_description: `Elige cómo crear la imagen`,
+      webhook_unavailable_description:
+        "Necesito un webhook para publicar como esta persona. Pide a un administrador del servidor que me dé el permiso Administrar webhooks en este canal o elige a la persona principal.",
       mode_choice_manual: `Escribir mi propia idea`,
       mode_choice_auto: `Dibujar lo que está pasando ahora`,
       modal: {

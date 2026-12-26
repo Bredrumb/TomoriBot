@@ -1,5 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import type { ButtonInteraction, ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
+import {
+  REST,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type Client,
+  type ModalSubmitInteraction,
+  type Webhook,
+  type WebhookMessageCreateOptions,
+} from "discord.js";
 import {
   personalFallbackSettingsSchema,
   savedProviderConfigSchema,
@@ -9,12 +17,21 @@ import { OpenrouterProvider } from "@/providers/openrouter/openrouterProvider";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import { configRepository, llmModelRepo, llmProviderRepo, personaRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
+import { clearPersonaAppearances } from "@/utils/cache/personaAppearanceCacheStore";
 import * as channelPrompts from "@/utils/cache/channelPromptCache";
 import * as whitelist from "@/utils/cache/channelWhitelistCache";
 import * as spotlight from "@/utils/cache/personalSpotlightCache";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
 import * as modals from "@/utils/discord/ui/modals";
 import * as textDisplayModals from "@/utils/discord/textDisplayModal";
+import { resolveAvatarByIdentity } from "@/utils/discord/avatarResolver";
+import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import { clearAllChannelDeliveryContinuity } from "@/utils/discord/stream/channelDeliveryContinuity";
+import * as webhooks from "@/utils/discord/webhook/webhookCore";
+import * as webhookIdentity from "@/utils/discord/webhook/identity";
+import * as webhookFallback from "@/utils/discord/webhook/fallback";
 import { executeAutoImageCommand } from "@/utils/image/autoImageCommand";
 import * as providerFactory from "@/utils/provider/providerFactory";
 import * as hiddenImageTurn from "@/utils/provider/hiddenImageTurn";
@@ -41,6 +58,7 @@ import * as participants from "@/utils/text/participants/preparation";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { localizedCopy } from "../../helpers/localeCases";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
 const unusedViewer = {} as ButtonInteraction;
 
@@ -58,6 +76,18 @@ const savedConfig = savedProviderConfigSchema.parse({
   embedding_model_id: null,
   nai_diffusion_model_id: null,
   nai_preset_name: null,
+});
+const personalImageRow = userSavedProviderConfigSchema.parse({
+  user_id: 1,
+  provider: "openrouter",
+  api_key: Buffer.from("synthetic-personal-image-key"),
+  llm_id: null,
+  diffusion_model_id: 10,
+  embedding_model_id: null,
+  nai_diffusion_model_id: null,
+  nai_preset_name: null,
+  enabled_capabilities: ["image"],
+  assigned_capabilities: ["image"],
 });
 const provider = new OpenrouterProvider();
 const channel = { id: "synthetic-channel", messages: { fetch: async () => new Map() } };
@@ -80,6 +110,7 @@ const stream = mock(async () => {
   return { status: "function_call" as const, data: { name: "generate_image", args: {} } };
 });
 
+stubAllShardOwnership();
 beforeAll(initializeLocalizer);
 
 beforeEach(() => {
@@ -121,17 +152,6 @@ beforeEach(() => {
   );
   restores.push(
     spyOn(personaRepository, "loadState").mockResolvedValue(state),
-    spyOn(personaRepository, "loadServerPersonaSummaries").mockResolvedValue([
-      {
-        persona_id: state.persona_id ?? 1,
-        persona_nickname: state.persona_nickname,
-        webhook_avatar_url: state.webhook_avatar_url ?? null,
-        is_alter: state.is_alter,
-        persona_prompt: state.persona_prompt,
-        attribute_list: state.attribute_list,
-        persona_lineage_id: state.persona_lineage_id,
-      },
-    ]),
     spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([]),
     spyOn(llmProviderRepo, "loadSavedProviderConfig").mockImplementation(async (_serverId, name) =>
       name === "test-option" ? savedConfig : null,
@@ -227,11 +247,13 @@ beforeEach(() => {
 afterEach(() => {
   for (const restore of restores.splice(0)) restore.mockRestore();
   for (const dispose of disposers.splice(0)) dispose();
+  clearAllChannelDeliveryContinuity();
+  clearPersonaAppearances();
 });
 
-async function execute(): Promise<void> {
+async function execute(client = {} as Client): Promise<void> {
   await executeAutoImageCommand(
-    {} as Client,
+    client,
     command.interaction as unknown as ChatInputCommandInteraction,
     createUserRow(),
     "en-US",
@@ -239,6 +261,111 @@ async function execute(): Promise<void> {
 }
 
 describe("auto image planning credentials", () => {
+  it("uses the selected Alter for planning, self references and delivery with the user's image model", async () => {
+    const alter = createPersona({
+      ...state,
+      persona_id: 40,
+      persona_lineage_id: 140,
+      persona_nickname: "Juno",
+      persona_prompt: "A quiet painter.",
+      is_alter: true,
+      webhook_avatar_url: "https://example.org/juno.png",
+    });
+    const guild = { id: "fixture-guild", members: { me: {}, cache: new Map() }, channels: { cache: new Map() } };
+    const client = { user: { id: "bot" }, rest: new REST() } as Client;
+    const send = mock(async (_payload: WebhookMessageCreateOptions) => ({ id: "image", channelId: channel.id }));
+    const webhook = { id: "art-hook", guildId: guild.id, channelId: channel.id, client, send } as unknown as Webhook;
+    const mainMessage = {
+      id: "previous",
+      type: 0,
+      author: { id: client.user?.id, bot: true },
+      content: "A blue lake.",
+    };
+    const selection: generationModels.GenerationModelChoice = {
+      source: "personal",
+      kind: "image",
+      provider: "openrouter",
+      modelId: 10,
+      name: "fixture/art",
+    };
+    command = makeFakeInteraction({
+      guild,
+      guildId: guild.id,
+      channel: {
+        ...channel,
+        guild,
+        guildId: guild.id,
+        messages: { fetch: async () => new Map([[mainMessage.id, mainMessage]]) },
+        isThread: () => false,
+        permissionsFor: () => ({ has: () => true }),
+        createWebhook: mock(),
+        fetchWebhooks: mock(),
+      },
+    });
+    command.interaction.options.getString = (name) =>
+      name === "persona"
+        ? alter.persona_nickname
+        : name === "model"
+          ? generationModels.generationModelValue(selection)
+          : null;
+    Object.assign(command.interaction.options, { getSubcommand: () => "image" });
+    const tool = spyOn(ToolRegistry, "executeTool");
+    const record = spyOn(statRepository, "recordStat").mockImplementation(() => {});
+    restores.push(
+      tool,
+      record,
+      spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined),
+      spyOn(personaCache, "getCachedAllPersonas").mockResolvedValue([state, alter]),
+      spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([personalImageRow]),
+      spyOn(generationModels, "loadGenerationModelChoices").mockResolvedValue([selection]),
+      spyOn(generationModels, "validateGenerationModelSelection").mockResolvedValue(selection),
+      spyOn(webhooks, "resolveManagedChannelWebhook").mockResolvedValue(webhook),
+      spyOn(webhookFallback, "resolveManagedWebhookForChannel").mockResolvedValue(webhook),
+      spyOn(webhookIdentity, "resolvePersonaWebhookIdentity").mockImplementation(async (persona) => ({
+        username: persona.persona_nickname,
+        avatarUrl: persona.webhook_avatar_url ?? undefined,
+      })),
+    );
+
+    await execute(client);
+    const call = tool.mock.calls[0];
+    expect(call[0]).toBe("generate_image");
+    const actor = call[2];
+    expect(actor.tomoriState.config.diffusion_model_id).toBe(personalImageRow.diffusion_model_id);
+    expect(actor.streamContext?.imageToolState).toMatchObject({ userId: personalImageRow.user_id, selection });
+    expect(createConfig.mock.calls[0][1]).toBe("synthetic-managed-key");
+    expect(context.buildContext).toHaveBeenCalledWith(
+      expect.objectContaining({
+        snapshot: { tomoriState: actor.tomoriState },
+        personaPrompt: alter.persona_prompt,
+        simplifiedMessageHistory: [
+          expect.objectContaining({ authorPersonaId: state.persona_id, personaName: state.persona_nickname }),
+        ],
+      }),
+    );
+    const self = await resolveAvatarByIdentity("self", actor);
+    expect(self).toMatchObject({ personaId: alter.persona_id, avatarUrl: alter.webhook_avatar_url });
+    await sendGeneratedImage(
+      actor,
+      {
+        buffer: Buffer.from("drawing"),
+        filename: "art.png",
+        prompt: "A blue lake.",
+        source: { provider: selection.provider, model: selection.name },
+        metricKey: selection.name,
+        referencedIdentities: [self.username],
+      },
+      100,
+    );
+    expect(send.mock.calls[0][0]).toMatchObject({
+      username: alter.persona_nickname,
+      avatarURL: alter.webhook_avatar_url,
+    });
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ lineageId: alter.persona_lineage_id, userId: personalImageRow.user_id }),
+    );
+  });
+
   it("renders a model validation refusal without starting the planner or logging an operational error", async () => {
     const selection: generationModels.GenerationModelChoice = {
       source: "server",
@@ -346,18 +473,6 @@ describe("auto image planning credentials", () => {
   });
 
   it("exempts Auto mode from pre-modal server quota when a personal image or image_nai provider is active", async () => {
-    const personalImageRow = userSavedProviderConfigSchema.parse({
-      user_id: 1,
-      provider: "openrouter",
-      api_key: Buffer.from("synthetic-personal-image-key"),
-      llm_id: null,
-      diffusion_model_id: 10,
-      embedding_model_id: null,
-      nai_diffusion_model_id: null,
-      nai_preset_name: null,
-      enabled_capabilities: ["image"],
-      assigned_capabilities: ["image"],
-    });
     const personalNaiRow = userSavedProviderConfigSchema.parse({
       user_id: 1,
       provider: "novelai",

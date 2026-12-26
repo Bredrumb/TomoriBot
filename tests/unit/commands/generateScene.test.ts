@@ -308,6 +308,15 @@ describe("/generate scene options", () => {
 });
 
 describe("/generate scene", () => {
+  it("hides a jailed first speaker and refuses their selected ID before opening the form", async () => {
+    personas[39].jailed_until = new Date(Date.now() + 60_000);
+    expect(await suggest("persona_1", "Persona 40")).toEqual([]);
+    const calls = await runScene({ speakers: [40, 1].map(generationPersonaOptionValue) });
+    expect(answer(calls.command)).toEqual(refusal("persona_unavailable_description", { option: "persona_1" }));
+    expect(forms).toEqual([]);
+    expect(started).toEqual([]);
+  });
+
   it("runs 40 personas in the chosen order with one quota key per turn", async () => {
     const calls = await runScene({ speakers: [40, 1, 26].map(generationPersonaOptionValue), cycles: "2" });
     const order = [40, 1, 26, 40, 1, 26];
@@ -389,6 +398,12 @@ describe("/generate scene", () => {
 
   it.each<[string, () => void]>([
     ["removed", () => useRoster(39)],
+    [
+      "jailed",
+      () => {
+        personas[39] = { ...personas[39], jailed_until: new Date(Date.now() + 60_000) };
+      },
+    ],
     ["restricted by the whitelist", () => whitelistOnly(1, 2)],
     ["left out of a new spotlight", () => spotlightOnly(1, 2)],
     [
