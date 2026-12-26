@@ -59,8 +59,9 @@ Force Lowercase also applies when Live Streaming is off.
   the source is the channel's latest message, because the reply already lands directly below it.
   Invalid webhook errors (Discord codes 10015 and 50027) trigger cache invalidation and retry with a
   recreated webhook.
-- **Bot messages:** Used for the main persona's base appearance through single-attempt channel delivery,
-  with native reply references when applicable.
+- **Bot messages:** The main persona uses single-attempt channel delivery for its base appearance.
+  When the bot lacks `Read Message History`, the sender omits optional reply references
+  (`failIfNotExists: false`) before posting. Controls that require a reference keep it.
 
 Single-attempt delivery lives in `src/utils/discord/webhook/singleAttemptMessage.ts` and posts at
 most once. Neither route carries a nonce, so a timeout, reset, or 5xx after the request left ends

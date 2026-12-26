@@ -1,7 +1,7 @@
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { ChannelType, Client, ClientUser, type Guild, TextChannel } from "discord.js";
+import { ChannelType, Client, ClientUser, type Guild, PermissionsBitField, TextChannel } from "discord.js";
 import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 
 const BOT = "1400000000000000001";
@@ -63,6 +63,30 @@ function fixture(responses: Array<() => Response>) {
 }
 
 describe("sendChannelMessageOnce", () => {
+  it.each([
+    { canRead: false, required: false, referenced: false },
+    { canRead: true, required: false, referenced: true },
+    { canRead: false, required: true, referenced: true },
+  ])("handles reply references with canRead=$canRead and required=$required", async ({
+    canRead,
+    required,
+    referenced,
+  }) => {
+    const { channel, transport } = fixture([]);
+    const permissions = new PermissionsBitField(["ViewChannel", "SendMessages"]);
+    if (canRead) permissions.add("ReadMessageHistory");
+    spyOn(channel, "permissionsFor").mockReturnValue(permissions);
+    const send = spyOn(channel, "send");
+    const reply = { messageReference: String(++serial), failIfNotExists: required };
+    await sendChannelMessageOnce(channel, { content: "reply", reply }, () => undefined);
+
+    expect(transport).toHaveBeenCalledTimes(1);
+    const payload = send.mock.calls[0][0];
+    expect(payload).toMatchObject({ content: "reply" });
+    if (referenced) expect(payload).toMatchObject({ reply });
+    else expect(payload).not.toHaveProperty("reply");
+  });
+
   it("waits out a rate limit and posts the message exactly once", async () => {
     const { channel, transport } = fixture([rateLimited]);
 
