@@ -8,14 +8,15 @@ import { PERSONA_SPRITE_LIMITS, validatePersonaSpriteName } from "@/utils/person
 import { IMPORT_LIMITS } from "@/utils/security/rateLimiter";
 import {
   SPEECH_SAMPLE_MAX_MB,
-  SPEECH_SAMPLE_MAX_DURATION_SECS,
+  VOICE_SAMPLE_MAX_WAV_BYTES,
   normalizeVoiceSampleToWav,
 } from "@/utils/speech/voiceSampleAddOperation";
-import { getDeclaredUncompressedSize } from "@/utils/zip/zipEntryGuards";
+import { loadBoundedZip, readBoundedZipFile } from "@/utils/zip/boundedZip";
 import { EmotionKey } from "@/types/misc/emotions";
 import { MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
 
 export const PERSONA_BUNDLE_MAX_BYTES = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
+const MAX_BUNDLE_FILES = 6;
 const IMAGE_MAX_BYTES = 1024 * 1024;
 const IMAGE_MAX_PIXELS = 4096 * 4096;
 const VOICE_MAX_BYTES = SPEECH_SAMPLE_MAX_MB * 1024 * 1024;
@@ -126,16 +127,11 @@ export async function buildPersonaBundle(input: {
 
 export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> {
   if (buffer.length > PERSONA_BUNDLE_MAX_BYTES) throw new Error("Persona bundle exceeds import limit");
-  const zip = await JSZip.loadAsync(buffer);
-  if (Object.keys(zip.files).length > 6) throw new Error("Persona bundle contains too many files");
+  const zip = await loadBoundedZip(buffer, MAX_BUNDLE_FILES);
   const read = async (name: string, maxBytes: number): Promise<Buffer> => {
     const file = zip.file(name);
     if (!file || file.dir) throw new Error("Persona bundle is missing an asset");
-    const declared = getDeclaredUncompressedSize(file);
-    if (declared === null || declared > maxBytes) throw new Error("Persona bundle asset exceeds expanded limit");
-    const bytes = await file.async("nodebuffer");
-    if (bytes.length > maxBytes) throw new Error("Persona bundle asset exceeds expanded limit");
-    return bytes;
+    return await readBoundedZipFile(file, maxBytes);
   };
   const manifest = manifestSchema.parse(JSON.parse((await read("manifest.json", MANIFEST_MAX_BYTES)).toString("utf8")));
   const allowed = new Set([
@@ -185,16 +181,10 @@ export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> 
     if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") {
       throw new Error("Bundle voice sample is not WAV");
     }
-    const metadata = await parseBuffer(bytes, { mimeType: "audio/wav" });
-    const duration = metadata.format.duration;
-    if (!duration || !Number.isFinite(duration) || duration > SPEECH_SAMPLE_MAX_DURATION_SECS) {
-      throw new Error("Invalid bundle voice duration");
-    }
-    voice = {
-      ...manifest.voice,
-      durationMs: Math.round(duration * 1000),
-      buffer: await normalizeVoiceSampleToWav(bytes, undefined, VOICE_MAX_BYTES),
-    };
+    const converted = await normalizeVoiceSampleToWav(bytes, undefined, VOICE_SAMPLE_MAX_WAV_BYTES);
+    const { duration } = (await parseBuffer(converted, { mimeType: "audio/wav" })).format;
+    if (!duration) throw new Error("Bundle voice sample has no audio");
+    voice = { ...manifest.voice, durationMs: Math.round(duration * 1000), buffer: converted };
   }
   return { preset, avatar, sprites, characterReference, voice, customExpressions: manifest.custom_expressions };
 }

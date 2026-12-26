@@ -17,6 +17,8 @@ export const SPEECH_SAMPLE_MAX_DURATION_SECS = (() => {
 
 const VOICE_SAMPLE_RATE_HZ = 22050;
 const VOICE_SAMPLE_BYTES_PER_SECOND = VOICE_SAMPLE_RATE_HZ * 2;
+export const VOICE_SAMPLE_MAX_WAV_BYTES =
+  Math.ceil(SPEECH_SAMPLE_MAX_DURATION_SECS * VOICE_SAMPLE_BYTES_PER_SECOND) + 64 * 1024;
 
 const ACCEPTED_MIME_TYPES = new Set([
   "audio/wav",
@@ -83,12 +85,7 @@ const defaultDependencies: VoiceSampleAddDependencies = {
     const metadata = await parseBuffer(buffer, { mimeType: mimeType ?? undefined });
     return metadata.format.duration ?? 0;
   },
-  normalizeToWav: (buffer) =>
-    normalizeVoiceSampleToWav(
-      buffer,
-      undefined,
-      Math.ceil(SPEECH_SAMPLE_MAX_DURATION_SECS * VOICE_SAMPLE_BYTES_PER_SECOND) + 64 * 1024,
-    ),
+  normalizeToWav: (buffer) => normalizeVoiceSampleToWav(buffer, undefined, VOICE_SAMPLE_MAX_WAV_BYTES),
   insertVoiceSample,
   storeVoiceSample,
   updateVoiceSamplePath,

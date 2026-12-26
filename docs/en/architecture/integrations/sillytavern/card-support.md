@@ -44,14 +44,18 @@ chunk that fails to inflate, rejects the metadata of the whole file.
 A `.charx` archive contains a Character Card V3 object as `card.json` alongside an optional `assets/`
 directory. The reader in `charxArchive.ts` applies strict safety boundaries:
 
-- **Safe parsing:** Archives are opened with `JSZip.loadAsync`, returning structured failure
-  diagnostics without uncaught exceptions.
+- **Safe parsing:** `loadBoundedZip` in `src/utils/zip/boundedZip.ts` walks the archive directory the
+  way JSZip does before `JSZip.loadAsync` runs. It refuses ZIP64, records that share a local header,
+  and directories with too many records or too much name, comment and extra field data. The record
+  limit allows four per permitted asset, because CHARX tools add metadata files and a Mac adds a
+  second copy of every file. Failures return structured diagnostics without uncaught exceptions.
 - **Card resolution:** `card.json` resolves by exact root path first, falling back to a
   case-insensitive basename search. This exact-match priority prevents a decoy `assets/card.json`
   entry from overriding the canonical root specification.
 - **Decompression limits:** The uncompressed size declared in the zip central directory is validated
-  against the card-byte limit before decompression, then the decoded bytes are measured again.
-  The attachment download has a separate archive-byte limit.
+  against the card-byte limit before decompression. `readBoundedZipFile` stops inflating at that
+  declared size, then checks the length and checksum. The attachment download has a separate
+  archive-byte limit.
 - **Format recognition:** The container accepts cards lacking a `spec` property or declaring any
   `chara_card` specification, deferring schema validation to the conversion layer.
 - **Asset bounds:** After parsing the card, the reader bounds its declared asset list and sums the
