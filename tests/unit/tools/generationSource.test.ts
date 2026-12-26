@@ -25,6 +25,7 @@ import * as extractor from "@/utils/image/imageExtractor";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import * as avatarResolver from "@/utils/discord/avatarResolver";
+import * as roster from "@/utils/cache/tomoriStateCache";
 import * as userCache from "@/utils/cache/userCache";
 import * as downloads from "@/utils/security/safeDownload";
 import * as charRefs from "@/utils/storage/charrefStorage";
@@ -147,13 +148,17 @@ function mockMemberAvatars(
       user: { id, username: "Juno", avatarURL: () => global, displayAvatarURL: () => global ?? fallback },
     };
   });
-  Object.assign(context.channel, { guild: { id: context.guildId, members: { fetch } } });
+  const serverAvatar = mock((): string | null => null);
+  Object.assign(context.channel, {
+    guild: { id: context.guildId, members: { fetch, me: { avatarURL: serverAvatar } } },
+  });
+  const personas = spyOn(roster, "getCachedAllPersonas").mockResolvedValue([context.tomoriState]);
   const download = spyOn(downloads, "safeDownload").mockResolvedValue({
     success: true,
     buffer: png,
     contentType: "image/png",
   });
-  return { fetch, download };
+  return { fetch, download, serverAvatar, personas };
 }
 
 it("places the actor and target in order and sends separate NovelAI character prompts without sheets", async () => {
@@ -361,6 +366,47 @@ it("prefers a server avatar for the actor and falls back to the target's global 
   const [request] = generateStandard.mock.calls[0];
   expect(request.referenceImages).toHaveLength(2);
   expect(request.prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: use image 2/);
+});
+
+it("uses the main persona's server avatar and an Alter's own avatar when its sheet fails", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const guildAvatar = "https://cdn.discordapp.com/guilds/100000000000000001/users/200000000000000004/avatars/c.png";
+  const botAvatar = "https://cdn.discordapp.com/avatars/200000000000000004/d.png";
+  const alterAvatar = "https://example.com/juno.png";
+  const actor = context.tomoriState;
+  const target = createPersona({
+    persona_id: 2,
+    persona_nickname: "Juno",
+    is_alter: true,
+    webhook_avatar_url: alterAvatar,
+    char_ref_url: "data/charreferences/personas/2/juno.png",
+  });
+  const { download, fetch, serverAvatar, personas } = mockMemberAvatars(context, {});
+  Object.assign(context.client, { user: { avatarURL: () => botAvatar } });
+  serverAvatar.mockReturnValue(guildAvatar);
+  personas.mockResolvedValue([actor, target]);
+  const sheet = spyOn(charRefs, "loadCharRefAsBase64").mockResolvedValue(null);
+  const gesture = { actor, target, action: "feed", food: "a plum" } as const;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBeUndefined();
+  expect(sheet).toHaveBeenCalledWith(target.char_ref_url, "personas", 2);
+  expect(download.mock.calls.map(([url]) => url)).toEqual([guildAvatar, alterAvatar]);
+  const [request] = generateStandard.mock.calls[0];
+  expect(request.referenceImages).toHaveLength(2);
+  expect(request.prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: use image 2/);
+
+  serverAvatar.mockReturnValue(null);
+  sheet.mockResolvedValue(png.toString("base64"));
+  download.mockClear();
+  await illustrateInteraction(context, gesture);
+  expect(download.mock.calls.map(([url]) => url)).toEqual([botAvatar]);
+  expect(generateStandard.mock.calls[1][0].referenceImages).toHaveLength(2);
+
+  const missing = createPersona({ persona_id: 3, is_alter: true, persona_nickname: "Gale" });
+  personas.mockResolvedValue([actor, missing]);
+  download.mockClear();
+  expect((await illustrateInteraction(context, { ...gesture, target: missing })).standIn).toBe("persona");
+  expect(download.mock.calls.map(([url]) => url)).toEqual([botAvatar]);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it("keeps the feeding scene with only a user sheet or its fallback avatar", async () => {

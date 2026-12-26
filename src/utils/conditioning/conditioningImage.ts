@@ -225,13 +225,9 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
     .map((tag) => tag.trim())
     .filter(Boolean)
     .join(", ");
-  const sheet =
-    persona?.char_ref_url && persona.persona_id
-      ? `persona:${persona.persona_id}`
-      : user?.char_ref_url
-        ? user.user_disc_id
-        : undefined;
-  let avatar = !tags && context.guildId ? user?.user_disc_id : undefined;
+  const identity = persona?.persona_id ? `persona:${persona.persona_id}` : user?.user_disc_id;
+  const sheet = (persona ?? user)?.char_ref_url ? identity : undefined;
+  let avatar = !tags && context.guildId ? identity : undefined;
   if (
     !profile &&
     typeof subject === "string" &&

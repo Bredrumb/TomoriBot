@@ -85,6 +85,7 @@ import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema"
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { loadCharRefAsBase64 } from "@/utils/storage/charrefStorage";
+import { loadStoredPersonaAvatarBuffer } from "@/utils/storage/avatarStorage";
 
 const IMAGE_REFERENCE_MAX_TOTAL_BYTES = Number.parseInt(process.env.IMAGE_REFERENCE_MAX_TOTAL_BYTES ?? "6291456", 10);
 const IMAGE_REFERENCE_TINY_MAX_BYTES = 950_000;
@@ -304,6 +305,23 @@ export class GenerateImageTool extends BaseTool {
 
   private async resolveGestureAvatar(ref: ReferenceRequest, context: ToolContext): Promise<ImageReference | null> {
     if (!("guild" in context.channel) || context.channel.guild.id !== context.guildId) return null;
+    const options = { size: 1024, extension: "png", forceStatic: true } as const;
+    if (ref.target.startsWith("persona:")) {
+      const persona = (await getCachedAllPersonas(context.guildId)).find(
+        (p) => `persona:${p.persona_id}` === ref.target,
+      );
+      if (!persona?.persona_id) return null;
+      const sheet =
+        ref.source === "auto" && persona.char_ref_url
+          ? await loadCharRefAsBase64(persona.char_ref_url, "personas", persona.persona_id).catch(() => null)
+          : null;
+      const avatar = persona.is_alter
+        ? persona.webhook_avatar_url
+        : (context.channel.guild.members.me?.avatarURL(options) ?? context.client.user?.avatarURL(options));
+      const data = sheet ?? (avatar && (await loadStoredPersonaAvatarBuffer(avatar))?.toString("base64"));
+      if (!data) return null;
+      return { data, mimeType: "image/png", identityName: persona.persona_nickname, usedCharacterReference: !!sheet };
+    }
     if (ref.source === "auto") {
       const user = await getCachedUserRow(ref.target);
       if (!user || user.privacy_level === PrivacyLevel.FULL) return null;
@@ -319,7 +337,6 @@ export class GenerateImageTool extends BaseTool {
       }
     }
     const member = await context.channel.guild.members.fetch(ref.target);
-    const options = { size: 1024, extension: "png", forceStatic: true } as const;
     const url = member.avatarURL(options) ?? member.user.avatarURL(options);
     if (!url) return null;
     return {

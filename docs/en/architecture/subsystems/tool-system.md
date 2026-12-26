@@ -67,7 +67,9 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   for delivery. The tool and slash commands use `illustrateInteraction` to pick a scene and a pair
   of expressions once per illustration. On compatible models, saved sheets take priority over
   avatars. For a user without tags or a usable sheet, the image tool tries the member's server
-  avatar or, if unset, their global avatar. Full privacy excludes both. If a reference fails,
+  avatar or, if unset, their global avatar. Full privacy excludes both. A main persona without
+  tags or a usable sheet uses the bot's server or global avatar. An Alter uses its own stored
+  avatar under the same conditions. If a reference fails,
   the builder renumbers the remaining images. For `feed`, if neither participant has usable
   tags or a loaded reference, the builder switches both the prompt and the aspect ratio to
   a square picture of the food. Other gestures keep the chosen scene. NovelAI uses separate
