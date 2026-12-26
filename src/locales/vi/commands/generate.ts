@@ -14,8 +14,16 @@ export default {
       description: `Tạo ảnh AI từ prompt của bạn hoặc từ ngữ cảnh kênh hiện tại`,
       mode_description: `Chọn cách tạo hình ảnh`,
       mode_choice_manual: `Tự viết prompt`,
+      persona_description: "Chọn persona đăng ảnh. Chỉ áp dụng khi chọn Vẽ lại diễn biến hiện tại.",
+      style_snippet_description: "Áp dụng mẫu prompt đã lưu cho ảnh này. Tìm theo tên phong cách hoặc mục đích.",
+      style_unavailable_title: "Mẫu phong cách không khả dụng",
+      persona_unavailable_title: "Persona không khả dụng",
+      persona_unavailable_description:
+        "Chọn một persona từ gợi ý hoặc nhập tên không trùng của một persona bạn có thể dùng trong kênh này.",
       webhook_unavailable_description:
         "Mình cần webhook để đăng ảnh dưới tên persona này. Hãy nhờ quản trị viên cấp cho mình quyền Quản lý webhook trong kênh này hoặc chọn persona chính.",
+      persona_changed_description:
+        "Persona đó đã bị xóa hoặc bạn không còn được dùng trong kênh này. Hãy chọn persona khác.",
       mode_choice_auto: `Vẽ lại diễn biến hiện tại`,
       modal: {
         title: `Tạo ảnh`,
@@ -31,8 +39,8 @@ export default {
       },
       success_title: `🟢 Đã tạo ảnh thành công!`,
       field_prompt: `Prompt`,
-      prompt_embedded_footer: `Toàn bộ prompt được lưu trong metadata của tệp hình ảnh.`,
-      prompt_attached_footer: `Toàn bộ prompt được đính kèm dưới dạng image_prompt.txt.`,
+      prompt_embedded_footer: "Metadata của tệp ảnh có chứa prompt của bạn.",
+      prompt_attached_footer: "Bạn có thể xem prompt của mình trong tệp image_prompt.txt.",
       prompt_file_negative_prompt: `Negative prompt`,
       recovery_file_footer: `Nội dung bạn đã nhập được đính kèm dưới dạng image_generation_input.txt.`,
       recovery_reupload_references: `Tải lên lại các ảnh tham chiếu này khi bạn thử lại.`,
@@ -134,6 +142,9 @@ export default {
     scene: {
       model_description: `Chỉ dùng model này cho lần tạo này; để trống để dùng mặc định hiện tại`,
       description: `Tạo một đoạn kịch bản ngắn giữa các persona đã chọn.`,
+      persona_1_description: "Persona lên tiếng đầu tiên",
+      persona_2_description: "Persona lên tiếng thứ hai",
+      persona_3_description: "Persona lên tiếng thứ ba. Để trống nếu chỉ có hai persona",
       missing_permissions_title: `Thiếu quyền hạn`,
       missing_permissions_description: `Mình cần quyền xem kênh này, đọc lịch sử tin nhắn và gửi tin nhắn trước khi có thể tạo kịch bản tại đây.`,
       cooldown_active: `Quản trị viên máy chủ đã thiết lập cooldown. Vui lòng đợi **{seconds}** giây trước khi dùng lại \`/generate scene\`. Cooldown này dùng chung với từ kích hoạt tin nhắn và các lệnh thủ công khác.`,
@@ -144,6 +155,10 @@ export default {
       no_messages_description: `Không tìm thấy tin nhắn nào trong kênh này. Hãy gửi ít nhất một tin nhắn trước khi dùng \`/generate scene\`.`,
       invalid_personas_title: `Lựa chọn persona không hợp lệ`,
       invalid_personas_description: `Hãy chọn ít nhất hai persona khác nhau. Không được chọn trùng nhân vật.`,
+      persona_unavailable_description:
+        "`{option}` không khớp với persona nào bạn có thể dùng trong kênh này. Hãy chọn một persona từ gợi ý.",
+      speakers_changed_description:
+        "Một persona bạn chọn đã bị xóa hoặc không còn được phép lên tiếng trong kênh này. Hãy chạy lại `/generate scene`.",
       invalid_cycles_title: `Số lượt không hợp lệ`,
       invalid_cycles_description: `Số lượt phải là một số nguyên từ **1** đến **{max}**.`,
       success_title: `🎬 Scene Generating...`,

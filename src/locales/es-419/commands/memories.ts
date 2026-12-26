@@ -187,6 +187,8 @@ export default {
     document_quota_detail: `Tu cuota de procesamiento de documentos está agotada actualmente.`,
     embedding_credentials_missing_heading: `Faltan credenciales de embedding`,
     embedding_credentials_missing_detail: `Configura un proveedor de embedding antes de continuar.`,
+    embedding_limited_heading: `Se alcanzó el límite del proveedor de embedding`,
+    embedding_limited_detail: `No se guardó ningún cambio. Inténtalo más tarde o revisa los límites de gasto y los créditos disponibles con tu proveedor.`,
     embedding_model_missing_heading: `Falta el modelo de embedding`,
     embedding_model_missing_detail: `Configura un modelo de embedding antes de continuar.`,
     lorebooks_title: `[Lorebooks](https://docs.tomoribot.app/es-419/features/knowledge/memory/lorebooks/)`,

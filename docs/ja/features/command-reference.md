@@ -226,11 +226,11 @@ Discordチャンネルを双方向リレーでMatrixルームにリンクしま�
 
 ## `/overrides`
 
-Find and remove channel and persona overrides for this server.
+このサーバーのチャンネルやペルソナごとの上書き設定を確認したり、削除したりします。
 
 | コマンド | 概要 |
 |---|---|
-| `/overrides` | Find and remove channel and persona overrides for this server. |
+| `/overrides` | このサーバーのチャンネルやペルソナごとの上書き設定を確認したり、削除したりします。 |
 
 ## `/persona`
 
@@ -255,7 +255,7 @@ Find and remove channel and persona overrides for this server.
 | `/personal language` | TomoriBotがあなたに話しかける言語を選びます。 |
 | `/personal memories` | 個人の長期記憶や短期間の会話コンテキストを管理します。 |
 | `/personal message-proxy` | あなたのアカウントで使用する対応メッセージプロキシサービスを選択します。 |
-| `/personal nuke` | TomoriBotが保存しているあなたの情報を、すべてのサーバーから消去します。 |
+| `/personal nuke` | 全サーバーの個人データとDMの設定（ペルソナ、記憶、ドキュメント、プロンプト、キー）を消去します。 |
 | `/personal providers` | 個人のプロバイダー認証情報、エンドポイント、モデルカタログを管理します。 |
 
 ## `/ping`

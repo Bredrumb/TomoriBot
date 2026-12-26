@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `面板已过期`,
       unavailable_heading: `不可用`,
+      modal_timeout_detail: "我没能及时加载表单。请重试。",
       empty_heading: `暂无内容`,
       no_changes_heading: `无变更`,
       limit_heading: `已达上限`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `已隐藏另外 {count} 个字符。按下 {action} 查看剩余内容。`,
     },
     pagination: {
+      range: "{first}-{last}",
       page_info: `第 {current} 页，共 {total} 页`,
       previous: `← 上一页`,
       next: `下一页 →`,

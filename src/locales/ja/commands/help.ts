@@ -482,7 +482,7 @@ export default {
         description:
           "このサーバーの全員に適用される境界線。管理者のみ。\n> **話す場所**: ホワイトリストされたチャンネル、ペルソナごとの チャンネル制限、クールダウン、すべて {configTriggerAccess} の下。\n> **自分から話す時**: {configAutoTrigger}。\n> **トリガーできる人**: ホワイトリストされたロール、これも {configTriggerAccess} の下。\n> **メモの行き先**: {configWelcome} はログと 歓迎チャンネルを設定します。",
         footer:
-          "チャンネルの個人設定で、1つのチャンネルに独自のモデルや ルールを与えることができます。{configChannelOverrides} を参照。",
+          "チャンネルの設定は{configChannelOverrides}で編集できます。`/overrides`では、チャンネルやペルソナごとの上書き設定を確認したり、削除したりできます。",
       },
       personal_settings: {
         title: `個人設定`,

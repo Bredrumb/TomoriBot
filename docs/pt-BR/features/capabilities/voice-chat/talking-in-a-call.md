@@ -19,10 +19,15 @@ preparação. Preparar modelos hospedados pode consumir cota ou créditos do pro
 |---|---|
 | `mode` | `Padrão (mais lento, mas tem acesso à busca na web e outros recursos)` pode usar ferramentas. `Mínimo (mais rápido, mas sem ferramentas)` não usa ferramentas nem busca em documentos do servidor. `Live (Gemini, uma pessoa)` inicia o [Gemini Live](/features/capabilities/voice-chat/gemini-live/). |
 | `channel` | Envia a TomoriBot para outro canal de voz ou move uma chamada em andamento. |
+| `persona` | Escolha um alter na lista ou digite o nome completo dele. Deixe o campo em branco para iniciar a chamada com a persona principal. |
 | `stay` | `true` mantém a TomoriBot conectada depois que todo mundo sai. Caso contrário, ela sai após cinco minutos com apenas bots no canal. |
 | `nudges` | `false` impede que ela puxe assunto por conta própria. |
 | `whitelist_bot` | Permite que outra conta da TomoriBot participe da conversa. |
 | `diagnostics` | Publica um [relatório de latência](/features/capabilities/voice-chat/troubleshooting/#latency-report) quando a chamada termina. |
+
+Quando você chama um alter, o Discord continua mostrando o nome e o avatar da persona principal
+no canal de voz. Você mantém a mesma persona ao mover a chamada ou reiniciar a conversa.
+Para trocar de persona, execute `/voice leave` e inicie outra chamada.
 
 Ao mover a chamada, a TomoriBot mantém `stay`, `nudges` e `diagnostics` como estão, a menos
 que você altere essas opções, e leva a conversa recente para o novo canal. Com a privacidade
@@ -74,9 +79,10 @@ pausar a conversa entre elas e "go on" para deixá-las continuar.
 ## Fale por um canal de texto
 <!-- anchor: talk-from-a-text-channel -->
 
-Enquanto estiver na chamada, mencione a TomoriBot, responda a ela ou use as palavras-gatilho dela
-em qualquer canal de texto. Ela responde em voz alta e pode ver as imagens da sua mensagem se
-o modelo que usa for compatível. Se o áudio dela não puder ser reproduzido, ela responde por texto.
+Nas chamadas em modo Padrão ou Mínimo, responda à persona ou use as palavras-gatilho dela em
+qualquer canal de texto. Uma menção direta ao bot chama a persona principal, mesmo durante uma
+chamada com um alter. A persona na chamada responde em voz alta e pode ver as imagens da sua
+mensagem se o modelo dela for compatível. Se o áudio não puder ser reproduzido, ela responde por texto.
 
 Sem estar em nenhum canal de voz, você pode pedir que ela passe um recado, como em "Mirri, avise
 ao pessoal da chamada que o jantar está pronto". Isso exige `Mensagens Multicanal` e as permissões

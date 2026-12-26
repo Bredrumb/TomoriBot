@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `パネルが古い状態です`,
       unavailable_heading: `利用不可`,
+      modal_timeout_detail: "時間内にフォームを読み込めませんでした。もう一度お試しください。",
       empty_heading: `項目がありません`,
       no_changes_heading: `変更なし`,
       limit_heading: `上限に達しました`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `{count}文字が非表示になっています。{action}を押して続きを読む。`,
     },
     pagination: {
+      range: "{first}-{last}",
       page_info: `ページ {current}/{total}`,
       previous: `前へ`,
       next: `次へ`,

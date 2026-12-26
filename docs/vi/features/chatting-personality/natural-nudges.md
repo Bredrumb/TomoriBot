@@ -50,11 +50,14 @@ Gợi ý nhàn rỗi sẽ chờ cho đến khi kênh yên ắng được một k
 
 Mở `/nudge-studio` (yêu cầu `Quản lý máy chủ`) để duyệt qua từng danh mục. Chấm màu cho biết gợi ý đang bật, thiếu điều kiện tiên quyết hay đang tắt. Mỗi hàng kết thúc bằng nguồn của nó: `Tích hợp sẵn`, `Tùy chỉnh máy chủ` hoặc `Dành cho <persona>` đối với gợi ý thuộc về persona. Các danh mục có hơn 12 hàng sẽ tiếp tục ở các trang sau.
 
-`Bật/tắt tính khả dụng...` chọn persona nào có thể dùng gợi ý:
+Dùng `Bật/tắt tính khả dụng...` để chọn persona nào được dùng gợi ý tích hợp sẵn hoặc gợi ý
+tùy chỉnh của máy chủ. Nếu bạn có hơn 50 persona, hãy chọn một nhóm tên. Mỗi trang liệt kê
+tối đa 50 persona. Khi lưu, bạn chỉ thay đổi quyền trên trang đó. Để chuyển trang mà không
+lưu, hãy đóng danh sách chọn.
 
-- **Đánh dấu tất cả:** bất kỳ persona nào trong kênh đều có thể dùng, bao gồm cả persona bạn thêm sau này.
-- **Đánh dấu một số:** chỉ những persona đó mới được dùng. Persona mới sẽ không tham gia cho đến khi bạn tích chọn.
-- **Không đánh dấu ô nào:** gợi ý sẽ tắt.
+Chỉ những persona được chọn mới có thể dùng gợi ý. Nếu bạn chọn tất cả persona trên mọi trang,
+các persona thêm sau này cũng có thể dùng gợi ý đó. Khi bạn bỏ chọn persona cuối cùng trên
+máy chủ, gợi ý sẽ tắt.
 
 Gợi ý thuộc về persona chỉ có một ô đánh dấu, `Khả dụng cho <persona>`, vì chỉ chủ sở hữu mới có thể dùng. Bỏ chọn sẽ tắt nó mà không xóa.
 

@@ -184,6 +184,9 @@ export default {
     document_quota_detail: `Hạn ngạch xử lý tài liệu của bạn hiện đã hết.`,
     embedding_credentials_missing_heading: `Thiếu thông tin xác thực embedding`,
     embedding_credentials_missing_detail: `Cấu hình nhà cung cấp embedding trước khi tiếp tục.`,
+    embedding_limited_heading: "Đã đạt giới hạn của nhà cung cấp embedding",
+    embedding_limited_detail:
+      "Mình chưa lưu thay đổi nào. Hãy thử lại sau hoặc kiểm tra hạn mức chi tiêu và số dư tín dụng tại nhà cung cấp.",
     embedding_model_missing_heading: `Thiếu model embedding`,
     embedding_model_missing_detail: `Cấu hình model embedding trước khi tiếp tục.`,
     lorebooks_title: `[Lorebook](https://docs.tomoribot.app/vi/features/knowledge/memory/lorebooks/)`,

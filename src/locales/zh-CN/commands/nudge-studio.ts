@@ -109,6 +109,8 @@ export default {
     tools_description: "若人格具备这些工具则会优先使用；即使没有也能运行。最多选择 {max} 个。",
     tools_placeholder: "无工具",
     toggle_modal_title: "切换可用性",
+    toggle_page_question: "哪些人格可以使用这条搭话？",
+    toggle_page_description: "勾选的人格可以使用这条搭话。保存时只会更改本页人格的使用权限。",
     toggle_group_description: "已勾选的人格可以使用此搭话。全部不选表示禁用；全部勾选包含后续新增的人格。",
     remove_modal_title: "移除搭话",
     remove_group_description: "取消勾选即可移除该搭话。此操作无法撤销。",

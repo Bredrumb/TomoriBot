@@ -7,9 +7,9 @@ aiGenerated: true
 ---
 
 TomoriBot puede unirse a un canal de voz del servidor, escuchar a todos los presentes y responder
-en voz alta como la persona principal. Una llamada usa tres modelos. Uno transcribe lo que dices,
-otro escribe la respuesta y el tercero la lee en voz alta. Cada modelo puede ejecutarse en un
-servicio alojado o en tu propia computadora.
+en voz alta como la persona principal o un alter. Las llamadas en modo Predeterminado o Mínimo
+usan tres modelos. Uno transcribe lo que dices, otro escribe la respuesta y el tercero la lee en
+voz alta. Cada modelo puede ejecutarse en un servicio alojado o en tu propia computadora.
 
 ## Demostración
 <!-- anchor: live-demo -->
@@ -33,9 +33,9 @@ servicio alojado o en tu propia computadora.
 2. En `/config` > `Modelos` > `Cambiar modelos`, selecciona un modelo de respuesta, un modelo de
    `Voz a texto` que entienda tu idioma y un modelo de `TTS (Diseño de voz)` o
    `TTS (Clon de voz)`.
-3. En `/config` > `Persona` > `Voz`, elige la persona principal y guarda una voz compatible con
-   su modelo de voz. Puedes usar una descripción escrita, una muestra de referencia o una voz
-   con nombre.
+3. En `/config` > `Persona` > `Voz`, guarda una voz para cada persona a la que quieras llamar.
+   Según el modelo de voz, puedes usar una descripción escrita, una muestra de referencia
+   o una voz con nombre.
 4. En `/config` > `Plugins` > `Herramientas disponibles`, activa `Mensajes y chat de voz`.
 5. Concede al bot los permisos `Ver el canal`, `Conectar`, `Hablar` y `Enviar mensajes` en el canal
    de voz. Concede también `Gestionar webhooks` si quieres transcripciones escritas.
@@ -113,7 +113,8 @@ acceder por HTTPS público, por ejemplo, mediante un [Cloudflare Tunnel](/self-h
 ## Iniciar tu primera llamada
 <!-- anchor: start-your-first-call -->
 
-Entra a un canal de voz y ejecuta `/voice join`. TomoriBot prepara los tres modelos y te avisa en
-una respuesta privada cuando está lista. Consulta
+Entra a un canal de voz y ejecuta `/voice join`. Para llamar a un alter, elígelo en la lista
+`persona`. TomoriBot prepara los tres modelos y te avisa en una respuesta privada cuando
+está lista. Consulta
 [Hablar en una llamada](/features/capabilities/voice-chat/talking-in-a-call/) para saber cómo
 seguir, o [Solución de problemas](/features/capabilities/voice-chat/troubleshooting/) si no responde.

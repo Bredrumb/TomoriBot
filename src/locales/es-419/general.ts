@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `Panel desactualizado`,
       unavailable_heading: `No disponible`,
+      modal_timeout_detail: `No pude cargar el formulario a tiempo. Inténtalo de nuevo.`,
       empty_heading: `Nada por aquí`,
       no_changes_heading: `Sin cambios`,
       limit_heading: `Límite alcanzado`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `{count} caracteres más ocultos. Presiona {action} para ver el resto.`,
     },
     pagination: {
+      range: `{first}-{last}`,
       page_info: `Página {current} de {total}`,
       previous: `← Anterior`,
       next: `Siguiente →`,

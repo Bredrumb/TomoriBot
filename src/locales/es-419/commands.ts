@@ -31,6 +31,7 @@ import forget from "./commands/forget";
 import generate from "./commands/generate";
 import booru from "./commands/booru";
 import model from "./commands/model";
+import overrides from "./commands/overrides";
 import mcps from "./commands/mcps";
 import capabilities from "./commands/capabilities";
 import provider from "./commands/provider";
@@ -102,6 +103,7 @@ export default {
     ...generate,
     ...booru,
     ...model,
+    ...overrides,
     ...mcps,
     ...capabilities,
     ...provider,

@@ -52,11 +52,14 @@ Os toques ociosos esperam até que um canal fique em silêncio por um tempo, dur
 
 Abra `/nudge-studio` (requer `Gerenciar Servidor`) para explorar cada categoria. O ponto colorido mostra se um toque está ativado, se falta um pré-requisito ou se está desativado. Cada linha termina com sua origem: `Integrado`, `Personalizado do servidor` ou `Para <persona>` no caso de toques de uma persona. Categorias com mais de 12 linhas continuam em páginas seguintes.
 
-`Alternar disponibilidade...` escolhe quais personas podem usar um toque:
+Use `Alternar Disponibilidade...` para escolher quais personas podem usar um toque integrado ou
+personalizado do servidor. Se tiver mais de 50 personas, escolha um intervalo de nomes. Cada página
+lista até 50 personas. Ao salvar, você altera apenas a página atual. Para trocar de página sem
+salvar, feche a lista de seleção.
 
-- **Todas marcadas:** qualquer persona no canal pode usá-lo, incluindo as que você adicionar depois.
-- **Algumas marcadas:** apenas essas personas podem usá-lo. Novas personas permanecem de fora até você marcá-las.
-- **Nenhuma marcada:** o toque fica desativado.
+Só as personas marcadas podem usar o toque. Se você marcar todas as personas de todas as páginas,
+as que adicionar depois também poderão usá-lo. O toque fica desativado quando você desmarca a
+última persona do servidor.
 
 Um toque pertencente a uma persona tem apenas uma caixa de seleção, `Disponível para <persona>`, pois apenas a dona pode usá-lo. Desmarcá-lo desativa o toque sem excluí-lo.
 

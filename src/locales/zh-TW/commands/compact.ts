@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `將摘要儲存為文件`,
     save_as_doc_name_label: `文件名稱`,
     save_as_doc_name_description: `這份文件在文件庫中的名稱（最多 64 個字元）。`,
+    save_as_doc_persona_question: "要讓哪個人格使用這份文件？",
     save_as_doc_persona_label: `人格`,
     save_as_doc_persona_description: `哪個人格可以使用這份文件。保留「所有人格」可在整個伺服器共用。`,
     save_as_doc_persona_all: `所有人格`,

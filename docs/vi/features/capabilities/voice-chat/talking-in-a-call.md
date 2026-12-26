@@ -18,11 +18,16 @@ Chạy `/voice join` và chọn `mode`. Hãy ở lại kênh thoại cho đến 
 | Tùy chọn | Tác dụng |
 |---|---|
 | `mode` | `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)` cho phép dùng công cụ. `Tối giản (nhanh hơn nhưng không có công cụ)` bỏ qua công cụ và việc tìm kiếm tài liệu máy chủ. `Live (Gemini, một người nói)` bắt đầu cuộc gọi [Gemini Live](/features/capabilities/voice-chat/gemini-live/). |
+| `persona` | Chọn một alter trong danh sách hoặc nhập tên đầy đủ của alter đó. Để trống để gọi persona chính. |
 | `channel` | Mời cô ấy vào kênh thoại khác hoặc chuyển cuộc gọi đang diễn ra. |
 | `stay` | `true` giữ cô ấy kết nối sau khi mọi người rời đi. Nếu không, cô ấy rời sau năm phút khi phòng chỉ còn bot. |
 | `nudges` | `false` tắt tính năng tự bắt chuyện. |
 | `whitelist_bot` | Cho phép một tài khoản TomoriBot khác tham gia trò chuyện. |
 | `diagnostics` | Đăng [báo cáo độ trễ](/features/capabilities/voice-chat/troubleshooting/#latency-report) khi kết thúc cuộc gọi. |
+
+Khi bạn gọi một alter, Discord vẫn hiển thị tên và avatar của persona chính trong kênh thoại.
+Chuyển kênh hoặc làm mới cuộc gọi vẫn giữ nguyên persona. Để đổi persona, hãy chạy `/voice leave`
+rồi bắt đầu cuộc gọi mới.
 
 Khi chuyển kênh, cô ấy mang theo hội thoại gần đây và giữ các giá trị `stay`, `nudges` và
 `diagnostics` nếu bạn không đổi. Khi bạn đặt quyền riêng tư thành `Không`, cô ấy có thể nhắc
@@ -75,9 +80,11 @@ hai bot, rồi nói "go on" để chúng tiếp tục.
 ## Nói chuyện từ kênh văn bản
 <!-- anchor: talk-from-a-text-channel -->
 
-Khi đang trong cuộc gọi, bạn có thể nhắc tên cô ấy, trả lời tin nhắn của cô ấy hoặc dùng từ
-kích hoạt trong bất kỳ kênh văn bản nào. Cô ấy trả lời bằng giọng và có thể xem ảnh trong tin
-nhắn của bạn nếu model hỗ trợ. Nếu không phát được giọng, cô ấy sẽ trả lời bằng văn bản.
+Trong cuộc gọi ở chế độ Mặc định hoặc Tối giản, bạn có thể trả lời tin nhắn của persona hoặc
+dùng từ kích hoạt của persona đó trong bất kỳ kênh văn bản nào. Khi bạn nhắc trực tiếp đến
+bot, bạn đang gọi persona chính, kể cả khi đang nói chuyện với một alter. Persona trong
+cuộc gọi trả lời bằng giọng nói và có thể xem ảnh trong tin nhắn của bạn nếu model hỗ trợ.
+Nếu không phát được giọng, cô ấy sẽ trả lời bằng văn bản.
 
 Khi không ở trong kênh thoại nào, bạn có thể nhờ cô ấy chuyển lời: "Mirri, nói với mọi người
 trong cuộc gọi là bữa tối đã sẵn sàng." Bạn cần bật `Nhắn tin liên kênh` và có quyền tham gia

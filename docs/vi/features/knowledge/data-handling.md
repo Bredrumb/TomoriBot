@@ -101,7 +101,10 @@ Những hành động này sẽ xóa vĩnh viễn hoặc đặt lại dữ liệ
 - `/memories`: quản lý hoặc xóa bộ nhớ máy chủ, tài liệu và lorebook. Tài liệu và lorebook
   yêu cầu `Quản lý máy chủ`. Khi tính năng thành viên dạy bộ nhớ được bật, các thành viên có thể xem, chỉnh sửa hoặc xóa
   bộ nhớ máy chủ của chính mình. Khi bị tắt, việc xem và quản lý bộ nhớ máy chủ yêu cầu `Quản lý máy chủ`.
-- `/personal nuke`: xóa vĩnh viễn tất cả dữ liệu cá nhân trên các máy chủ.
+- `/personal nuke` xóa vĩnh viễn dữ liệu cá nhân của bạn trên mọi máy chủ và toàn bộ thiết lập
+  trong DM, gồm persona, bộ nhớ, tài liệu, prompt, cài đặt và khóa đã lưu. Chạy `/setup` để
+  trò chuyện lại trong DM. Máy chủ vẫn giữ những gì bạn đã dạy cho bộ nhớ máy chủ và tài liệu
+  bạn đã tải lên, nhưng sẽ gỡ tên bạn khỏi các mục đó.
 - `/nuke`: xóa sạch dữ liệu máy chủ, bao gồm biểu cảm tùy chỉnh và quy tắc truy cập persona. Đặt `preserve_personas: true` để giữ lại persona trong khi xóa các biểu cảm và phương tiện tùy chỉnh. Cài đặt máy chủ sau đó sẽ trở về mặc định, và bạn phải thêm lại nhà cung cấp cùng khóa API.
 - `/reset config`: khôi phục cấu hình máy chủ về mặc định cơ sở dữ liệu.
   - **Bảo tồn**: gán model đang hoạt động, khóa API, endpoint tùy chỉnh, cá tính, bộ nhớ máy chủ và tích hợp.

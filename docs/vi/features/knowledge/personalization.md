@@ -107,3 +107,6 @@ Tiêu điểm cá nhân thu hẹp những cá tính nào bạn có thể kích h
 - Việc chuyển giao proxy Persona được giới hạn ở những Persona có trong danh sách tiêu điểm của bạn.
 
 Quản lý hoặc xóa tiêu điểm trong `/personal config` > `Nâng cao` > Tiêu điểm cá nhân (bỏ chọn các mục để xóa chúng; tiêu điểm định giờ sẽ tự động hết hạn). Trong `/help`, chọn `Nâng cao` > `Spotlight cá nhân` để xem tóm tắt nhanh.
+
+Nếu máy chủ có hơn 50 persona, danh sách sẽ chia thành từng nhóm 50 persona.
+Bạn chỉ có thể chọn các persona trong cùng một nhóm cho một spotlight.

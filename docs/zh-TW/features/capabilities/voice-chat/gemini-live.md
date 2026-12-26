@@ -5,14 +5,14 @@ sidebar:
 aiGenerated: true
 ---
 
-Gemini Live提供一對一通話。Gemini會直接聽你說話，並以主要人格的身分開口回答，不需要另外設定轉錄或語音模型。你需要一組有Gemini Live 1存取權的Google金鑰。
+Gemini Live提供一對一通話。Gemini會直接聽你說話，並以你選的人格開口回答，不需要另外設定轉錄或語音模型。你需要一組有Gemini Live 1存取權的Google金鑰。
 
 ## 開始Live通話
 <!-- anchor: start-a-live-call -->
 
 1. 啟用Google作為個人文字供應商，即可使用自己的Gemini金鑰。若伺服器和你的個人設定都允許，也可改由伺服器的Google金鑰付費。
 2. 勾選`語音訊息與語音聊天`，並授予bot[設定說明](/features/capabilities/voice-chat/setup/#set-up-the-server)列出的權限。
-3. 獨自加入語音頻道並執行`/voice join mode:Live`。請等到收到開始聆聽的通知再說話。
+3. 獨自加入語音頻道並執行`/voice join mode:Live`。你可以從`persona`清單選擇alter，留空則會和主要人格通話。請等到收到開始聆聽的通知再說話。
 
 在`/config` > `人格` > `語音` > `Live語音`選擇人格的聲音，或留空以使用Google的預設語音。你可以打斷回覆，也可以用`/voice say`輸入文字。執行`/voice leave`、離開語音頻道或有人加入時，通話就會結束。
 

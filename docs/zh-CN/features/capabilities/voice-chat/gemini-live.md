@@ -5,14 +5,14 @@ sidebar:
 aiGenerated: true
 ---
 
-Gemini Live用于一对一通话。Gemini会直接听你说话，再以主人格的身份开口回答，无需另配转写或语音模型。你需要能访问Gemini Live 1的Google密钥。
+Gemini Live用于一对一通话。Gemini会直接听你说话，再以你所选人格的身份开口回答，无需另配转写或语音模型。你需要能访问Gemini Live 1的Google密钥。
 
 ## 开始Gemini Live通话
 <!-- anchor: start-a-live-call -->
 
 1. 要使用自己的Gemini密钥，请启用Google作为个人文本提供方。如果服务器和你的个人设置都允许，也可以用服务器的Google密钥付费。
 2. 勾选`语音消息和语音聊天`，并按[设置指南](/features/capabilities/voice-chat/setup/#set-up-the-server)给bot授予相应权限。
-3. 独自加入语音频道并运行`/voice join mode:Live`。等到提示她已开始听，再开口说话。
+3. 独自加入语音频道并运行`/voice join mode:Live`。从`persona`列表中选择副人格，留空则使用主人格。等到提示她已开始听，再开口说话。
 
 在`/config` > `人格` > `语音` > `实时语音`中选择人格的声音，留空则使用Google的默认声音。你可以打断回复，也可以使用`/voice say`输入文字。运行`/voice leave`、离开频道或有其他人加入时，通话就会结束。
 

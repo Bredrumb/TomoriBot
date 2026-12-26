@@ -226,11 +226,11 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 
 ## `/overrides`
 
-Find and remove channel and persona overrides for this server.
+查找并移除这个服务器的频道和人格覆盖设置。
 
 | 指令 | 摘要 |
 |---|---|
-| `/overrides` | Find and remove channel and persona overrides for this server. |
+| `/overrides` | 查找并移除这个服务器的频道和人格覆盖设置。 |
 
 ## `/persona`
 
@@ -255,7 +255,7 @@ Find and remove channel and persona overrides for this server.
 | `/personal language` | 选择 TomoriBot 与你对话时使用的语言。 |
 | `/personal memories` | 管理你的个人长期记忆和短期对话上下文。 |
 | `/personal message-proxy` | 为你的账号选择支持的消息代理服务。 |
-| `/personal nuke` | 抹除 TomoriBot 在所有服务器里存着的关于你的一切。 |
+| `/personal nuke` | 抹除你在所有服务器的个人数据和私信配置（人格、记忆、文档、提示词和密钥）。 |
 | `/personal providers` | 管理你的个人提供方凭据、端点和模型目录。 |
 
 ## `/ping`

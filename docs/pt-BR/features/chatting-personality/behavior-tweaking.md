@@ -6,6 +6,12 @@ sidebar:
 
 Você pode ajustar o que a TomoriBot pode fazer e como ela gera respostas em `/config`, incluindo a página de permissões. Para personalidade, veja [Múltiplas personas](/pt-BR/features/chatting-personality/multiple-personas/); para conhecimento, veja [Memória](/pt-BR/features/knowledge/memory/long-term-memory/).
 
+Com a permissão `Gerenciar servidor`, execute `/overrides` para ver quais canais e personas têm
+configurações próprias. Abra `Modelos` e desmarque as substituições que quer remover. Em `Prompts`,
+`Notas` ou `Comportamento`, escolha `Ver` para conferir o valor salvo e saber onde editá-lo em
+`/config`. Remover um prompt ou uma nota apaga o texto salvo. Copie o que quiser guardar antes
+de confirmar.
+
 ## Capacidades: O Que Ela Tem Permissão para Fazer
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
 

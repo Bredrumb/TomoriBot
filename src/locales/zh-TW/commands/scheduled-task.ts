@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `管理排程任務與提醒。`,
     edit: {
+      picker_question: "你想編輯哪個任務？",
       description: `編輯排程任務或提醒。`,
       select_modal_title: `編輯排程任務`,
       select_label: `要編輯的排程任務`,
@@ -58,6 +59,7 @@ export default {
 **頻道：** {target_channel}`,
     },
     remove: {
+      picker_question: "你想移除哪個任務？",
       description: `移除排程任務或提醒。`,
       modal_title: `移除排程任務`,
       select_label: `要移除的排程任務`,

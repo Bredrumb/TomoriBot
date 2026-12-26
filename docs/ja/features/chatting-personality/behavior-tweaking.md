@@ -6,6 +6,8 @@ sidebar:
 
 TomoriBotに許可する操作や返答の生成方法は、`/config`の設定で調整できます。性格は[複数のペルソナ](/ja/features/chatting-personality/multiple-personas/)、知識は[記憶](/ja/features/knowledge/memory/long-term-memory/)のページを参照してください。
 
+`サーバー管理`権限があれば、`/overrides`でどのチャンネルやペルソナに上書き設定があるかを確認できます。`モデル`では、削除したい上書き設定のチェックを外します。`プロンプト`、`ノート`、`動作`では、`表示`を選ぶと保存した内容と`/config`での編集場所がわかります。プロンプトやノートを削除すると、保存したテキストも消えます。残したい内容は削除を確定する前にコピーしてください。
+
 ## 機能の有効化：許可する操作
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
 

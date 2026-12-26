@@ -6,7 +6,7 @@ aiGenerated: true
 ---
 
 Em uma chamada individual do Gemini Live, o Gemini ouve sua voz diretamente e responde em voz
-alta como a persona principal, sem modelos separados de transcrição e fala. Você precisa de uma
+alta como a persona que você escolher, sem modelos separados de transcrição e fala. Você precisa de uma
 chave do Google com acesso ao Gemini Live 1.
 
 ## Inicie uma chamada Live
@@ -16,7 +16,8 @@ chave do Google com acesso ao Gemini Live 1.
    Google do servidor pode pagar pela chamada se o servidor e suas configurações pessoais permitirem.
 2. Marque `Mensagens e Chat de Voz` e conceda ao bot as permissões da
    [configuração do servidor](/features/capabilities/voice-chat/setup/#set-up-the-server).
-3. Entre em um canal de voz sem outras pessoas e execute `/voice join mode:Live`. Espere o aviso
+3. Entre em um canal de voz sem outras pessoas e execute `/voice join mode:Live`. Escolha um alter
+   na lista `persona` ou deixe o campo em branco para falar com a persona principal. Espere o aviso
    de que o bot já está escutando antes de falar.
 
 Escolha a voz da persona em `/config` > `Persona` > `Voz` > `Voz Live` ou deixe o campo em

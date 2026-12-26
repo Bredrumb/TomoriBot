@@ -475,7 +475,7 @@ export default {
         title: `伺服器層級設定`,
         description:
           "這個伺服器裡所有人都適用的界線。僅限 管理員。\n> **我在哪裡說話**：白名單頻道、每個人格的 頻道限制與冷卻，全部在 {configTriggerAccess}。\n> **我何時主動說話**：{configAutoTrigger}。\n> **誰可以觸發我**：白名單身分組，同樣在 {configTriggerAccess}。\n> **我的紀錄去哪裡**：{configWelcome} 設定紀錄與 歡迎頻道。",
-        footer: "頻道層級的覆寫可以讓單一頻道有自己的 模型或規則。請看 {configChannelOverrides}。",
+        footer: "到{configChannelOverrides}編輯頻道設定。用`/overrides`查看或移除頻道與人格的覆寫設定。",
       },
       personal_settings: {
         title: `個人設定`,

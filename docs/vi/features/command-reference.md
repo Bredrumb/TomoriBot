@@ -226,11 +226,11 @@ Xóa sạch toàn bộ dữ liệu máy chủ. Yêu cầu chạy lại /setup sa
 
 ## `/overrides`
 
-Find and remove channel and persona overrides for this server.
+Tìm và xóa các tùy chỉnh của kênh và persona trên máy chủ này.
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/overrides` | Find and remove channel and persona overrides for this server. |
+| `/overrides` | Tìm và xóa các tùy chỉnh của kênh và persona trên máy chủ này. |
 
 ## `/persona`
 
@@ -255,7 +255,7 @@ Quản lý cài đặt cá nhân của bạn
 | `/personal language` | Chọn ngôn ngữ TomoriBot dùng để nói chuyện với bạn. |
 | `/personal memories` | Quản lý bộ nhớ dài hạn cá nhân và ngữ cảnh hội thoại ngắn hạn. |
 | `/personal message-proxy` | Chọn dịch vụ proxy tin nhắn được hỗ trợ cho tài khoản của bạn. |
-| `/personal nuke` | Xóa mọi thứ TomoriBot lưu trữ về bạn trên mọi máy chủ. |
+| `/personal nuke` | Xóa dữ liệu của bạn trên mọi máy chủ và thiết lập DM (persona, bộ nhớ, tài liệu, prompt, khóa). |
 | `/personal providers` | Quản lý thông tin xác thực, endpoint và danh mục model cá nhân. |
 
 ## `/ping`

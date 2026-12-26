@@ -9,8 +9,10 @@ export default {
       description: `Gerencie suas credenciais de provedor pessoais, endpoints e catálogos de modelos.`,
     },
     nuke: {
-      description: `Apague tudo que o TomoriBot armazena sobre você, em todos os servidores.`,
-      confirmation_description: `Confirme que deseja apagar permanentemente seus dados pessoais. Isso não pode ser desfeito.`,
+      description:
+        "Apague seus dados de todos os servidores e das DMs (personas, memórias, documentos, prompts, chaves)",
+      confirmation_description:
+        "Apagar seus dados e a configuração das DMs? É irreversível. Use /setup para voltar a falar nas DMs.",
       confirmation_choice_yes: `Sim, apagar meus dados`,
       confirmation_choice_no: `Não, cancelar`,
       cancelled_title: `Exclusão Cancelada`,
@@ -19,6 +21,8 @@ export default {
       no_data_description: `O TomoriBot não tem nenhum registro armazenado para você.`,
       success_title: `Dados Pessoais Apagados`,
       success_description: `Apagado em todos os servidores: memórias pessoais, suas configurações de personalização e preferências de nomenclatura, destaques, suas chaves de provedor salvas, endpoints pessoais e modelos registrados, suas estatísticas de uso e **{reminders_deleted}** lembrete(s) que você criou ou que foram definidos para você.
+
+Se você configurou a TomoriBot nas DMs, essa configuração também foi apagada, incluindo personas, memórias, documentos, prompts e chaves salvas. Execute \`/setup\` para voltar a conversar nas DMs.
 
 O condicionamento de persona que você contribuiu através de \`/reward\` e \`/punish\` também foi removido, então as personas afetadas podem se comportar de forma diferente para todos nesses servidores.
 

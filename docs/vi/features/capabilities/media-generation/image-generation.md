@@ -7,6 +7,16 @@ sidebar:
 TomoriBot có thể tạo hình ảnh từ mô tả hoặc chỉnh sửa hình ảnh tham chiếu. Hãy hỏi cô ấy trong cuộc trò chuyện hoặc sử dụng
 `/generate image`. Để tạo ảnh thủ công bằng [NovelAI](/features/integrations/novelai/#image-generation), hãy sử dụng `/novelai generate image`.
 
+:::tip
+Nếu bạn yêu cầu vẽ trong cuộc trò chuyện nhưng không nhận được ảnh, hãy chọn `Tự viết prompt`
+trong `/generate image`. Chế độ này gọi trực tiếp model tạo ảnh ngay cả khi model trò chuyện
+không dùng được công cụ.
+:::
+
+Khi chọn `Vẽ lại diễn biến hiện tại`, dùng `persona` để chọn persona lên ý tưởng và đăng ảnh.
+Nếu bạn để trống, persona chính sẽ đăng ảnh. Nếu bạn không thể dùng persona chính trong kênh này,
+TomoriBot sẽ chọn persona khả dụng đầu tiên. Chế độ `Tự viết prompt` bỏ qua tùy chọn `persona`.
+
 ## Những việc bot có thể làm
 
 - **Chuyển văn bản thành hình ảnh**: tạo hình ảnh từ mô tả.
@@ -37,14 +47,55 @@ Mọi nguồn thẻ đều có thể được chỉnh sửa tại chỗ bằng m
 - **`/personal config`**: thẻ xuất hiện của riêng bạn, được áp dụng bất cứ khi nào thế hệ hình ảnh tham chiếu đến bạn. Theo dõi bạn trên mọi máy chủ (xem [Cá nhân hóa](/vi/features/knowledge/personalization/)).
 - **`/config` > `Model` > `Mặc định tạo hình ảnh`**: sử dụng `Sửa tích cực` và `Sửa tiêu cực` để đặt các thẻ mặc định được thêm vào hoặc loại bỏ khỏi mọi thế hệ. Thẻ phủ định chỉ áp dụng khi phần phụ trợ hỗ trợ lời nhắc phủ định. Việc gửi một ô trống sẽ đặt lại các giá trị mặc định tích hợp sẵn.
 
+Theo mặc định, TomoriBot sẽ thử vẽ minh họa cho các tương tác vui trong cuộc trò chuyện và
+khi bạn dùng `/reward` hoặc `/punish`. Đặt `generate_image` thành `false` để bỏ qua ảnh cho
+cả hành động của bạn lẫn hành động đáp lại của persona. Mỗi lần tương tác có tối đa một ảnh.
+Nếu bạn vẫn bật tạo ảnh nhưng hành động đầu tiên chưa có ảnh, lượt đáp lại đầu tiên có thể
+thêm ảnh. Mỗi lệnh mới bắt đầu một lượt tương tác mới.
+
+- Mở `/providers` hoặc `/personal providers` và chọn **Đổi model tạo ảnh mặc định**.
+  Chế độ **Tự động** sẽ dùng model tạo ảnh từ văn bản được bật gần nhất.
+- Trong `/config` > **Model** > **Mặc định tạo hình ảnh**, chọn **Đổi mẫu phong cách mặc định**.
+  Để dùng mẫu khác cho một hành động, hãy tìm theo tên hoặc mục đích trong `style_snippet`.
+
+Nếu model hỗ trợ, TomoriBot yêu cầu ảnh nhỏ hơn cho các tương tác vui để tiết kiệm hạn mức
+của nhà cung cấp. Mỗi ảnh tạo bằng khóa của máy chủ tính một lượt vào hạn mức tạo ảnh của bạn.
+Các cài đặt này chỉ áp dụng cho tương tác vui. Khi tạo ảnh thông thường, TomoriBot vẫn dùng
+model, phong cách và kích thước như trước.
+
+TomoriBot vẽ cả hai người trong ảnh ngang và thay đổi tư thế, đạo cụ và biểu cảm. Ví dụ,
+`/punish bonk` có thể dùng búa đồ chơi, búa thép hoặc vồ gỗ. Với `/reward feed` hoặc khi
+cho ăn trong cuộc trò chuyện, TomoriBot chỉ vẽ riêng món ăn trong ảnh vuông nếu cả hai
+người đều phải dùng hình đại diện không có khuôn mặt.
+
+Nếu bạn không có thẻ ngoại hình hay ảnh tham chiếu nhân vật dùng được, TomoriBot có thể gửi
+avatar của bạn trên máy chủ cho nhà cung cấp tạo ảnh có hỗ trợ. Nếu bạn chưa đặt avatar riêng
+cho máy chủ, TomoriBot sẽ dùng avatar Discord chung của bạn. Khi bạn đặt mức riêng tư là
+`Đầy đủ`, TomoriBot bỏ qua cả hai. NovelAI dùng mô tả bằng văn bản cho từng nhân vật để
+phân biệt ngoại hình của họ.
+
+Nếu trong ảnh vẫn có hình người không có khuôn mặt, hãy nhấn `Ai thế này?` bên dưới ảnh
+để tìm cài đặt ngoại hình tương ứng.
+
+Nếu người gửi nêu lý do, bất kỳ ai thấy hành động đó đều có thể nhấn `Lý do` để đọc trong
+tối đa 30 ngày, kể cả khi không có ảnh.
+
+Nếu tạo ảnh thất bại, TomoriBot vẫn đăng hành động. Nhấn `Lỗi tạo ảnh` để xem giải thích
+riêng tư. Thông tin chi tiết có sẵn trong tối đa 15 phút. Nếu nhà cung cấp trả về thêm
+thông tin và bạn dùng khóa riêng, hãy nhấn `Xem lỗi đầy đủ` để đọc. Nếu dùng khóa của máy chủ,
+bạn cần quyền `Quản lý máy chủ`.
+
 ## Mẫu phong cách
 <!-- anchor: style-snippets -->
 
-Bạn có thể yêu cầu TomoriBot dùng một phong cách đã lưu bằng cách nêu tên mẫu, chẳng hạn
-“Vẽ một sân ga yên tĩnh theo phong cách Chiều mưa.” TomoriBot cũng có thể tự chọn mẫu dựa
-vào mô tả. Với mỗi ảnh, TomoriBot dùng một mẫu và thêm nội dung của mẫu vào các thẻ tích cực
-mặc định của máy chủ. Tính năng này hoạt động cả khi bạn yêu cầu vẽ trong cuộc trò chuyện
-lẫn khi TomoriBot tự động tạo ảnh.
+Trong cả hai chế độ của `/generate image`, dùng `style_snippet` để tìm các mẫu phong cách
+đã lưu theo tên hoặc mục đích. Chọn một mẫu rồi mô tả cảnh bạn muốn vẽ. Với `Tự viết prompt`,
+TomoriBot áp dụng mẫu trực tiếp vào prompt của bạn.
+
+Trong cuộc trò chuyện, bạn có thể yêu cầu "Vẽ một sân ga yên tĩnh theo phong cách Chiều mưa."
+TomoriBot cũng có thể tự chọn mẫu theo mô tả khi trò chuyện hoặc khi bạn để trống
+`style_snippet` trong chế độ tự động. Trong cả hai trường hợp, TomoriBot thêm nội dung
+của mẫu vào các thẻ tích cực mặc định của máy chủ.
 
 Người quản lý máy chủ có thể lưu tối đa 24 mẫu phong cách trong
 `/config` > `Model` > `Mặc định tạo hình ảnh`. Mọi người trên máy chủ đều có thể dùng các mẫu này.

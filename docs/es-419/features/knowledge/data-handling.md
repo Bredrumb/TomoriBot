@@ -99,7 +99,11 @@ Estas acciones eliminan o restablecen permanentemente los datos almacenados:
 - `/memories`: administra o elimina memorias del servidor, documentos y lorebooks. Los documentos y lorebooks
   requieren `Administrar servidor`. Con la enseñanza de miembros habilitada, los miembros pueden ver, editar o eliminar sus
   propias memorias del servidor. Cuando está desactivada, ver y administrar las memorias del servidor requiere `Administrar servidor`.
-- `/personal nuke`: elimina permanentemente todos los datos personales en los servidores.
+- `/personal nuke` borra para siempre tus datos personales de todos los servidores y toda la
+  configuración de tus mensajes directos (MD), incluidas las personas, las memorias, los
+  documentos, los prompts, los ajustes y las claves guardadas. Ejecuta `/setup` para volver a
+  chatear por MD. Las memorias que enseñaste y los documentos que subiste en un servidor
+  permanecen allí sin tu nombre.
 - `/nuke`: borra los datos del servidor, incluidas las expresiones personalizadas y las reglas de acceso de personas. Configura `preserve_personas: true` para conservar las personas y al mismo tiempo eliminar expresiones y archivos multimedia personalizados. Después, los ajustes del servidor vuelven a sus valores predeterminados, y los proveedores y las claves de API deben agregarse de nuevo.
 - `/reset config`: restaura la configuración del servidor a los valores predeterminados de la base de datos.
   - **Conservas**: asignaciones de modelos activos, claves API, puntos de conexión personalizados, personas, memorias de servidor e integraciones.

@@ -107,3 +107,6 @@ Para configurar um destaque em `/personal config` > `Avançado` > `Destaque Pess
 - As transferências de proxy de persona são restritas às personas incluídas em sua lista de destaque.
 
 Gerencie ou remova destaques em `/personal config` > `Avançado` > `Destaque Pessoal` (desmarque as entradas para removê-los; os destaques temporários expiram automaticamente). Em `/help`, escolha `Avançado` > `Destaque Pessoal` para um resumo rápido.
+
+Se o servidor tiver mais de 50 personas, o seletor mostra grupos de 50. Você só pode combinar
+personas do mesmo grupo em um único Destaque Pessoal.

@@ -4,6 +4,18 @@ export default {
     shared: {
       target_conflict_description: `Elige un usuario o una persona para esta interacción.`,
       style_requires_image: "Deja activado `generate_image` para usar un estilo guardado o quita `style_snippet`.",
+      reason_button: "Motivo",
+      reason_unavailable: "El motivo de este gesto ya no está disponible.",
+      stand_in_button: "¿Y quién es ESE?",
+      stand_in_description:
+        "Si un personaje no tiene una apariencia definida, lo represento con una figura sin rostro.",
+      user_appearance_hint: "Para cambiar cómo te dibujo, abre `/personal config` > **Perfil** > **Apariencia**.",
+      persona_appearance_hint:
+        "Para cambiar cómo dibujo a tu personaje, abre `/config` > **Persona** > **Detalles de generación de imágenes**.",
+      image_unavailable: "No pude agregar una imagen a esta interacción.",
+      image_error_button: "Error de imagen",
+      image_error_expired: "Los detalles de este error de imagen ya no están disponibles.",
+      image_attach_permission: "Necesito el permiso `Adjuntar archivos` para publicar imágenes en este canal.",
       sent_title: `Enviado`,
       sent_description: `Publicado en este canal con tu nombre.`,
       user_footer: `{bot} recordará esto.`,

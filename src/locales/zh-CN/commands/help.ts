@@ -377,7 +377,7 @@ export default {
         title: `服务器级设置`,
         description:
           "对服务器里每个人生效的边界。仅限 管理员。\n> **我在哪里说话**：白名单频道、每个人格的 频道限制和冷却，都在 {configTriggerAccess} 里。\n> **我什么时候自己开口**：{configAutoTrigger}。\n> **谁能触发我**：白名单身份组，同样在 {configTriggerAccess} 里。\n> **我的记录放在哪里**：{configWelcome} 设置日志与 欢迎频道。",
-        footer: "频道级覆盖可以让某个频道有自己的 模型或规则。见 {configChannelOverrides}。",
+        footer: "在{configChannelOverrides}中编辑频道设置。用`/overrides`查找并移除频道或人格的覆盖设置。",
       },
       personal_settings: {
         title: `个人设置`,

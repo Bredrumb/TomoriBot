@@ -100,6 +100,9 @@ Para configurar un enfoque en `/personal config` > `Avanzado` > `Enfoque persona
 3. Selecciona las personas que quieres permitir en tu enfoque personal.
 4. Opcionalmente, elige una de esas personas como tu **persona personal de activación automática** (la que responde de forma predeterminada a tus mensajes en ese canal). Las menciones explícitas aún pueden apuntar a cualquier persona permitida. Presiona `Guardar enfoque` para omitir la configuración de una persona de activación automática.
 
+Si el servidor tiene más de 50 personas, el selector las muestra en grupos de 50.
+En un mismo enfoque personal solo puedes combinar personas del mismo grupo.
+
 ### Reglas del enfoque personal
 
 - El enfoque personal solo limita el acceso: no puedes activar personas excluidas de tu lista.

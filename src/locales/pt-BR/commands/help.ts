@@ -483,7 +483,7 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
         description:
           "Limites que se aplicam a todos neste servidor. Apenas para gerentes.\n> **Onde eu falo**: canais na lista branca, limites de canal por persona e tempos de recarga, tudo em {configTriggerAccess}.\n> **Quando falo por mim mesma**: {configAutoTrigger}.\n> **Quem pode me acionar**: cargos na lista branca, também em {configTriggerAccess}.\n> **Para onde vão minhas notas**: {configWelcome} define os canais de registro e de boas-vindas.",
         footer:
-          "As exceções em nível de canal podem dar a um canal regras ou modelos próprios. Veja {configChannelOverrides}.",
+          "Edite um canal em {configChannelOverrides}. Use `/overrides` para encontrar e remover substituições de canais ou personas.",
       },
       personal_settings: {
         title: `Configurações Pessoais`,

@@ -1,6 +1,8 @@
 export default {
   status: {
     prompt_hidden: `提示词文本已隐藏。成员需要拥有「管理服务器」权限或启用了提示词查看才能查看它。`,
+    history_permission_heading: "我可能会漏掉之前的消息",
+    history_permission_detail: "请在这个频道授予我**读取消息历史**权限，这样我就能查看并直接回复之前的消息。",
     description: `查看当前个人、服务器或人格状态。`,
     page_description: `仪表盘打开时显示的分类。`,
     persona_description: `要在「人格」页面显示的人格。`,

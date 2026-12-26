@@ -119,6 +119,9 @@ export default {
     tools_description: "Usadas se a persona as tiver; o toque ainda funciona sem elas. Escolha até {max}.",
     tools_placeholder: "Sem ferramentas",
     toggle_modal_title: "Alternar Disponibilidade",
+    toggle_page_question: "Quais personas podem usar este toque?",
+    toggle_page_description:
+      "As personas marcadas podem usar este toque. Salvar só altera o acesso das personas desta página.",
     toggle_group_description:
       "Personas marcadas podem usar este toque. Nenhuma desativa; todas inclui personas adicionadas depois.",
     remove_modal_title: "Remover Toques",

@@ -186,6 +186,9 @@ export default {
     document_quota_detail: `Sua cota de processamento de documentos está esgotada no momento.`,
     embedding_credentials_missing_heading: `Credenciais de Incorporação Ausentes`,
     embedding_credentials_missing_detail: `Configure um provedor de incorporação antes de continuar.`,
+    embedding_limited_heading: "Limite do provedor de incorporação atingido",
+    embedding_limited_detail:
+      "Nenhuma alteração foi salva. Tente mais tarde ou confira os limites de gastos e os créditos disponíveis no provedor.",
     embedding_model_missing_heading: `Modelo de Incorporação Ausente`,
     embedding_model_missing_detail: `Configure um modelo de incorporação antes de continuar.`,
     lorebooks_title: `[Lorebooks](https://docs.tomoribot.app/pt-BR/features/knowledge/memory/lorebooks/)`,

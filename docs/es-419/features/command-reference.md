@@ -226,11 +226,11 @@ Borra completamente todos los datos del servidor. Requiere ejecutar /setup despu
 
 ## `/overrides`
 
-Find and remove channel and persona overrides for this server.
+Busca y elimina las excepciones de canal y de persona de este servidor.
 
 | Comando | Resumen |
 |---|---|
-| `/overrides` | Find and remove channel and persona overrides for this server. |
+| `/overrides` | Busca y elimina las excepciones de canal y de persona de este servidor. |
 
 ## `/persona`
 
@@ -255,7 +255,7 @@ Administra tus configuraciones personales
 | `/personal language` | Elige el idioma en el que TomoriBot te habla. |
 | `/personal memories` | Administra tus memorias personales a largo plazo y contexto corto de conversación. |
 | `/personal message-proxy` | Elige un servicio de proxy de mensajes compatible para tu cuenta. |
-| `/personal nuke` | Borra todo lo que TomoriBot guarda sobre ti en cada servidor. |
+| `/personal nuke` | Borra tus datos de cada servidor y ajustes de MD (personas, memorias, documentos, prompts y claves). |
 | `/personal providers` | Administra tus credenciales de proveedor, endpoints y catálogos de modelos personales. |
 
 ## `/ping`

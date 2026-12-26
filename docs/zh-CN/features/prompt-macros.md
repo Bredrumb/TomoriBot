@@ -105,12 +105,30 @@ Tell the user when you cannot save a long-term memory.
 | `{{if tool:<function_name>}}` | 该工具或其保存的动作组对当前提供方和模型可用。 |
 | `{{if capability:<name>}}` | 所命名的功能已开启。 |
 | `{{if tool_family:url_fetch}}` | 内置 URL 读取器或服务器 MCP 替代项可用。 |
+| `{{if time:HH:mm-HH:mm}}` | 服务器时间在每天指定的时段内。 |
 
 在条件前加上 `!`（例如 `{{if !capability:time_awareness}}`）可以测试该条件是否不成立。每个区块最多使用一个 `{{else}}`，并用 `{{/if}}` 闭合。区块最多可嵌套 32 层。如需同时满足多个条件，请使用嵌套区块。
 
 支持的功能名称包括 `tool_use`、`self_teaching`、`personal_memories`、`emoji_usage`、`sticker_usage`、`web_search`、`manage_message`、`thread_creation`、`image_generation`、`video_generation`、`voice_message`、`user_blocking`、`short_term_memory` 和 `time_awareness`。当当前模型不支持调用工具时，`tool_use` 为假。
 
 工具条件会检查提示词组装时可用的工具，包括`明确工具模式`的限制。保存的条件（如 `tool:create_long_term_memory`）会检查合并工具的对应动作。使用 `tool:interact_with_recent_message` 检查回复或反应是否可用，使用 `tool:manage_message` 检查固定、编辑或删除是否可用。Discord 权限会在工具实际执行时检查。未知的功能名称会判定为假并产生警告。TomoriBot 会省略格式错误的区块；如果嵌套层数超过上限，条件标签会按原样保留。
+
+### 时间范围
+
+Nerine的预设集会在夜间优先使用`drunk`立绘。要查看完整的条件区块，请在`/config` > `人格` > `高级`中选择Nerine，再点击`人格提示词`下的`设置提示词`。你可以修改下面的简短示例，给其他人格使用。
+
+```text
+{{if time:23:00-04:00}}
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
+{{/if}}
+```
+
+按服务器时间，TomoriBot会在每天23:00到次日03:59把这段指令加到提示词中，04:00起就不再添加。要给白天设置另一段指令，请在`{{/if}}`前加入`{{else}}`和白天的指令。
+
+起止时间必须不同，都用24小时制，范围为`00:00`到`23:59`，开头的零不能省略。结束时间早于开始时间时，时段会跨过午夜。例如，`{{if time:09:30-12:00}}`表示上午9点半到中午12点前。
+
+在`/config` > `行为` > `常规行为` > `更改时区`中设置服务器的固定UTC偏移。个人时区不会影响判断。如果在`/config` > `插件` > `上下文补充`中关闭`更好的时间感知`，`time:`和`!time:`都会跳到`{{else}}`分支。没有这个分支时，两者都不会插入内容。
 
 ## SillyTavern 预设集宏
 <!-- anchor: sillytavern-preset-macros -->
@@ -136,7 +154,7 @@ Tell the user when you cannot save a long-term memory.
 | `{{setvar::key::value}}`、`{{addvar::key::value}}` | 设置或在预设集各节点共享的变量中追加文本。 |
 | `{{getvar::key}}` | 该变量的值；若未设置则为空。 |
 
-`<USER>` 和 `<BOT>` 是区分大小写的兼容标记。五个日期与时间宏共用同一次时钟读取和服务器的固定 UTC 偏移。夏令时切换时请调整服务器偏移。当时间感知关闭时，这五个宏均为空。请将它们放在靠后或深度注入的节点中，以便较早的文本能继续命中提示词缓存。
+`<USER>`和`<BOT>`是区分大小写的兼容标记。五个日期和时间宏与`{{if time:...}}`使用相同的服务器时间。夏令时切换时，请调整服务器的UTC偏移。关闭`更好的时间感知`时，这五个宏均为空。请将它们放在靠后或深度注入的节点中，以便较早的文本能继续命中提示词缓存。
 
 ### 预设集条件语句
 <!-- anchor: preset-conditionals -->
@@ -148,9 +166,9 @@ Tell the user when you cannot save a long-term memory.
 
 像 `description` 这样的简写名称表示 `{{description}}`。你也可以把取值宏直接放进条件中，例如 `{{#if {{input}}}}`。TomoriBot 在判断值时会忽略大小写和前后空格。空文本、`false` 和 `0` 判定为假。未识别的取值宏视为空。
 
-这些区块可以与[工具和能力条件](#conditional-prompt-blocks)嵌套使用。用 `{{/if}}` 闭合 `#if`，用 `{{/unless}}` 闭合 `#unless`。未闭合的预设集区块会在其所在节点的末尾结束。TomoriBot 会丢弃多余的闭合标签和 `{{else}}` 标签，并省略包含第二个 `{{else}}` 或闭合标签不匹配的区块。32 层嵌套上限同样适用于混合区块。
+这些区块可以与[工具、功能和时间条件](#conditional-prompt-blocks)嵌套使用。用 `{{/if}}` 闭合 `#if`，用 `{{/unless}}` 闭合 `#unless`。未闭合的预设集区块会在其所在节点的末尾结束。TomoriBot 会丢弃多余的闭合标签和 `{{else}}` 标签，并省略包含第二个 `{{else}}` 或闭合标签不匹配的区块。32 层嵌套上限同样适用于混合区块。
 
-预设集条件可以看到节点顺序中更早出现的变量声明，包括同一节点中前面的声明。被跳过的预设集分支中的声明不会生效。条件之外的 `{{getvar::key}}` 会在 TomoriBot 访问完所有已启用节点后读取最终值。工具和能力条件会在变量赋值之后运行。
+预设集条件可以看到节点顺序中更早出现的变量声明，包括同一节点中前面的声明。被跳过的预设集分支中的声明不会生效。条件之外的 `{{getvar::key}}` 会在 TomoriBot 访问完所有已启用节点后读取最终值。工具、功能和时间条件都在变量赋值后判断。
 
 ## 验证宏
 

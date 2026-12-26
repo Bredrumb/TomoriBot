@@ -478,7 +478,8 @@ Nhập \`{project_id}::{location}\` bằng {configSetup} hoặc {configApikeySet
         title: `Cài đặt toàn máy chủ`,
         description:
           "Giới hạn áp dụng cho mọi người ở máy chủ. Chỉ quản lý máy chủ.\n> **Nơi mình nói chuyện**: kênh trong danh sách trắng, giới hạn kênh mỗi persona và cooldown, trong {configTriggerAccess}.\n> **Khi mình tự nói chuyện**: {configAutoTrigger}.\n> **Ai có thể kích hoạt mình**: vai trò trong danh sách trắng, cũng nằm trong {configTriggerAccess}.\n> **Nơi gửi ghi chú**: {configWelcome} đặt kênh nhật ký và kênh chào mừng.",
-        footer: "Tùy chỉnh cấp kênh có thể cấp cho một kênh model hoặc quy tắc riêng. Xem {configChannelOverrides}.",
+        footer:
+          "Chỉnh sửa cài đặt kênh trong {configChannelOverrides}. Dùng `/overrides` để tìm và xóa tùy chỉnh của kênh hoặc persona.",
       },
       personal_settings: {
         title: `Cài đặt cá nhân`,

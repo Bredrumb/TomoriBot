@@ -9,6 +9,7 @@ export default {
       newer_messages: `只有當這則回覆是對話中的最後一則訊息時，才能使用這些控制項。`,
     },
     panel_notice: {
+      modal_timeout_detail: "我沒能及時載入表單，請再試一次。",
       outdated_heading: `面板已過期`,
       unavailable_heading: `無法使用`,
       empty_heading: `目前無內容`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `已隱藏另外 {count} 個字元。按下 {action} 查看其餘內容。`,
     },
     pagination: {
+      range: "{first}到{last}",
       page_info: `第 {current} 頁，共 {total} 頁`,
       previous: `← 上一頁`,
       next: `下一頁 →`,

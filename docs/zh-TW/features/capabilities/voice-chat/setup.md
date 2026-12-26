@@ -6,7 +6,7 @@ sidebar:
 aiGenerated: true
 ---
 
-TomoriBot可以加入伺服器的語音頻道，聽裡面每個人說話，並以主要人格的身分開口回覆。一場通話會用到三個模型：一個聽你說話，一個寫回覆，一個把回覆說出來。每個模型都能使用託管服務，也能在你自己的電腦上執行。
+TomoriBot可以加入伺服器的語音頻道，聽每個人說話，並以主要人格或alter的身分開口回覆。預設和精簡模式的通話都會用到三個模型，分別負責聽你說話、撰寫回覆和把回覆說出來。每個模型都能使用託管服務，也能在你自己的電腦上執行。
 
 ## 實際示範
 <!-- anchor: live-demo -->
@@ -28,7 +28,7 @@ TomoriBot可以加入伺服器的語音頻道，聽裡面每個人說話，並�
 
 1. 在`/providers`新增你打算使用的金鑰或端點。
 2. 在`/config` > `模型` > `切換模型`選擇回覆模型、支援你所說語言的`語音轉文字`模型，以及`TTS（語音設計）`或`TTS（語音複製）`模型。
-3. 在`/config` > `人格` > `語音`選擇主要人格，並儲存語音模型可以使用的一種聲音設定：文字描述、參考樣本或具名語音。
+3. 在`/config` > `人格` > `語音`為每個要通話的人格儲存聲音設定。依照語音模型支援的方式，你可以輸入文字描述、提供參考樣本或指定語音名稱。
 4. 在`/config` > `外掛` > `可用工具`勾選`語音訊息與語音聊天`。
 5. 在語音頻道授予bot`檢視頻道`、`連接`、`說話`和`發送訊息`權限。如果想顯示轉錄文字，再授予`管理 Webhooks`權限。
 
@@ -92,4 +92,4 @@ Google、OpenRouter、ElevenLabs和Vertex AI都提供託管語音模型。想知
 ## 開始第一場通話
 <!-- anchor: start-your-first-call -->
 
-加入語音頻道並執行`/voice join`。TomoriBot會預熱三個模型，並透過只有你看得到的回覆告知何時準備就緒。接下來請參閱[在通話中交談](/features/capabilities/voice-chat/talking-in-a-call/)。如果她沒有回答，請參閱[疑難排解](/features/capabilities/voice-chat/troubleshooting/)。
+加入語音頻道並執行`/voice join`。想和alter通話時，請從`persona`清單選擇對方。TomoriBot會預熱三個模型，並透過只有你看得到的回覆告知何時準備就緒。接下來請參閱[在通話中交談](/features/capabilities/voice-chat/talking-in-a-call/)。如果她沒有回答，請參閱[疑難排解](/features/capabilities/voice-chat/troubleshooting/)。

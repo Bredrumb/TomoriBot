@@ -9,8 +9,8 @@ export default {
       description: `Administra tus credenciales de proveedor, endpoints y catálogos de modelos personales.`,
     },
     nuke: {
-      description: `Borra todo lo que TomoriBot guarda sobre ti en cada servidor.`,
-      confirmation_description: `Confirma que deseas borrar permanentemente tus datos personales. Esto no se puede deshacer.`,
+      description: `Borra tus datos de cada servidor y ajustes de MD (personas, memorias, documentos, prompts y claves).`,
+      confirmation_description: `Confirma el borrado definitivo de tus datos y ajustes de MD. Para volver al chat por MD, usa /setup.`,
       confirmation_choice_yes: `Sí, borrar mis datos`,
       confirmation_choice_no: `No, cancelar`,
       cancelled_title: `Borrado cancelado`,
@@ -19,6 +19,8 @@ export default {
       no_data_description: `TomoriBot no tiene ningún registro guardado sobre ti.`,
       success_title: `Datos personales borrados`,
       success_description: `Borrado en cada servidor: memorias personales, tus ajustes de personalización y preferencias de nombres, enfoques, tus claves de proveedor guardadas, endpoints personales y modelos registrados, tus estadísticas de uso y **{reminders_deleted}** recordatorio(s) que creaste o se establecieron para ti.
+
+Si habías configurado TomoriBot en tus mensajes directos, también se borró esa configuración, incluidas las personas, las memorias, los documentos, los prompts y las claves guardadas. Usa \`/setup\` para volver a chatear por MD.
 
 El condicionamiento de persona que contribuiste mediante \`/reward\` y \`/punish\` también fue eliminado, por lo que las personas afectadas podrían comportarse de manera diferente para todos en esos servidores.
 

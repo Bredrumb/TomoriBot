@@ -18,7 +18,11 @@ Nhóm trên toàn máy chủ tự động đặt lại theo khoảng thời gian
 
 Những gì được tính:
 
-- **Văn bản** tính theo số lượt trả lời, không tính theo chi phí. Mỗi tin nhắn bot trả lời sẽ dùng một đơn vị, bất kể câu trả lời cần bao nhiêu bước gọi công cụ, ngay cả khi bot không gửi văn bản nào hoặc có người dừng lại bằng `/kill` sau khi model đã bắt đầu trả lời. Tin nhắn có yêu cầu gửi tới model thất bại hoàn toàn, hoặc bị dừng trước khi model kịp trả lời, sẽ được hoàn lại. Mỗi lần chạy tác vụ theo lịch của một thành viên sẽ dùng một đơn vị của thành viên đó.
+- **Văn bản** tính một lượt cho mỗi tin nhắn bot trả lời, bất kể chi phí hay số lần gọi công cụ.
+  Lượt đó vẫn được tính ngay cả khi bot không gửi văn bản nào hoặc có người dùng `/kill` sau khi
+  model đã bắt đầu trả lời. Bạn được hoàn lượt nếu yêu cầu gửi đến model thất bại hoàn toàn hoặc
+  bị dừng trước khi model trả lời. Mỗi lần chạy tác vụ theo lịch của một thành viên dùng một lượt
+  của thành viên đó.
 - **Hình ảnh và video** dùng một đơn vị ngay khi nhà cung cấp chấp nhận yêu cầu, ngay cả khi kết quả bị dừng bằng lệnh hoặc quá lớn để đăng, vì nhà cung cấp vẫn tính phí.
 
 ## BYOK người dùng (Bring Your Own Key)
@@ -39,7 +43,8 @@ Bạn cũng có thể khởi động máy chủ mà không cần nhà cung cấp
 Mở `/config` > `Hành vi` > `Quyền kích hoạt` để chọn ai có thể kích hoạt TomoriBot và ở đâu.
 
 - **Kênh**: giới hạn phản hồi trong những kênh bạn chọn. Bạn cũng có thể tùy chỉnh cooldown của máy chủ cho từng kênh.
-- **Persona**: giới hạn một persona cụ thể trong các kênh đã chọn. Các kênh đó cũng phải được máy chủ cho phép.
+- **Persona** giới hạn một persona trong các kênh văn bản hoặc kênh thoại đã chọn. Hãy thêm
+  từng kênh thoại mà thành viên có thể dùng để gọi persona đó. Máy chủ cũng phải cho phép các kênh này.
 - **Vai trò**: cho phép thành viên có bất kỳ vai trò nào trong danh sách đã chọn kích hoạt phản hồi.
 
 Danh sách trống sẽ không thêm giới hạn nào. Nếu bạn chỉ cho phép `#chat` và vai trò `Readers`, thành viên cần có vai trò đó và phải ở trong `#chat`. Một persona bị giới hạn ở `#games` sẽ không thể trả lời cho đến khi cả hai danh sách cùng chứa một kênh chung.

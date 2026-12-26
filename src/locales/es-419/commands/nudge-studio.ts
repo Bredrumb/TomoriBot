@@ -120,6 +120,9 @@ export default {
     tools_description: "Se usan si la persona las tiene; la intervención funciona igual sin ellas. Elige hasta {max}.",
     tools_placeholder: "Sin herramientas",
     toggle_modal_title: "Cambiar disponibilidad",
+    toggle_page_question: "¿Qué personas pueden usar esta intervención?",
+    toggle_page_description:
+      "Marca quién puede usar esta intervención. Solo se guarda el acceso de las personas de esta página.",
     toggle_group_description:
       "Las personas marcadas pueden usar esta intervención. Ninguna la desactiva; todas incluye a las añadidas más tarde.",
     remove_modal_title: "Eliminar intervenciones",

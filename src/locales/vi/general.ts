@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `Bảng điều khiển đã lỗi thời`,
       unavailable_heading: `Không khả dụng`,
+      modal_timeout_detail: "Mình không tải kịp biểu mẫu. Hãy thử lại.",
       empty_heading: `Không có gì ở đây`,
       no_changes_heading: `Không có thay đổi`,
       limit_heading: `Đã đạt giới hạn`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `Ẩn thêm {count} ký tự. Nhấn {action} để xem phần còn lại.`,
     },
     pagination: {
+      range: "{first}-{last}",
       page_info: `Trang {current}/{total}`,
       previous: `← Trước`,
       next: `Sau →`,

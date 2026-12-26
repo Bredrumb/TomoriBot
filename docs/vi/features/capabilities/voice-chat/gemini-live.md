@@ -6,7 +6,7 @@ aiGenerated: true
 ---
 
 Gemini Live là cuộc gọi riêng, trong đó Gemini nghe trực tiếp giọng bạn và trả lời bằng giọng
-nói của persona chính, không cần model phiên âm hay tạo giọng nói riêng. Bạn cần khóa Google
+nói của persona bạn chọn, không cần model phiên âm hay tạo giọng nói riêng. Bạn cần khóa Google
 có quyền truy cập Gemini Live 1.
 
 ## Bắt đầu cuộc gọi Live
@@ -16,8 +16,8 @@ có quyền truy cập Gemini Live 1.
    máy chủ có thể trả phí cho cuộc gọi nếu cả máy chủ và cài đặt cá nhân của bạn cho phép.
 2. Bật `Tin nhắn thoại và trò chuyện thoại` và cấp cho bot các quyền trong phần
    [thiết lập](/features/capabilities/voice-chat/setup/#set-up-the-server).
-3. Vào kênh thoại một mình và chạy `/voice join mode:Live`. Đợi thông báo bot đang nghe rồi
-   mới nói.
+3. Vào kênh thoại một mình và chạy `/voice join mode:Live`. Chọn một alter trong danh sách
+   `persona` hoặc để trống để gọi persona chính. Đợi thông báo bot đang nghe rồi mới nói.
 
 Chọn giọng cho persona trong `/config` > `Persona` > `Giọng nói` > `Giọng Live`, hoặc để trống
 để dùng giọng mặc định của Google. Bạn có thể ngắt lời hoặc gõ bằng `/voice say`. Cuộc gọi kết

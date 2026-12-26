@@ -24,12 +24,12 @@ Cô ấy quên nội dung cuộc gọi từ đầu, kể cả lời chào và b�
 - **Quyền kích hoạt chặn cuộc gọi.** Nhờ người quản lý máy chủ mở `/config` > `Hành vi` >
   [Quyền kích hoạt](/features/setup-administration/server-moderation/#trigger-access). Nếu máy chủ
   giới hạn kênh, danh sách phải có kênh thoại, kể cả khi bạn chạy `/voice join` trong kênh văn bản
-  được phép. Nếu persona chính có danh sách riêng trong `Persona`, hãy thêm kênh thoại vào đó.
+  được phép. Nếu persona bạn chọn có danh sách riêng trong `Persona`, hãy thêm kênh thoại vào đó.
   Nếu máy chủ giới hạn vai trò, bạn cần có một trong các vai trò đó. Các giới hạn này vẫn áp dụng
   khi bật Luôn trả lời.
 - **Chỉ tài khoản của bạn bị chặn.** Nhờ người quản lý máy chủ kiểm tra `/moderation` >
   `Blacklist người dùng` để xem bạn có trong danh sách chặn của máy chủ hoặc bị tắt tiếng hay
-  bị chặn riêng đối với persona chính không.
+  bị chặn riêng đối với persona bạn muốn gọi không.
 - **Quyền riêng tư chặn cuộc gọi.** Mọi người trong cuộc gọi cần chọn `Một phần` hoặc `Không`
   trong `/personal config` > `Quyền riêng tư`. Ai muốn giữ quyền riêng tư `Đầy đủ` có thể rời
   kênh thoại trước khi bắt đầu cuộc gọi.

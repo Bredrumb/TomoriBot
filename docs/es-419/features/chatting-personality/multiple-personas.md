@@ -9,7 +9,7 @@ head:
     content: "TomoriBot | AI Companions & Personas for Your Discord Server"
 # Hand-written search snippet; overrides the auto-derived description from
 # routeData.ts middleware.
-description: "Run multiple AI companions in one Discord server. Custom personas with their own avatars, triggers, and speaking styles."
+description: "Usa varios compañeros de IA en un mismo servidor de Discord. Cada persona puede tener su propio avatar, palabras de activación y forma de hablar."
 sidebar:
   order: 2
 ---
@@ -24,7 +24,24 @@ La personalidad de TomoriBot se guarda en una persona: su nombre, avatar, rasgos
 - `/persona export` y `/persona import`: realice copias de seguridad o comparta archivos personales. La importación admite la adición de un personaje como personaje alternativo con sus propios activadores y avatar de webhook.
 - `/persona remove`: eliminar una alter persona.
 
+### Trasladar una persona a otro servidor
+
+Para que una persona personalizada conserve la identidad que la vincula con sus memorias,
+ejecuta `/persona export` en el servidor de origen e importa el nuevo archivo de TomoriBot
+con el mismo bot. Elige conservar las memorias al importar. Si usas una tarjeta antigua que
+no permite verificar esa identidad, la persona empieza de cero en los servidores donde
+nunca se haya usado.
+
+El archivo no contiene memorias personales. Cualquiera que lo reciba puede recuperar la misma
+persona. Esta conserva sus memorias personales sobre quienes hablan con ella en cualquiera de
+los dos servidores. Las memorias del servidor se quedan en el servidor de origen.
+
 ## Personas alter
+
+Por defecto, un servidor admite hasta 50 personas, incluida la persona principal y hasta 49 alters.
+Quien aloja el bot puede cambiar este límite con `MAX_PERSONAS_PER_SERVER`. Si llegas al límite,
+aún puedes reemplazar a la persona principal. Para agregar otro alter, elimina uno primero
+con `/persona remove`.
 
 Las personas alter permiten que varios personajes convivan en un servidor:
 
@@ -35,6 +52,13 @@ Las personas alter permiten que varios personajes convivan en un servidor:
 - Agrega alters con `/persona import`, seleccionando la opción de alter, y adminístralos con `/persona` y `/persona remove`.
 
 Para conocer cómo se dirigen las respuestas y se identifica cada webhook, consulta la [arquitectura de múltiples personas](/en/architecture/subsystems/multi-persona/).
+
+### Elegir quién habla en una escena
+
+En `/generate scene`, elige dos personas distintas con `persona_1` y `persona_2`. Usa
+`persona_3` para agregar una tercera. Escribe un nombre para buscar entre las personas
+que puedes usar en ese canal. En el formulario, indica el número de rondas y agrega
+las instrucciones que quieras. En cada ronda, las personas hablan en el orden que elegiste.
 
 ## Dar forma a la personalidad
 
