@@ -75,9 +75,10 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     isInCurrentRoom() &&
     getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, false).length === 0 &&
     !resolveBotSendBlock(voiceChannel, guild.members.me);
-  const canTrigger = async (): Promise<boolean> => {
+  const canTrigger = async (): Promise<boolean | null> => {
     if (!isCurrentSpeaker()) return false;
     const latest = await loadVoicePersonaOrStop(session);
+    if (latest === null) return null;
     if (
       !latest ||
       (relay && !relay.allowsPersona(latest)) ||
@@ -96,7 +97,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
       speaker.roles.cache.equals(roles)
     );
   };
-  const canPublish = async (access?: Promise<boolean>): Promise<boolean> => {
+  const canPublish = async (access?: ReturnType<typeof canTrigger>): Promise<boolean> => {
     if (!transcripts || !isCurrentSpeaker()) return false;
     const current = await loadVoicePersonaOrStop(session);
     transcripts =
@@ -108,7 +109,9 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     transcripts &&= getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, true).length === 0;
     return transcripts;
   };
-  if (!(await canTrigger())) return;
+  const allowed = await canTrigger();
+  if (allowed === null) return null;
+  if (!allowed) return;
   return {
     guild,
     tag,

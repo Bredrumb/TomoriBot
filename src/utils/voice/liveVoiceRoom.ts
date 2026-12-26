@@ -329,7 +329,12 @@ async function admitLiveInput(
     notifyUser: false,
   });
   if (!ok) return false;
-  if (credential.source === "personal") return (await access.canTrigger()) && current() && send(access);
+  const sendIfAllowed = async () => {
+    const allowed = await access.canTrigger();
+    if (allowed === null) return;
+    return allowed && current() && send(access);
+  };
+  if (credential.source === "personal") return sendIfAllowed();
   const cooldownType = persona.config.cooldown_type ?? CooldownType.OFF;
   const cooldown = await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
     guild.id,
@@ -342,10 +347,9 @@ async function admitLiveInput(
   if (cooldown.isOnCooldown) return cooldown;
   const quota = await reserveTextQuota(persona.server_id, speakerId);
   if (!quota.allowed) return false;
-  let sent = false;
+  let sent: boolean | undefined;
   try {
-    if (!(await access.canTrigger()) || !current()) return false;
-    sent = send(access);
+    sent = await sendIfAllowed();
     if (sent)
       await cooldownRepository.setMessageTriggerCooldownWithWhitelist(
         guild.id,
@@ -417,7 +421,7 @@ export async function joinGeminiLiveRoom(
     member.voice.channelId === room.id &&
     !member.voice.deaf &&
     !member.voice.serverMute;
-  const checkToolAccess = (canTrigger: () => Promise<boolean>) => async () => {
+  const checkToolAccess = (canTrigger: LiveAdmission["canTrigger"]) => async () => {
     if (
       !current() ||
       !solo() ||
@@ -689,7 +693,7 @@ export async function joinGeminiLiveRoom(
     type Burst = {
       timing?: ReturnType<LiveVoiceDiagnostics["startInput"]>;
       pending: Buffer[];
-      check?: () => Promise<boolean>;
+      check?: LiveAdmission["canTrigger"];
       utterance: LiveUtterance;
       ended: boolean;
       flushing: boolean;

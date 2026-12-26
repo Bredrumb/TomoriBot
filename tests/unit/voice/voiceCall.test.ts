@@ -3588,11 +3588,11 @@ test("Live declines a server-funded join before opening either connection when q
   expect(fixture.quota).toHaveBeenCalledWith(fixture.persona.server_id, fixture.speaker.id);
 });
 
-function stubLiveConversation(serverId: number) {
+function stubLiveConversation(serverId: number, source: "personal" | "server" = "personal") {
   spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
     apiKey: "fixture",
     ciphertext: Buffer.from("fixture"),
-    source: "personal",
+    source,
     serverId,
     userId: 1,
   });
@@ -3602,17 +3602,37 @@ function stubLiveConversation(serverId: number) {
 }
 
 test.each([
-  "typed",
-  "microphone",
-])("Live skips a %s request during a persona lookup outage and accepts the next request", async (input) => {
+  ["typed", "initial", "personal"],
+  ["microphone", "initial", "personal"],
+  ["typed", "admission", "personal"],
+  ["microphone", "final", "personal"],
+  ["microphone", "final", "server"],
+] as const)("Live skips %s input when the %s roster lookup fails (%s key)", async (input, lookup, source) => {
   const f = await voiceJoinFixture({ mode: "live", withRoutes: false });
-  const socket = stubLiveConversation(f.persona.server_id);
-  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const socket = stubLiveConversation(f.persona.server_id, source);
+  const user = spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   await f.run();
   const session = getVoiceSession(guildId);
   if (!session?.live) throw new Error("Live session missing");
-  invalidateTomoriStateCache(guildId);
-  spyOn(personaRepository, "loadAllForServer").mockRejectedValueOnce(new DatabaseUnavailableError("Unavailable"));
+  const failLookup = () => {
+    invalidateTomoriStateCache(guildId);
+    spyOn(personaRepository, "loadAllForServer").mockRejectedValueOnce(new DatabaseUnavailableError("Unavailable"));
+  };
+  if (lookup === "initial") failLookup();
+  else if (lookup === "admission") {
+    user.mockImplementationOnce(async () => {
+      failLookup();
+      return createUserRow();
+    });
+  } else {
+    spyOn(access, "enforceGlobalRateLimit").mockImplementationOnce(async () => {
+      failLookup();
+      return true;
+    });
+  }
+  const reservation = { quotaDate: "2026-01-01", userCounted: true, serverwidePeriodStart: null };
+  const release = spyOn(textQuota, "releaseTextQuota").mockResolvedValue(undefined);
+  if (source === "server") f.quota.mockResolvedValueOnce({ allowed: true, reservation });
   if (input === "typed") await f.say(f.speaker.user, "Can you hear me?");
   else {
     const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
@@ -3621,6 +3641,7 @@ test.each([
   }
   expect(socket.send).not.toHaveBeenCalled();
   expect(socket.text).not.toHaveBeenCalled();
+  if (source === "server") expect(release).toHaveBeenCalledWith(f.persona.server_id, f.speaker.id, reservation);
   expect(getVoiceSession(guildId)).toBe(session);
   await f.say(f.speaker.user, "And now?");
   expect(socket.text).toHaveBeenCalledWith("And now?");
