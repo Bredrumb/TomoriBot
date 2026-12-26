@@ -640,7 +640,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
                 turn.requestSnapshot,
                 "preserve",
               );
-        return { ...item, parts, completionText };
+        return { ...item, parts, completionText, mediaDescriptors: historyItem?.mediaDescriptors };
       }),
     );
     builtContextItems = builtContextItems.filter((item) => item.messageId !== message.id);

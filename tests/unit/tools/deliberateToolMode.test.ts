@@ -43,7 +43,13 @@ describe("deliberate tool mode", () => {
         "generate_video",
       ],
     ] as const) {
-      const post = { ...message, id: "21", author: { id: "10", bot: true }, content: "" } as unknown as Message;
+      const post = {
+        ...message,
+        id: "21",
+        author: { id: "10", bot: true },
+        content: "",
+        embeds: [],
+      } as unknown as Message;
       const recent = getRecentToolAffordanceNames([post], "22", null, "10");
       expect(getFollowUpToolAllowedNames("make another one", recent)).toContain(tool);
       expect(getRecentToolAffordanceNames([post], "22", null, "11")).toEqual([]);

@@ -89,6 +89,10 @@ Spoken turns use the call's history and speaker limits instead.
   them from inside the thread.
 - **System notice hydration**: extracts system notices from Discord embeds and Components V2 containers,
   restoring the full text of minimal-verbosity cards via `resolveMinimalNoticeBodies()`.
+- **Gesture images**: Discord can place a reward or punishment illustration in the embed alone.
+  History collects that image once, even when Discord also lists it as an attachment. When the
+  reaction replaces the history entry with a gesture instruction, it keeps the image reference.
+  The usual media window, image limit and model vision checks still apply.
 
 ### Deliberate Tool Mode admission
 

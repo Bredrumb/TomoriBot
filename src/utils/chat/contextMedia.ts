@@ -11,8 +11,10 @@ import { YOUTUBE_URL_PATTERNS } from "@/utils/text/youTubeUrlCleaner";
 import type { MessageIdMap } from "@/utils/text/messageIdMap";
 import { formatInlineSystemContent } from "@/utils/chat/contextAnnotations";
 import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
+import { classifyProtocolEmbed } from "@/utils/discord/embedProtocol";
 import { resolveForwardChain } from "@/utils/discord/forwardChain";
 import { stickerImage } from "@/utils/discord/stickerImage";
+import { discordImageKey } from "@/utils/image/imageProcessor";
 
 const SUPPORTED_VIDEO_MIME_TYPES = [
   "video/mp4",
@@ -235,7 +237,7 @@ function hasExistingMediaAttachment(
 }
 
 export function appendSupportedMediaFromMessage(
-  sourceMessage: Pick<Message, "attachments">,
+  sourceMessage: { attachments: Message["attachments"]; embeds: readonly Embed[] },
   imageAttachments: SimplifiedMessageForContext["imageAttachments"],
   videoAttachments: SimplifiedMessageForContext["videoAttachments"],
 ): { imageCount: number; videoCount: number } {
@@ -268,6 +270,24 @@ export function appendSupportedMediaFromMessage(
       });
       videoCount++;
     }
+  }
+
+  for (const embed of sourceMessage.embeds) {
+    const image = embed.image;
+    if (!image) continue;
+    const kind = classifyProtocolEmbed(embed);
+    if (kind !== "reward" && kind !== "punish") continue;
+    const key = discordImageKey(image.url);
+    if (!key) continue;
+    const path = new URL(key).pathname;
+    if (!path.startsWith("/attachments/")) continue;
+    const filename = path.split("/").at(-1);
+    const mimeType = inferMimeTypeFromFilename(filename);
+    if (!filename || !isSupportedImageAttachmentContentType(mimeType)) continue;
+    const proxyUrl = image.proxyURL && discordImageKey(image.proxyURL) ? image.proxyURL : image.url;
+    if (hasExistingMediaAttachment(imageAttachments, image.url, proxyUrl)) continue;
+    imageAttachments.push({ url: image.url, proxyUrl, mimeType, filename });
+    imageCount++;
   }
 
   return { imageCount, videoCount };

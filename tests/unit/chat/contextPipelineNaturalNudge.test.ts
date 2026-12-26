@@ -9,6 +9,8 @@ import * as userCache from "@/utils/cache/userCache";
 import * as reunionPresence from "@/utils/chat/reunionPresence";
 import * as dbClient from "@/utils/db/client";
 import * as contextBuilder from "@/utils/text/contextBuilder";
+import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
+import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
@@ -22,6 +24,8 @@ import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
 const BOT_ID = "fixture-bot";
+const GESTURE_IMAGE = "https://cdn.discordapp.com/attachments/123/456/gesture.png?ex=123";
+const GESTURE_PROXY = "https://media.discordapp.net/attachments/123/456/gesture.png?ex=123";
 const TRIGGER_AUTHOR_ID = 1;
 beforeAll(initializeLocalizer);
 
@@ -33,6 +37,7 @@ async function buildTurnContext(
     hasTools?: boolean;
     includeInteractionHistory?: boolean;
     gestureHistory?: boolean;
+    illustrated?: boolean;
     borrowsTriggerMessage?: boolean;
     nativeContext?: boolean;
     agenda?: string;
@@ -91,18 +96,23 @@ async function buildTurnContext(
   ] as unknown as Message[];
   const trigger = messages[0];
   if (options.conditioningInteraction || options.gestureHistory) {
-    const notice = (actorLabel: string) =>
-      buildConditioningInteractionEmbed({
-        locale: "en-US",
-        type: "reward",
-        actionKey: "hug",
-        actorLabel,
-        targetName: persona.persona_nickname,
-        reasonText: "being kind",
-        footerKey: null,
-      }).toJSON() as Embed;
+    const notice = (actorLabel: string, illustrated = false) => {
+      const embed = buildConditioningInteractionEmbed(
+        {
+          locale: "en-US",
+          type: "reward",
+          actionKey: "hug",
+          actorLabel,
+          targetName: persona.persona_nickname,
+          reasonText: "being kind",
+          footerKey: null,
+        },
+        illustrated ? "gesture.png" : undefined,
+      ).toJSON();
+      return (embed.image ? { ...embed, image: { url: GESTURE_IMAGE, proxyURL: GESTURE_PROXY } } : embed) as Embed;
+    };
     trigger.content = "";
-    trigger.embeds = [notice("Juno")];
+    trigger.embeds = [notice("Juno", options.illustrated)];
     messages.unshift({ ...trigger, id: "later-notice", embeds: [notice("Bau")] } as Message);
     messages.splice(2, 0, { ...trigger, id: "earlier-notice", embeds: [notice("Mirri")] } as Message);
   }
@@ -159,20 +169,23 @@ async function buildTurnContext(
     ),
     spyOn(contextBuilder, "buildContext").mockImplementation(async (params) => {
       memorySearchUserId = params.triggererUserId;
-      const contextItems =
-        options.conditioningInteraction || options.gestureHistory
-          ? params.simplifiedMessageHistory
-              .filter((item) => options.includeInteractionHistory !== false || item.id !== trigger.id)
-              .map(
-                (item): StructuredContextItem => ({
-                  role: "user",
-                  metadataTag: ContextItemTag.DIALOGUE_HISTORY,
-                  messageId: item.id,
-                  completionText: item.completionContent,
-                  parts: [{ type: "text", text: item.content ?? "" }],
-                }),
-              )
-          : [];
+      const contextItems: StructuredContextItem[] = [];
+      if (options.conditioningInteraction || options.gestureHistory) {
+        await appendDialogueHistoryContext({
+          ...params,
+          contextItems,
+          simplifiedMessageHistory: params.simplifiedMessageHistory.filter(
+            (item) => options.includeInteractionHistory !== false || item.id !== trigger.id,
+          ),
+          botName: persona.persona_nickname,
+          tomoriState: persona,
+          documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
+          includeTimestamps: false,
+          isUserImpersonation: false,
+          uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
+          convertMentions: async (text) => text,
+        });
+      }
       return {
         contextItems,
         nativeContextItems: options.nativeContext ? [...contextItems] : undefined,
@@ -253,6 +266,29 @@ describe("Natural Nudges turn context", () => {
 });
 
 describe("conditioning turn context", () => {
+  it("shows a gesture embed image once in the reaction and in later history for vision models", async () => {
+    for (const reacting of [true, false]) {
+      const { context } = await buildTurnContext(undefined, {
+        illustrated: true,
+        gestureHistory: true,
+        nativeContext: true,
+        conditioningInteraction: reacting ? { actorType: "user", type: "reward", action: "hug" } : undefined,
+      });
+      for (const items of [context.contextItems, context.nativeContextItems ?? []]) {
+        const events = items.filter((item) => item.messageId === "persona-last");
+        expect(events).toHaveLength(1);
+        for (const sees_images of [true, false]) {
+          const resolved = await resolveMediaForModel(events, createPersona({ llm: createLlmRow({ sees_images }) }));
+          const images = resolved.flatMap((item) => item.parts.filter((part) => part.type === "image"));
+          expect(images).toHaveLength(sees_images ? 1 : 0);
+          if (sees_images) {
+            expect(images[0]).toMatchObject({ uri: GESTURE_PROXY, fallbackUri: GESTURE_IMAGE, mimeType: "image/png" });
+          }
+        }
+      }
+    }
+  });
+
   it("keeps one recent user event with the available tool hint inside its system notice", async () => {
     for (const actorType of ["user", "persona"] as const) {
       for (const [interactionEnabled, hasTools] of [
