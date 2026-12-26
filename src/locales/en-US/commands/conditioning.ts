@@ -13,6 +13,9 @@ export default {
       persona_appearance_hint:
         "To change how I draw your character, open `/config` > **Persona** > **Image Generation Details**.",
       image_unavailable: "I couldn't add an image to this interaction.",
+      image_error_button: "Image Error",
+      image_error_expired: "The details for this image error are no longer available.",
+      image_attach_permission: "I need the `Attach Files` permission to post images in this channel.",
       sent_title: `Sent`,
       sent_description: `Posted in this channel under your name.`,
       user_footer: `{bot} will remember this.`,

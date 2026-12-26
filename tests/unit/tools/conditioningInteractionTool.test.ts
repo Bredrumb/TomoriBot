@@ -7,16 +7,21 @@ import type { ToolResult } from "@/types/tool/interfaces";
 import type { ChatTurnContext, ToolHistoryEntry } from "@/utils/chat/types";
 import { createExpressionDeliveryState } from "@/utils/chat/expressionDelivery";
 import { runToolLoop } from "@/utils/chat/toolLoop";
-import { REST } from "discord.js";
+import { PermissionFlagsBits, REST, type ButtonInteraction } from "discord.js";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import { Collection, MessageFlags, type EmbedBuilder, type Message, type Webhook } from "discord.js";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import * as notices from "@/utils/discord/minimalNoticeBodies";
 import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
 import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
+import { createConditioningInteractionRoute } from "@/utils/discord/interactions/conditioningRoutes";
+import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
+import * as userCache from "@/utils/cache/userCache";
 import * as targetResolver from "@/utils/discord/targetResolver";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
@@ -28,6 +33,7 @@ import { getAutonomousDeliberateToolNames } from "@/utils/tools/deliberateToolMo
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as lifecycle from "@/utils/discord/webhook/lifecycle";
 import * as identity from "@/utils/discord/webhook/identity";
 import { clearPersonaAppearances, getPersonaAppearance } from "@/utils/cache/personaAppearanceCacheStore";
@@ -340,11 +346,9 @@ it("keeps a playful pardon from waking a persona serving a real sentence", async
   expect(f.queued).not.toHaveBeenCalled();
 });
 
-it("refuses hidden image options before recording, then delivers a plain gesture on image failure", async () => {
+it("refuses hidden image options before recording or generating", async () => {
   const f = fixture();
-  const generate = track(
-    spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false, error: "unavailable" }),
-  );
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
   const tool = new ConditioningInteractionTool();
   const gesture = { target: "Mirri", action: "kiss", reason: "sharing snacks" };
   const illustrated = { ...gesture, generation_model: "illustrator" };
@@ -353,15 +357,79 @@ it("refuses hidden image options before recording, then delivers a plain gesture
   expect((await tool.execute(illustrated, f.context)).success).toBe(false);
   expect(f.record).not.toHaveBeenCalled();
   expect(generate).not.toHaveBeenCalled();
-  f.context.streamContext.deliberateToolAllowedNames = [tool.name, "generate_image"];
-  const result = await tool.execute(illustrated, f.context);
-  expect(result.data).toMatchObject({ image_attached: false });
+});
+
+it.each([
+  "provider",
+  "permission",
+])("posts a text gesture with an image error button on %s failure", async (failure) => {
+  const f = fixture();
+  const locale = f.context.locale;
+  const raw = "private upstream diagnostic";
+  const reason = "sharing snacks";
+  if (failure === "permission") {
+    Object.assign(f.channel, {
+      permissionsFor: () => ({ has: (permission: unknown) => permission !== PermissionFlagsBits.AttachFiles }),
+    });
+  }
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (_input, _context, onDetail) => {
+      onDetail?.(buildRestrictedErrorDetail(raw, { textCredentialSource: "server" }));
+      return createProviderToolFailure(new Error(raw), { locale, provider: "google", credentialScope: "server" });
+    }),
+  );
+  const tool = new ConditioningInteractionTool();
+  f.context.streamContext = {
+    disableYouTubeProcessing: false,
+    deliberateToolAllowedNames: [tool.name, "generate_image"],
+  };
+  const result = await tool.execute(
+    { target: "Mirri", action: "kiss", reason, generation_model: "illustrator" },
+    f.context,
+  );
+  expect(generate).toHaveBeenCalledTimes(failure === "permission" ? 0 : 1);
+  expect(result).toMatchObject({ success: true, responseDelivered: true, data: { image_attached: false } });
   const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
-  expect(post.embeds[0].data.description).toContain(gesture.reason);
+  expect(post.embeds[0].data.description).toContain(reason);
+  expect(post.embeds[0].data.image).toBeUndefined();
   expect(post.files).toBeUndefined();
-  expect(post.components).toBeUndefined();
+  expect(JSON.stringify({ post, result })).not.toContain(raw);
+  const customId = buildConditioningRouteId({ action: "image-error", locale });
+  expect(post.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: customId, label: localizedCopy(locale, "commands.conditioning.shared.image_error_button") },
+  ]);
   expect(f.record).toHaveBeenCalledTimes(1);
   expect(f.queued).toHaveBeenCalledTimes(1);
+
+  track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(null));
+  const click = createRouteInteraction({ customId, guildId: f.context.guildId, isManager: false });
+  Object.assign(click.message, { id: f.delivered[0].id });
+  click.fetchReply = async () => ({
+    id: "error-reply",
+    createdTimestamp: Date.now(),
+    createMessageComponentCollector: () => ({ on: mock() }),
+  });
+  const registry = new InteractionRouteRegistry([createConditioningInteractionRoute()]);
+  await registry.dispatch(f.context.client, click as unknown as ButtonInteraction);
+  expect(click.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+  const reply = click.replies[0] as ConditioningPost;
+  expect(JSON.stringify(reply)).not.toContain(raw);
+  if (failure === "permission") {
+    expect(reply.embeds[0].data.description).toBe(
+      localizedCopy(locale, "commands.conditioning.shared.image_attach_permission"),
+    );
+    expect(reply.components).toEqual([]);
+  } else {
+    expect(JSON.stringify(reply.components)).toContain(localizedCopy(locale, "genai.error_detail.button"));
+    const expired = createRouteInteraction({ customId, guildId: f.context.guildId, isManager: false });
+    Object.assign(expired.message, { id: "older-gesture" });
+    await registry.dispatch(f.context.client, expired as unknown as ButtonInteraction);
+    const unavailable = expired.replies[0] as ConditioningPost;
+    expect(unavailable.embeds[0].data.description).toBe(
+      localizedCopy(locale, "commands.conditioning.shared.image_error_expired"),
+    );
+    expect(unavailable.components).toEqual([]);
+  }
 });
 
 it("selects a sprite for a playful interaction without a preceding text reply", async () => {

@@ -25,7 +25,9 @@ import {
   reportProviderUsage,
   type ProviderUsageContext,
 } from "@/utils/provider/providerUsage";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import type { RestrictedDetailModal } from "@/types/discord/embed";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
 import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 
 import { AttachmentBuilder, type Channel } from "discord.js";
@@ -413,6 +415,7 @@ export class GenerateImageTool extends BaseTool {
   async generate(
     input: ImageRequest | { model?: string; build: (model: ImageToolModel) => Omit<ImageRequest, "model"> },
     context: ToolContext,
+    onProviderError?: (detail: RestrictedDetailModal) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
     if (!this.isEnabled(context))
       return { success: false, error: localizer(context.locale, "tools.generate_image.disabled") };
@@ -469,6 +472,12 @@ export class GenerateImageTool extends BaseTool {
         success: false,
         error: localizer(context.locale, "tools.generate_image.reference_limit", { count: limit }),
       };
+    const showProviderError =
+      onProviderError &&
+      ((detail: string) =>
+        onProviderError(
+          buildRestrictedErrorDetail(detail, { textCredentialSource: model.source, triggererDiscId: context.userId }),
+        ));
     if (model.kind === "image-nai") {
       if (referencesSeveralNaiIdentities(references))
         return { success: false, error: localizer(context.locale, "tools.generate_image.nai_identity_blend") };
@@ -480,11 +489,21 @@ export class GenerateImageTool extends BaseTool {
         refs.map((ref) => ({ ...ref, role: ref.role ?? "character" })),
         model,
         style,
+        showProviderError,
       );
     }
     const withoutSheets =
       "build" in input && references.length ? () => input.build({ ...model, imageToImage: false }).prompt : undefined;
-    return this.executeStandard(request, context, model, userDiscId, references, style, withoutSheets);
+    return this.executeStandard(
+      request,
+      context,
+      model,
+      userDiscId,
+      references,
+      style,
+      withoutSheets,
+      showProviderError,
+    );
   }
 
   private async executeStandard(
@@ -495,6 +514,7 @@ export class GenerateImageTool extends BaseTool {
     references: ReferenceRequest[],
     style?: ImageStyleSnippet,
     withoutSheets?: () => string,
+    onProviderError?: (detail: string) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
     const editMode = args.edit?.mode;
     const inpaint = !!args.edit;
@@ -515,6 +535,8 @@ export class GenerateImageTool extends BaseTool {
     let usageContext: ProviderUsageContext | undefined;
     let quotaReservation: QuotaReservation | null = null;
     let providerRequested = false;
+    let failedRequest: unknown;
+    let apiKey = "";
     let quotaSpent = false;
     let generationRoute:
       | { provider: string; modelId: number; model: string; credentialSource: "server" | "personal" }
@@ -569,7 +591,7 @@ export class GenerateImageTool extends BaseTool {
 
       log.info(`Using diffusion model: ${modelCodename} for image generation`);
 
-      const apiKey = creds.apiKey;
+      apiKey = creds.apiKey;
       usageContext = creds.usageContext;
       const executionProvider = creds.provider;
       const resolved = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
@@ -666,7 +688,10 @@ export class GenerateImageTool extends BaseTool {
       const submitToProvider = <T>(request: () => Promise<T>): Promise<T> => {
         context.abortSignal?.throwIfAborted();
         providerRequested = true;
-        return withProviderUsageContext(usageContext, request);
+        return withProviderUsageContext(usageContext, request).catch((error) => {
+          failedRequest = error;
+          throw error;
+        });
       };
       if (creds.customEndpoint) {
         const endpoint = creds.customEndpoint;
@@ -888,8 +913,11 @@ export class GenerateImageTool extends BaseTool {
                 : "none",
         },
         metadata: generationRoute,
+        redactValues: [apiKey],
       });
 
+      if (providerRequested && error === failedRequest && !context.isExecutionCancelled?.())
+        onProviderError?.(redactProviderDetail(errorMessage, apiKey));
       return toolFailure;
     } finally {
       if (quotaReservation && !quotaSpent) {

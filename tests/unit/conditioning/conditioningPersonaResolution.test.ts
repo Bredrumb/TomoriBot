@@ -9,6 +9,7 @@ import {
   PermissionFlagsBits,
   SlashCommandSubcommandBuilder,
   type AutocompleteInteraction,
+  type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Client,
   type EmbedBuilder,
@@ -34,9 +35,14 @@ import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
 import * as illustrations from "@/utils/conditioning/conditioningImage";
 import * as userCache from "@/utils/cache/userCache";
 import * as generatedImages from "@/utils/discord/generatedImageMessage";
+import { createConditioningInteractionRoute } from "@/utils/discord/interactions/conditioningRoutes";
+import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
 import { createPersona as createPersonaFixture, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
 import { CONDITIONING_ACTION_TYPES } from "@/utils/conditioning/conditioning";
@@ -777,6 +783,82 @@ function createWebhookInteraction(send: () => Promise<unknown>) {
 }
 
 describe("conditioning delivery as the invoker", () => {
+  it("keeps a failed illustration's reason public and restricts the image provider detail to its owner", async () => {
+    stubWorkspace([MAIN, ALTER]);
+    const locale = "en-US";
+    const reason = "sharing snacks";
+    const raw = "private upstream diagnostic";
+    const id = "300000000000000003";
+    const { interaction, webhook, calls } = createWebhookInteraction(async () => ({ id, channelId: "channel-1" }));
+    Object.assign(interaction, { appPermissions: { has: () => true } });
+    Object.assign(interaction.options, {
+      getBoolean: (key: string) => key === "generate_image",
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" ? reason : null),
+    });
+    track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(null));
+    track(
+      spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (_input, context, onDetail) => {
+        onDetail?.(
+          buildRestrictedErrorDetail(raw, { textCredentialSource: "personal", triggererDiscId: context.userId }),
+        );
+        return createProviderToolFailure(new Error(raw), { locale, provider: "google", credentialScope: "personal" });
+      }),
+    );
+    await createConditioningInteractionCommand("reward", "hug").execute(client, interaction, createUserRow(), locale);
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.description).toContain(reason);
+    expect(post.embeds[0].data.description).toContain(
+      localizedCopy(locale, "commands.conditioning.shared.image_unavailable"),
+    );
+    expect(post.embeds[0].data.image).toBeUndefined();
+    expect(post.files).toBeUndefined();
+    expect(post.withComponents).toBe(true);
+    expect(JSON.stringify({ post, calls })).not.toContain(raw);
+    const button = post.components?.[0].toJSON().components[0];
+    if (!button || !("custom_id" in button)) throw new Error("Missing image error button");
+    expect(button.label).toBe(localizedCopy(locale, "commands.conditioning.shared.image_error_button"));
+
+    const registry = new InteractionRouteRegistry([createConditioningInteractionRoute()]);
+    for (const viewer of [interaction.user.id, "other-viewer"]) {
+      const click = createRouteInteraction({ customId: button.custom_id, isManager: false });
+      click.user.id = viewer;
+      Object.assign(click.message, { id });
+      const detail = createRouteInteraction({ customId: "error_full_detail", isManager: false });
+      detail.user.id = viewer;
+      const open = detail as unknown as ButtonInteraction;
+      const handlers: Array<(interaction: ButtonInteraction) => Promise<void>> = [];
+      click.fetchReply = async () => ({
+        id: "error-reply",
+        createdTimestamp: Date.now(),
+        createMessageComponentCollector: ({ filter }: { filter: (interaction: ButtonInteraction) => boolean }) => ({
+          on(event: string, listener: (interaction: ButtonInteraction) => Promise<void>) {
+            if (event === "collect" && filter(open)) handlers.push(listener);
+          },
+        }),
+      });
+      await registry.dispatch(client, click as unknown as ButtonInteraction);
+      expect(click.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+      const reply = click.replies[0] as ConditioningPost;
+      expect(reply.embeds[0].data.description).toBeTruthy();
+      expect(JSON.stringify(reply)).not.toContain(raw);
+      expect(reply.components?.[0].toJSON().components).toContainEqual(
+        expect.objectContaining({
+          custom_id: detail.customId,
+          label: localizedCopy(locale, "genai.error_detail.button"),
+        }),
+      );
+      expect(handlers).toHaveLength(1);
+      await handlers[0](open);
+      if (viewer === interaction.user.id) {
+        expect(detail.calls[0].method).toBe("showModal");
+        expect(JSON.stringify(detail.calls[0].payload)).toContain(raw);
+      } else {
+        expect(detail.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+        expect(JSON.stringify(detail.calls)).not.toContain(raw);
+      }
+    }
+  });
+
   it("uses the invoker's image credentials for a user target and posts food without stand-in controls", async () => {
     const actor = createUserRow();
     const target = createUserRow({ user_disc_id: "200000000000000003" });

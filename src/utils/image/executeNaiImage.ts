@@ -5,7 +5,7 @@ import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
 import { storedCredentialUsageContext } from "@/utils/security/apiKeyRetention";
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import { findProviderRequestDeniedError, withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import { CredentialUnavailableError } from "@/utils/provider/credentialResolver";
@@ -40,7 +40,7 @@ import {
   usesNaiStructuredPromptFormat,
   type NaiImageReference,
 } from "@/utils/image/naiImageGeneration";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 
 const NAI_IMAGE_ENABLE_TAG_RESOLUTION =
@@ -148,6 +148,7 @@ export async function executeNaiImage(
   references: readonly (NaiImageReference & ImageReferenceNoticeEntry)[],
   selected: GenerationModelSelection,
   style?: ImageStyleSnippet,
+  onProviderError?: (detail: string) => void,
 ): Promise<GeneratedToolImage | ToolResult> {
   const userDiscId = context.userId || context.message?.author.id;
   if (!userDiscId)
@@ -435,6 +436,16 @@ export async function executeNaiImage(
       },
       redactValues,
     });
+    if (
+      onProviderError &&
+      providerRequested &&
+      !quotaSpent &&
+      !context.isExecutionCancelled?.() &&
+      !findProviderRequestDeniedError(error)
+    ) {
+      const message = error instanceof Error ? error.message : String(error);
+      onProviderError(redactValues.reduce(redactProviderDetail, message));
+    }
     return createProviderToolFailure(error, {
       locale: context.locale,
       provider: failureProvider,

@@ -1,6 +1,7 @@
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import { imageReferenceLimit, type ImageRequest } from "@/tools/functionCalls/imageToolSchema";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
+import type { RestrictedDetailModal, StandardEmbedOptions } from "@/types/discord/embed";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCache";
 import type { ConditioningActionKey } from "@/utils/conditioning/conditioning";
@@ -237,10 +238,11 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
   };
 }
 
-export interface InteractionIllustration {
-  image: GeneratedToolImage;
-  standIn?: "user" | "persona" | "both";
-}
+export type InteractionImageError = Pick<StandardEmbedOptions, "descriptionKey" | "description" | "restrictedDetail">;
+
+export type InteractionIllustration =
+  | { image: GeneratedToolImage; standIn?: "user" | "persona" | "both" }
+  | { image?: never; standIn?: never; error: InteractionImageError };
 
 export async function illustrateInteraction(
   context: ToolContext,
@@ -252,10 +254,12 @@ export async function illustrateInteraction(
     model?: string;
     styleSnippet?: string;
   },
-): Promise<InteractionIllustration | undefined> {
-  if (!context.tomoriState.config.imagegen_enabled) return;
+): Promise<InteractionIllustration> {
+  if (!context.tomoriState.config.imagegen_enabled)
+    return { error: { descriptionKey: "commands.generate.image.disabled_description" } };
   const { actor, target, action, food, model, styleSnippet: style_snippet } = options;
   try {
+    let restrictedDetail: RestrictedDetailModal | undefined;
     const characters = await Promise.all([appearance(actor, context), appearance(target, context)]);
     const standIns = new Set<"user" | "persona">();
     const gesture = gestures[action];
@@ -316,8 +320,20 @@ export async function illustrateInteraction(
         },
       },
       { ...context, suppressProgressNotices: true, suppressFailureNotices: true },
+      (detail) => {
+        restrictedDetail = detail;
+      },
     );
-    if (!("buffer" in generated)) return;
+    if (!("buffer" in generated)) {
+      const description = generated.failure
+        ? [generated.failure.reason, ...generated.failure.suggestedActions].join("\n\n")
+        : (generated.message ?? generated.error);
+      return {
+        error: description
+          ? { description, restrictedDetail }
+          : { descriptionKey: "commands.conditioning.shared.image_unavailable", restrictedDetail },
+      };
+    }
     return { image: generated, standIn: standIns.size > 1 ? "both" : standIns.values().next().value };
   } catch (error) {
     if (!context.abortSignal?.aborted)
@@ -325,6 +341,6 @@ export async function illustrateInteraction(
         serverId: context.tomoriState.server_id,
         metadata: { action },
       });
-    return;
+    return { error: { descriptionKey: "commands.conditioning.shared.image_unavailable" } };
   }
 }

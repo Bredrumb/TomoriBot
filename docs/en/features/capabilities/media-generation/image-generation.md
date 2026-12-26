@@ -67,6 +67,10 @@ When an appearance is missing, a faceless stand-in wears a grey jacket. Press **
 the picture to find the relevant appearance settings. If the sender gave a reason, anyone who can
 see the post can press **Reason** to read it for up to 30 days.
 
+If the image fails, TomoriBot still posts the gesture. Press `Image Error` for a private explanation.
+Details are available for up to 15 minutes. If the provider returned more information, `Show Full Error`
+lets you read it when you used your own key. For a server key, you need `Manage Server`.
+
 ## Style snippets
 <!-- anchor: style-snippets -->
 

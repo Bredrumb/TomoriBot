@@ -4,10 +4,11 @@ import {
   type ButtonBuilder,
   EmbedBuilder,
   escapeMarkdown,
+  LimitedCollection,
 } from "discord.js";
 import type { ConditioningType } from "@/types/db/schema";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
-import type { InteractionIllustration } from "@/utils/conditioning/conditioningImage";
+import type { InteractionIllustration, InteractionImageError } from "@/utils/conditioning/conditioningImage";
 import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
 import { generatedImageFiles } from "@/utils/discord/generatedImageMessage";
 import { buildTextDisplayModalRow } from "@/utils/discord/textDisplayModal";
@@ -93,14 +94,37 @@ export interface ConditioningPost {
   withComponents?: boolean;
 }
 
+const IMAGE_ERROR_TTL_MS = 15 * 60_000;
+const imageErrors = new LimitedCollection<string, InteractionImageError>({ maxSize: 512 });
+
+export function rememberInteractionImageError(messageId: string, error: InteractionImageError): void {
+  imageErrors.set(messageId, error);
+  setTimeout(() => imageErrors.delete(messageId), IMAGE_ERROR_TTL_MS).unref();
+}
+
+export function getInteractionImageError(messageId: string): InteractionImageError | undefined {
+  return imageErrors.get(messageId);
+}
+
 export function buildConditioningInteractionPost(
   params: InteractionEmbedOptions,
   illustration?: InteractionIllustration,
 ): ConditioningPost {
-  const embeds = [buildConditioningInteractionEmbed(params, illustration?.image.filename)];
+  const embeds = [buildConditioningInteractionEmbed(params, illustration?.image?.filename)];
   if (!illustration) return { embeds };
 
   const { locale, reasonText } = params;
+  if (!illustration.image) {
+    const embed = embeds[0];
+    embed.setDescription(
+      `${embed.data.description}\n-# ${localizer(locale, "commands.conditioning.shared.image_unavailable")}`,
+    );
+    const button = {
+      customId: buildConditioningRouteId({ action: "image-error", locale }),
+      label: localizer(locale, "commands.conditioning.shared.image_error_button"),
+    };
+    return { embeds, components: [buildTextDisplayModalRow([button])], withComponents: true };
+  }
   const buttons = [];
   if (reasonText) {
     buttons.push({

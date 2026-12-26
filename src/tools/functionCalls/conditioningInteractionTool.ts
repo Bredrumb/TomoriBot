@@ -2,7 +2,7 @@ import { MessageFlags, PermissionFlagsBits, escapeMarkdown } from "discord.js";
 import { z } from "zod";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
 import { allowsInteractionImage } from "@/tools/availability";
-import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
+import { illustrateInteraction, type InteractionIllustration } from "@/utils/conditioning/conditioningImage";
 import { imageRequest } from "@/tools/functionCalls/imageToolSchema";
 import { tomoriChat, suppressNextSelfReply } from "@/events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
@@ -15,7 +15,10 @@ import {
   normalizeConditioningReason,
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
-import { buildConditioningInteractionPost } from "@/utils/conditioning/conditioningEmbed";
+import {
+  buildConditioningInteractionPost,
+  rememberInteractionImageError,
+} from "@/utils/conditioning/conditioningEmbed";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
@@ -199,8 +202,9 @@ export class ConditioningInteractionTool extends BaseTool {
         resolution.targetType === "user" && /^\d{17,20}$/u.test(resolution.targetId)
           ? `<@${resolution.targetId}>`
           : undefined;
-      const illustration =
-        model && permissions.has(PermissionFlagsBits.AttachFiles)
+      let illustration: InteractionIllustration | undefined;
+      if (model) {
+        illustration = permissions.has(PermissionFlagsBits.AttachFiles)
           ? await illustrateInteraction(context, {
               actor,
               target: resolution.targetType === "persona" ? resolution.persona : resolution.targetId,
@@ -209,7 +213,8 @@ export class ConditioningInteractionTool extends BaseTool {
               model,
               styleSnippet: style_snippet,
             })
-          : undefined;
+          : { error: { descriptionKey: "commands.conditioning.shared.image_attach_permission" } };
+      }
       if (cancelled())
         return {
           success: conditioningSaved,
@@ -265,7 +270,8 @@ export class ConditioningInteractionTool extends BaseTool {
       }
       const message = outcome.message;
       responseDelivered = true;
-      if (illustration) await recordGeneratedImage(context, message.id, illustration.image, reason);
+      if (illustration?.image) await recordGeneratedImage(context, message.id, illustration.image, reason);
+      else if (illustration) rememberInteractionImageError(message.id, illustration.error);
       if (resolution.targetType === "persona" && !isPersonaJailed(resolution.persona) && !cancelled()) {
         await tomoriChat({
           client: context.client,
@@ -301,7 +307,7 @@ export class ConditioningInteractionTool extends BaseTool {
           action,
           target: resolution.displayLabel,
           message_id: message.id,
-          ...(model ? { image_attached: !!illustration, ...illustration?.image.source } : {}),
+          ...(model ? { image_attached: !!illustration?.image, ...illustration?.image?.source } : {}),
         },
       };
     } catch (error) {

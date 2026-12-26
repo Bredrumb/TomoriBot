@@ -134,13 +134,13 @@ it("places the actor and target in order and sends separate NovelAI character pr
   const target = createPersona({ persona_id: 2, physical_appearance_tags: ["green hair"] });
   const options = { actor, target, action: "kiss", styleSnippet: style.name } as const;
   const standard = await illustrateInteraction(context, options);
-  expect(standard?.image.source.model).toBe("fixture/endpoint-model");
+  expect(standard.image?.source.model).toBe("fixture/endpoint-model");
   expect(standard?.standIn).toBeUndefined();
   const [request] = generateStandard.mock.calls[0];
   expect(request.aspectRatio).toBe("3:2");
   expect(request.prompt).toMatch(/Character 1.*Character 2.*\nCharacter 1: red hair, .+\nCharacter 2: green hair, .+/);
   expect(request.prompt.split(style.prompt)).toHaveLength(2);
-  expect(standard?.image.prompt).not.toContain(style.prompt);
+  expect(standard.image?.prompt).not.toContain(style.prompt);
   actor.char_ref_url = "https://example.com/actor.png";
   target.char_ref_url = "https://example.com/target.png";
   const nai = await illustrateInteraction(context, { ...options, model: novelai.name });

@@ -189,6 +189,12 @@ buttons open read-only modals in the viewer's language. The reason comes from th
 generation record and expires with it. Neither button reads conditioning history or grants access
 to the management panel.
 
+When an illustration fails, `Image Error` opens a private explanation. The invoker webhook is
+deleted after posting, so the button uses the global gesture route and can report expired details.
+The shard keeps up to 512 failures by message ID for 15 minutes. Provider replies stay out of
+the gesture and tool result. Only the [gated error modal](/architecture/pipelines/provider/03-chunk-normalization/)
+can display redacted provider text. Access follows the image credential used for that request.
+
 ## Interaction timing rules
 
 Discord requires interaction acknowledgement within approximately three seconds of generation (`interaction.createdTimestamp`). An acknowledgement taking longer than 1.5 seconds emits a rate-limited latency warning (`INTERACTION_ACK_WARN_MS`). After acknowledgement, the bot has up to 15 minutes to complete work.

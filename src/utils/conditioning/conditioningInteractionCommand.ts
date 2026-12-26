@@ -48,10 +48,11 @@ import {
   buildConditioningIgnoredEmbed,
   buildConditioningInteractionPost,
   type ConditioningPost,
+  rememberInteractionImageError,
 } from "@/utils/conditioning/conditioningEmbed";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
 
-import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
+import { illustrateInteraction, type InteractionImageError } from "@/utils/conditioning/conditioningImage";
 import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import type { ToolContext } from "@/types/tool/interfaces";
 
@@ -290,6 +291,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         return deliverConditioningEmbed(client, interaction, locale, buildConditioningInteractionPost(params));
       }
       const state = typeof target === "string" ? tomoriState : target;
+      let error: InteractionImageError;
       if (
         state &&
         isGuildMessageCommandChannel(interaction.channel) &&
@@ -316,19 +318,24 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
           food,
           styleSnippet: style?.name,
         });
-        if (illustration) {
+        if (illustration.image) {
           const post = buildConditioningInteractionPost(params, illustration);
           const message = await deliverConditioningEmbed(client, interaction, locale, post);
           await recordGeneratedImage(context, message.id, illustration.image, reasonText);
           return message;
         }
+        error = illustration.error;
+      } else {
+        error = {
+          descriptionKey: state
+            ? "commands.conditioning.shared.image_attach_permission"
+            : "general.errors.tomori_not_setup_description",
+        };
       }
-      const post = buildConditioningInteractionPost(params);
-      const embed = post.embeds[0];
-      embed.setDescription(
-        `${embed.data.description}\n-# ${localizer(locale, "commands.conditioning.shared.image_unavailable")}`,
-      );
-      return deliverConditioningEmbed(client, interaction, locale, post);
+      const post = buildConditioningInteractionPost(params, { error });
+      const message = await deliverConditioningEmbed(client, interaction, locale, post);
+      rememberInteractionImageError(message.id, error);
+      return message;
     };
 
     if (targetUser) {

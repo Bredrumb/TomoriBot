@@ -8,6 +8,8 @@ import {
   type ModalSubmitInteraction,
 } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
+import { getInteractionImageError } from "@/utils/conditioning/conditioningEmbed";
+import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
 import {
   conditioningMemoryRepository,
   type ConditioningGroup,
@@ -169,6 +171,17 @@ export function createConditioningInteractionRoute(
       }
       if (!expectsModal && !interaction.isButton()) {
         throw new Error(`Conditioning ${route.action} route requires a button interaction`);
+      }
+
+      if (route.action === "image-error" && interaction.isButton()) {
+        const locale = await resolveUserLocale(interaction);
+        const error = getInteractionImageError(interaction.message.id);
+        await replyInfoEmbed(interaction, locale, {
+          titleKey: "commands.conditioning.shared.image_error_button",
+          color: ColorCode.ERROR,
+          ...(error ?? { descriptionKey: "commands.conditioning.shared.image_error_expired" }),
+        });
+        return;
       }
 
       if (route.action === "reason" && interaction.isButton()) {
