@@ -11,6 +11,7 @@ import { personaUserBlockRepository } from "@/utils/db/repositories/PersonaUserB
 import { userRepository } from "@/utils/db/repositories/UserRepository";
 import { whitelistRepository } from "@/utils/db/repositories/WhitelistRepository";
 import { isBlacklistGatedCommand, resolveBlacklistedAuthorIds } from "@/utils/moderation/serverBlacklist";
+import { createPersona } from "../../helpers/fixtures";
 import { stubLogMembers } from "../../helpers/mockSurface";
 
 stubLogMembers({ warn: () => {}, error: async () => {} });
@@ -44,7 +45,7 @@ function stubUserReads(blacklistedIds: ReadonlySet<string>) {
   ] as const;
 }
 
-function evaluateFor(userDiscId: string, isDMChannel = false) {
+function evaluateFor(userDiscId: string, isDMChannel = false, allPersonas = PERSONAS, isUserImpersonation = false) {
   return evaluateChatAccess({
     isDMChannel,
     isSelfMessage: false,
@@ -55,7 +56,8 @@ function evaluateFor(userDiscId: string, isDMChannel = false) {
     effectiveChannelId: "channel-1",
     serverId: SERVER_ID,
     userId: null,
-    allPersonas: PERSONAS,
+    allPersonas,
+    isUserImpersonation,
   });
 }
 
@@ -167,6 +169,27 @@ describe("evaluateChatAccess with the server blacklist", () => {
     expect(access.blockedPersonaIds.size).toBe(0);
     expect(access.allowedPersonaIds).toBeNull();
     for (const spy of [rowSpy, privacySpy, blacklistSpy, whitelistSpy, blocksSpy]) spy.mockRestore();
+  });
+
+  it("filters jailed speakers separately from user blocks and leaves impersonation available", async () => {
+    const spies = [
+      ...stubUserReads(new Set([BLACKLISTED_ID])),
+      spyOn(whitelistRepository, "checkChannelWhitelist").mockResolvedValue(OPEN_WHITELIST),
+      spyOn(personaUserBlockRepository, "loadActiveBlocksForUser").mockResolvedValue([]),
+    ];
+    try {
+      const personas = [
+        createPersona({ jailed_until: new Date(Date.now() + 60_000) }),
+        createPersona({ persona_id: 2, is_alter: true, jailed_until: new Date(Date.now() - 1) }),
+      ];
+      const access = await evaluateFor(MEMBER_ID, false, personas);
+      expect(access.allowedPersonaIds).toEqual(new Set([2]));
+      expect(access.blockedPersonaIds.size).toBe(0);
+      expect((await evaluateFor(MEMBER_ID, false, personas, true)).allowedPersonaIds).toBeNull();
+      expect((await evaluateFor(BLACKLISTED_ID, false, personas, true)).allowedPersonaIds?.size).toBe(0);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 
   it("does not consult the server blacklist in a DM", async () => {

@@ -111,6 +111,14 @@ function getCachedWebhookRelay(webhookId: string | null | undefined): CachedWebh
   return cached;
 }
 
+export function isUserImpersonationWebhook(message: Message | null): boolean {
+  return (
+    !!message &&
+    isManagedWebhookMessage(message) &&
+    getCachedWebhookRelay(message.webhookId)?.kind === "user_impersonation"
+  );
+}
+
 export function getCachedImpersonatedUserIdForWebhook(webhookId: string | null | undefined): string | null {
   return getCachedWebhookRelay(webhookId)?.userId ?? null;
 }

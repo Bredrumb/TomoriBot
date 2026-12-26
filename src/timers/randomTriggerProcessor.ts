@@ -14,7 +14,7 @@ import {
 import type { RandomTriggerRow, TomoriState } from "../types/db/schema";
 import { tomoriChat } from "../events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "../utils/cache/tomoriStateCache";
-import { isPersonaJailed } from "@/utils/persona/personaAccess";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { resolvePersonaForMessage } from "@/utils/chat/webhookIdentity";
 import { runWithErrorContext } from "@/utils/misc/errorContextStore";
 import { isDeliveredTurnResult } from "@/utils/chat/postTurnEffects";
@@ -152,7 +152,7 @@ export class RandomTriggerProcessor {
         return;
       }
 
-      if (isPersonaJailed(chosenPersona)) return;
+      if (!canPersonaSpeak(chosenPersona)) return;
       if (!trigger.respond_to_self && lastMessage) {
         const isPersonaLastSpeaker =
           lastMessage.webhookId !== null &&

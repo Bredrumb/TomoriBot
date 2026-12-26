@@ -7,6 +7,19 @@ export function isPersonaJailed(persona: TomoriState): boolean {
   return !!persona.jailed_until && persona.jailed_until.getTime() > Date.now();
 }
 
+export function canPersonaSpeak(persona: TomoriState): boolean {
+  return !isPersonaJailed(persona);
+}
+
+export function isCurrentSpeaker(planned: TomoriState, roster: readonly TomoriState[]): boolean {
+  return roster.some(
+    (persona) =>
+      persona.persona_id === planned.persona_id &&
+      persona.persona_lineage_id === planned.persona_lineage_id &&
+      canPersonaSpeak(persona),
+  );
+}
+
 export function isPersonaAllowedForTrigger(
   whitelistStatus: WhitelistCheckResult | null | undefined,
   spotlightStatus: PersonalSpotlightStatus | null | undefined,

@@ -79,7 +79,7 @@ import type { PlannerCandidate, ScenePartner } from "@/modules/natural-nudges/ru
 import { recordIdleNudgeSample } from "@/modules/natural-nudges/runtime/telemetry";
 import { loadChannelAvailableToolNames } from "@/modules/natural-nudges/runtime/tools";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
-import { isPersonaJailed } from "@/utils/persona/personaAccess";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { statRepository } from "@/utils/db/repositories";
 import { whitelistRepository } from "@/utils/db/repositories/WhitelistRepository";
 import { log } from "@/utils/misc/logger";
@@ -343,7 +343,7 @@ export class NaturalNudgeProcessor {
     if (!isWithinWakingHours(meters.awake, now, serverId)) return;
 
     const personas = (await getCachedAllPersonas(server.server_disc_id)).filter(
-      (persona): persona is NudgePersona => typeof persona.persona_id === "number" && !isPersonaJailed(persona),
+      (persona): persona is NudgePersona => typeof persona.persona_id === "number" && canPersonaSpeak(persona),
     );
     // Skipped under user BYOK because no server key exists to pay for a turn nobody requested.
     if (personas.length === 0 || personas[0].config.user_byok_mode) return;

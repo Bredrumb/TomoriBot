@@ -34,7 +34,12 @@ import {
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
-import { filterPersonasForTrigger, isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
+import {
+  canPersonaSpeak,
+  filterPersonasForTrigger,
+  isPersonaAllowedForTrigger,
+  isPersonaJailed,
+} from "@/utils/persona/personaAccess";
 import { parsePersonaOptionId } from "@/utils/persona/personaOptionValue";
 import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
 import {
@@ -559,7 +564,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
             ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
             : null,
       );
-      if (hours !== null || isPersonaJailed(selectedPersona)) return;
+      if (hours !== null || !canPersonaSpeak(selectedPersona)) return;
 
       if (!whitelistStatus.isTriggerAllowed) {
         log.info(

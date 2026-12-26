@@ -11,7 +11,7 @@ import { getVoiceSession } from "@/utils/voice/voiceSession";
 import { getCachedUserRow, getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { userRepository, whitelistRepository } from "@/utils/db/repositories";
-import { isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
+import { canPersonaSpeak, isCurrentSpeaker, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { resolvePreferredDiscordDisplayName } from "@/utils/discord/displayName";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
@@ -177,6 +177,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   const isAutochatOverride = isAutochatOverrideChannel(tomoriState.config, channelIds.effectiveChannelId);
   const accessState = await evaluateChatAccess({
     isDMChannel,
+    isUserImpersonation: incoming.isUserImpersonation,
     isManuallyTriggered: incoming.isManuallyTriggered,
     isSelfMessage,
     isAutochatOverride,
@@ -252,7 +253,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     personalSpotlightStatus: accessState.personalSpotlightStatus,
     userRow,
   })
-    .filter((persona) => incoming.isUserImpersonation || !isPersonaJailed(persona))
+    .filter((persona) => incoming.isUserImpersonation || canPersonaSpeak(persona))
     .slice(0, getMatchLimit(tomoriState));
   if (incoming.personaAnsweredInVoiceId !== undefined) {
     personasToRespond = personasToRespond.filter((persona) => persona.persona_id !== incoming.personaAnsweredInVoiceId);
@@ -314,11 +315,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     await releaseTextQuotaForTrigger(refusalNoticeKey);
     return { lockedTurn, turns: [] };
   }
-  const textQuota = personaQuotas.get(personasToRespond[0]);
-  if (!textQuota) {
-    await releaseTextQuotaForTrigger(refusalNoticeKey);
-    return { lockedTurn, turns: [] };
-  }
   const guardSource: "server" | "personal" = personasToRespond.some((persona) => {
     const policy = personaPolicies.get(persona);
     return policy?.source === "server";
@@ -336,6 +332,15 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       chain,
     ))
   ) {
+    await releaseTextQuotaForTrigger(refusalNoticeKey);
+    return { lockedTurn, turns: [] };
+  }
+  if (!incoming.isUserImpersonation) {
+    const current = await getCachedAllPersonas(serverDiscId);
+    personasToRespond = personasToRespond.filter((planned) => isCurrentSpeaker(planned, current));
+  }
+  const textQuota = personaQuotas.get(personasToRespond[0]);
+  if (!textQuota) {
     await releaseTextQuotaForTrigger(refusalNoticeKey);
     return { lockedTurn, turns: [] };
   }

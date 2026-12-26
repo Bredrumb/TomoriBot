@@ -22,7 +22,7 @@ import {
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
-import { isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
+import { isPersonaAllowedForTrigger, canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
 import { log } from "@/utils/misc/logger";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
@@ -121,7 +121,7 @@ export class ConditioningInteractionTool extends BaseTool {
       const actor = personas.find(
         (persona) => persona.persona_id === (context.activePersonaId ?? context.tomoriState.persona_id),
       );
-      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id || isPersonaJailed(actor)) {
+      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id || !canPersonaSpeak(actor)) {
         return { success: false, error: "This interaction is unavailable for you right now." };
       }
       const spriteSelection = await resolveToolSpriteSelection(args, context, actor.persona_id);
@@ -272,7 +272,7 @@ export class ConditioningInteractionTool extends BaseTool {
       responseDelivered = true;
       if (illustration?.image) await recordGeneratedImage(context, message.id, illustration.image, reason);
       else if (illustration) rememberInteractionImageError(message.id, illustration.error);
-      if (resolution.targetType === "persona" && !isPersonaJailed(resolution.persona) && !cancelled()) {
+      if (resolution.targetType === "persona" && canPersonaSpeak(resolution.persona) && !cancelled()) {
         await tomoriChat({
           client: context.client,
           message,

@@ -171,7 +171,7 @@ activity still controls dormancy.
 - **Explicit persona mentions can continue an ordinary nudge.** After a completed non-scene turn,
   `postTurnEffects.ts` matches `@`-prefixed trigger words in delivered dialogue and queues the named
   personas in mention order through `queuePersonaJobsAtFront`, up to the server's match limit.
-  A persona already queued in the same nudge chain is excluded before that limit applies.
+  Jailed personas and those already queued in the same nudge chain do not count toward that limit.
   These jobs retain `naturalNudge`, system quota routing, and the borrowed anchor, so they cannot
   add human engagement, renew dormancy, or write short-term memory. They receive reply guidance
   without the opener's private goal or tool grants. The opener starts a fresh cascade budget of

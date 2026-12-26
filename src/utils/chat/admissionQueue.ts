@@ -5,7 +5,7 @@ import { ContextItemTag } from "@/types/misc/context";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
-import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
+import { isManagedWebhookMessage, isUserImpersonationWebhook } from "@/utils/chat/webhookIdentity";
 import { ColorCode, log } from "@/utils/misc/logger";
 import {
   determineMatchingPersonas,
@@ -290,6 +290,7 @@ async function evaluateLockedChannelAdmission(
   const channelIds = resolveMessageChannelScope(triggerMessage);
   const accessState = await evaluateEarlyAccessState({
     incoming,
+    referencedMessage: args.referencedMessage,
     channelScope,
     tomoriState: earlyTomoriState,
     allPersonas: earlyAllPersonas,
@@ -470,6 +471,7 @@ async function evaluatePreLockReplyGate(
   const isSelfMessage = isSelfTriggerMessage(triggerMessage, earlyAllPersonas);
   const accessState = await evaluateEarlyAccessState({
     incoming,
+    referencedMessage: args.referencedMessage,
     channelScope,
     tomoriState: earlyTomoriState,
     allPersonas: earlyAllPersonas,
@@ -713,6 +715,7 @@ async function noticeMentionInLogChannel(
 
 async function evaluateEarlyAccessState(args: {
   incoming: ChatIncoming;
+  referencedMessage: Message | null;
   channelScope: {
     guild: Guild | null;
     serverDiscId: string;
@@ -743,6 +746,7 @@ async function evaluateEarlyAccessState(args: {
   const accessState = await evaluateChatAccess({
     isDMChannel: args.channelScope.isDMChannel,
     isManuallyTriggered: args.incoming.isManuallyTriggered,
+    isUserImpersonation: args.incoming.isUserImpersonation || isUserImpersonationWebhook(args.referencedMessage),
     isSelfMessage: args.isSelfMessage,
     isAutochatOverride: isAutochatOverrideChannel(args.tomoriState.config, args.channelIds.effectiveChannelId),
     guildDiscId: args.channelScope.serverDiscId,

@@ -9,7 +9,7 @@ import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCa
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
 import { configRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
-import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { canPersonaSpeak, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { ColorCode, log } from "@/utils/misc/logger";
@@ -364,6 +364,7 @@ export async function checkTextQuotaForAdmission(params: {
 export async function evaluateChatAccess(params: {
   isDMChannel: boolean;
   isManuallyTriggered?: boolean;
+  isUserImpersonation?: boolean;
   isSelfMessage: boolean;
   isAutochatOverride: boolean;
   guildDiscId: string;
@@ -396,22 +397,27 @@ export async function evaluateChatAccess(params: {
     );
   }
 
-  const policyAllowedPersonaIds =
-    whitelistStatus.hasActivePersonaWhitelist || personalSpotlightStatus
-      ? new Set(
-          params.allPersonas.flatMap((persona) =>
-            typeof persona.persona_id === "number" &&
-            isPersonaAllowedForTrigger(whitelistStatus, personalSpotlightStatus, persona.persona_id)
-              ? [persona.persona_id]
-              : [],
-          ),
-        )
-      : null;
   const blockedPersonaIds = await resolveBlockedPersonaIdsForTrigger(params);
-  const allowedPersonaIds =
-    blockedPersonaIds.size === 0
-      ? policyAllowedPersonaIds
-      : filterAllowedPersonaIdsByBlocks(params.allPersonas, policyAllowedPersonaIds, blockedPersonaIds);
+  let allowedPersonaIds: Set<number> | null = null;
+  if (
+    whitelistStatus.hasActivePersonaWhitelist ||
+    personalSpotlightStatus ||
+    blockedPersonaIds.size ||
+    (!params.isUserImpersonation && params.allPersonas.some((persona) => !canPersonaSpeak(persona)))
+  ) {
+    allowedPersonaIds = new Set();
+    for (const persona of params.allPersonas) {
+      const id = persona.persona_id;
+      if (
+        typeof id === "number" &&
+        !blockedPersonaIds.has(id) &&
+        (params.isUserImpersonation || canPersonaSpeak(persona)) &&
+        isPersonaAllowedForTrigger(whitelistStatus, personalSpotlightStatus, id)
+      ) {
+        allowedPersonaIds.add(id);
+      }
+    }
+  }
 
   return {
     whitelistStatus,
@@ -453,23 +459,6 @@ async function resolveBlockedPersonaIdsForTrigger(params: {
       .map((block) => block.persona_id)
       .filter((personaId): personaId is number => knownPersonaIds.has(personaId)),
   );
-}
-
-function filterAllowedPersonaIdsByBlocks(
-  allPersonas: TomoriState[],
-  policyAllowedPersonaIds: Set<number> | null,
-  blockedPersonaIds: Set<number>,
-): Set<number> {
-  const baseAllowedPersonaIds =
-    policyAllowedPersonaIds ??
-    new Set(allPersonas.flatMap((persona) => (typeof persona.persona_id === "number" ? [persona.persona_id] : [])));
-  const filtered = new Set<number>();
-  for (const personaId of baseAllowedPersonaIds) {
-    if (!blockedPersonaIds.has(personaId)) {
-      filtered.add(personaId);
-    }
-  }
-  return filtered;
 }
 
 export async function validateDirectChatTrigger(params: {

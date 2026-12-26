@@ -37,7 +37,9 @@ preferred locale, then English.
 2. **Direct trigger checks**: `validateDirectChatTrigger()` checks whether the message explicitly mentions the
    bot, uses trigger words, or addresses a specific persona.
 3. **Access gating**: `evaluateChatAccess()` checks server channel whitelists, role gates, and member blacklist
-   status. If access is denied, planning aborts silently.
+   status. It also applies `canPersonaSpeak()` before matching text and voice speakers. A jailed
+   persona stays visible in the roster but cannot take a reply slot. User impersonation still
+   checks the member's access rules and ignores the persona's jail status.
 4. **Cooldown enforcement**: `rejectOnMessageTriggerCooldown()` verifies message trigger cooldowns. If on
    cooldown, it sends a localized notice on deliberate turns and aborts planning.
 
@@ -69,7 +71,9 @@ metadata when registered. Personal credentials keep their own model routing ahea
 
 ### Channel lock state arming
 
-When `turns.length > 0`, `planChatTurns()` updates the channel lock entry via `setActiveChannelTurnState()`.
+After credential and quota checks, the planner rechecks each speaker's ID, lineage and eligibility
+against the current cached roster. If no speaker remains, it releases the reservation. Otherwise
+`setActiveChannelTurnState()` registers the lead speaker so a later jail can interrupt the turn.
 It records the lead persona's ID, follow-up eligibility, and impersonation status so that subsequent user
 messages can be evaluated for follow-up interrupts.
 

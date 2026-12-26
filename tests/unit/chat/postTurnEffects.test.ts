@@ -607,6 +607,14 @@ describe("nudge persona mention handoffs", () => {
     expect(lockEntry.messageQueue.map((job) => job.selectedPersonaId)).toEqual([3]);
   });
 
+  it("skips a jailed mention before counting the nudge match limit", async () => {
+    const { context, lockEntry } = nudgeTurn();
+    context.tomoriState.config.match_limit = 1;
+    context.allPersonas[2].jailed_until = new Date(Date.now() + 60_000);
+    await runPostTurnEffects(context, delivered("@Mirri and @Juno"));
+    expect(lockEntry.messageQueue.map((job) => job.selectedPersonaId)).toEqual([2]);
+  });
+
   it("lets a nudge reply mention another persona while consuming the existing cascade budget", async () => {
     const { context, incoming, lockEntry } = nudgeTurn();
     incoming.isPersonaJob = true;
