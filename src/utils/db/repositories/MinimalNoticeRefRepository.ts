@@ -7,8 +7,6 @@ import { sql } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
 
 class MinimalNoticeRefRepository {
-  // DB failures return false rather than throwing because a lost row only leaves that notice as a bare title in
-  // context.
   async record(messageDiscId: string, ref: MinimalNoticeRef): Promise<boolean> {
     try {
       await sql`
@@ -18,7 +16,7 @@ class MinimalNoticeRefRepository {
           ${"id" in ref ? ref.id : null},
           ${ref.kind === "generation" ? ref.source : null}::jsonb,
           ${ref.kind === "generation" ? ref.prompt : ref.kind === "voice" ? ref.spokenText : null},
-          ${ref.kind === "danbooru_tags" ? ref.body : null}
+          ${"body" in ref ? ref.body : null}
         )
         ON CONFLICT (message_disc_id) DO NOTHING
       `;
@@ -29,8 +27,6 @@ class MinimalNoticeRefRepository {
     }
   }
 
-  // Query failures return an empty map rather than throwing because missing bodies only degrade notices to bare
-  // titles.
   async resolveByMessageIds(messageDiscIds: string[]): Promise<Map<string, ResolvedMinimalNoticeRefRow>> {
     const result = new Map<string, ResolvedMinimalNoticeRefRow>();
     if (messageDiscIds.length === 0) {

@@ -3,6 +3,7 @@ import * as userCache from "@/utils/cache/userCache";
 import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import {
+  escapeMarkdown,
   MessageFlags,
   type ModalBuilder,
   type ButtonInteraction,
@@ -116,20 +117,23 @@ describe("conditioning panel routes", () => {
     const id = "300000000000000003";
     const reason = "sharing snacks";
     const locale = "en-US";
+    const notice = {
+      message_disc_id: id,
+      memory_content: null,
+      memory_tags: null,
+      reminder_purpose: null,
+      ref_id: null,
+    };
     using _user = spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
     using lookup = spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(
       new Map([
         [
           id,
           {
-            message_disc_id: id,
+            ...notice,
             ref_kind: "generation",
             generation_source: { provider: "google", model: "illustrator", interactionReason: reason },
             generation_prompt: "hug",
-            memory_content: null,
-            memory_tags: null,
-            reminder_purpose: null,
-            ref_id: null,
           },
         ],
       ]),
@@ -156,6 +160,22 @@ describe("conditioning panel routes", () => {
     expect(lookup).not.toHaveBeenCalled();
     expect(await open({ action: "reason", locale })).toBe(reason);
     expect(lookup).toHaveBeenCalledWith([id]);
+    const plainReason = "returning a *warm* hug";
+    lookup.mockResolvedValue(
+      new Map([
+        [
+          id,
+          {
+            ...notice,
+            ref_kind: "interaction_reason",
+            notice_body: plainReason,
+            generation_source: null,
+            generation_prompt: null,
+          },
+        ],
+      ]),
+    );
+    expect(await open({ action: "reason", locale })).toBe(escapeMarkdown(plainReason));
     lookup.mockResolvedValue(new Map());
     expect(await open({ action: "reason", locale })).toBe(
       localizer(locale, "commands.conditioning.shared.reason_unavailable"),

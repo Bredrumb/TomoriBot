@@ -39,7 +39,7 @@ export function formatMinimalNoticeBody(row: ResolvedMinimalNoticeRefRow): strin
   if (row.ref_kind === "danbooru_tags") {
     return row.notice_body;
   }
-  if (row.ref_kind === "voice") {
+  if (row.ref_kind === "voice" || row.ref_kind === "interaction_reason") {
     return null;
   }
   if (row.ref_kind === "generation") {

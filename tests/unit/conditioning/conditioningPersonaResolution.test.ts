@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:tes
 import {
   ChannelType,
   Collection,
-  escapeMarkdown,
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandSubcommandBuilder,
@@ -35,6 +34,8 @@ import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
 import * as illustrations from "@/utils/conditioning/conditioningImage";
 import * as userCache from "@/utils/cache/userCache";
 import * as generatedImages from "@/utils/discord/generatedImageMessage";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
 import { createConditioningInteractionRoute } from "@/utils/discord/interactions/conditioningRoutes";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
 import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
@@ -186,6 +187,7 @@ describe("conditioning user targets", () => {
     failures.expectNoFailures();
   });
   it("posts text-only user gestures without loading personas, recording events, or triggering chat", async () => {
+    const notice = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const loadSpy = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
     const recordSpy = track(spyOn(conditioningMemoryRepository, "recordEvent").mockResolvedValue(null));
     const chatSpy = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));
@@ -217,6 +219,7 @@ describe("conditioning user targets", () => {
     ];
 
     for (const testCase of cases) {
+      notice.mockClear();
       const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
       Object.assign(interaction.options, {
         getUser: () => ({ id: "target-1", displayName: "Bau" }),
@@ -229,23 +232,27 @@ describe("conditioning user targets", () => {
       await testCase.execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
 
       expect(calls.map((call) => call.method)).toEqual(["reply"]);
-      const payload = calls[0].args[0] as { embeds: EmbedBuilder[]; flags: number };
+      const payload = calls[0].args[0] as ConditioningPost & { flags: number };
       const embed = payload.embeds[0].toJSON();
       const actionKey = testCase.key.split(".").pop() as ConditioningActionKey;
       expect(
         CONDITIONING_ACTION_LOCALE_KEYS[actionKey].embed_titles.map((key) => localizedCopy("en-US", key)),
       ).toContain(embed.title ?? "");
-      const actionDescription = localizedCopy(
-        "en-US",
-        `${testCase.key}.${testCase.withReason ? "embed_description_with_reason" : "embed_description"}`,
-        {
-          user: `<@${interaction.user.id}>`,
-          bot: "<@target-1>",
-          food_text: " `cookies`",
-          reason: "being helpful",
-        },
-      );
+      const actionDescription = localizedCopy("en-US", `${testCase.key}.embed_description`, {
+        user: `<@${interaction.user.id}>`,
+        bot: "<@target-1>",
+        food_text: " `cookies`",
+      });
       expect(embed.description).toBe(actionDescription);
+      if (testCase.withReason) {
+        expect(notice).toHaveBeenCalledWith((await interaction.fetchReply()).id, {
+          kind: "interaction_reason",
+          body: "being helpful",
+        });
+      } else {
+        expect(payload.components).toBeUndefined();
+        expect(notice).not.toHaveBeenCalled();
+      }
       expect(embed.footer?.text).toBe(
         testCase.withReason
           ? localizedCopy("en-US", "commands.conditioning.shared.user_footer", { bot: testCase.name })
@@ -259,10 +266,10 @@ describe("conditioning user targets", () => {
     expect(chatSpy).not.toHaveBeenCalled();
   });
 
-  it("separates an unchanged italic reason with a colon for every action and locale while escaping user Markdown", async () => {
+  it("keeps text-only reasons in the Reason button for every action and locale", async () => {
+    track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const failures = collectCaseFailures();
     const reason = "because of *kindness*.";
-    const escapedReason = escapeMarkdown(reason);
     for (const locale of RUNTIME_LOCALES) {
       for (const [actionKey, keys] of Object.entries(CONDITIONING_ACTION_LOCALE_KEYS)) {
         const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
@@ -283,24 +290,18 @@ describe("conditioning user targets", () => {
         await execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), locale);
 
         failures.check(`${locale}/${actionKey}`, () => {
-          const payload = calls[0].args[0] as { embeds: EmbedBuilder[] };
+          const payload = calls[0].args[0] as ConditioningPost;
           const embed = payload.embeds[0].toJSON();
           expect(embed.description).toBe(
-            localizedCopy(locale, keys.embed_description_with_reason, {
+            localizedCopy(locale, keys.embed_description, {
               user: `<@${interaction.user.id}>`,
               bot: "<@target-1>",
               food_text: " `cookies`",
-              reason: escapedReason,
             }),
           );
-          const action = localizedCopy(locale, keys.embed_description, {
-            user: `<@${interaction.user.id}>`,
-            bot: "<@target-1>",
-            food_text: " `cookies`",
-          }).replace(/[.。]$/u, "");
-          const separator = ["ja", "zh-TW", "zh-CN"].includes(locale) ? "：" : ": ";
-          expect(embed.description).toBe(`${action}${separator}*${escapedReason}*`);
-          expect(embed.description).not.toContain("\n");
+          expect(payload.components?.[0].toJSON().components[0]).toMatchObject({
+            custom_id: buildConditioningRouteId({ action: "reason", locale }),
+          });
           expect(embed.footer?.text).toBe(
             localizedCopy(locale, "commands.conditioning.shared.user_footer", { bot: "Mirri" }),
           );
@@ -453,6 +454,7 @@ describe("jail and pardon", () => {
   });
 
   it("lets any member make an untimed arrest with conditioning and a normal response", async () => {
+    track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const record = stubWorkspace([MAIN, ALTER]);
     record.mockResolvedValue({
       server_id: MAIN.server_id,
@@ -818,8 +820,9 @@ describe("conditioning delivery as the invoker", () => {
     expect(illustrate).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps a failed illustration's reason public and restricts the image provider detail to its owner", async () => {
+  it("offers Reason next to Image Error and restricts the image provider detail to its owner", async () => {
     stubWorkspace([MAIN, ALTER]);
+    const notice = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const locale = "en-US";
     const reason = "sharing snacks";
     const raw = "private upstream diagnostic";
@@ -844,7 +847,8 @@ describe("conditioning delivery as the invoker", () => {
       expect.objectContaining({ conditioningInteraction: expect.objectContaining({ textOnly: false }) }),
     );
     const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
-    expect(post.embeds[0].data.description).toContain(reason);
+    expect(post.embeds[0].data.description).not.toContain(reason);
+    expect(notice).toHaveBeenCalledWith(id, { kind: "interaction_reason", body: reason });
     expect(post.embeds[0].data.description).toContain(
       localizedCopy(locale, "commands.conditioning.shared.image_unavailable"),
     );
@@ -852,7 +856,11 @@ describe("conditioning delivery as the invoker", () => {
     expect(post.files).toBeUndefined();
     expect(post.withComponents).toBe(true);
     expect(JSON.stringify({ post, calls })).not.toContain(raw);
-    const button = post.components?.[0].toJSON().components[0];
+    const [reasonButton, button] = post.components?.[0].toJSON().components ?? [];
+    expect(reasonButton).toMatchObject({
+      custom_id: buildConditioningRouteId({ action: "reason", locale }),
+      label: localizedCopy(locale, "commands.conditioning.shared.reason_button"),
+    });
     if (!button || !("custom_id" in button)) throw new Error("Missing image error button");
     expect(button.label).toBe(localizedCopy(locale, "commands.conditioning.shared.image_error_button"));
 

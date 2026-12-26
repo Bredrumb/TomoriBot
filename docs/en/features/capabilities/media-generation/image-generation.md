@@ -82,9 +82,11 @@ avatar to a compatible image provider. If you haven't set a server avatar, she u
 Discord avatar. Full privacy skips both. NovelAI uses text descriptions for each character
 to keep their appearances distinct.
 
-If someone still needs a faceless stand-in, press **Who's THAT?** under the picture to find
-the relevant appearance settings. If the sender gave a reason, anyone who can
-see the post can press **Reason** to read it for up to 30 days.
+If someone still needs a faceless stand-in, press `Who's THAT?` under the picture to find
+the relevant appearance settings.
+
+If the sender gave a reason, anyone who can see the gesture can press `Reason` to read it
+for up to 30 days, even when there's no picture.
 
 If the image fails, TomoriBot still posts the gesture. Press `Image Error` for a private explanation.
 Details are available for up to 15 minutes. If the provider returned more information, `Show Full Error`

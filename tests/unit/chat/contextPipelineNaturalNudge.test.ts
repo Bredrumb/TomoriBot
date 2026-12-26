@@ -118,6 +118,7 @@ async function buildTurnContext(
   }
   const interactionEvent = options.conditioningInteraction
     ? buildConditioningInteractionEvent({
+        locale: "en-US",
         actorName: "Juno",
         targetName: persona.persona_nickname,
         action: "hug",
@@ -277,6 +278,7 @@ describe("conditioning turn context", () => {
       for (const items of [context.contextItems, context.nativeContextItems ?? []]) {
         const events = items.filter((item) => item.messageId === "persona-last");
         expect(events).toHaveLength(1);
+        expect(events[0].parts.some((part) => part.type === "text" && part.text.includes("being kind"))).toBe(reacting);
         for (const sees_images of [true, false]) {
           const resolved = await resolveMediaForModel(events, createPersona({ llm: createLlmRow({ sees_images }) }));
           const images = resolved.flatMap((item) => item.parts.filter((part) => part.type === "image"));
@@ -374,12 +376,12 @@ describe("conditioning turn context", () => {
     const { context } = await buildTurnContext(undefined, { gestureHistory: true });
     const text = JSON.stringify(context.contextItems);
     expect(text).toContain(
-      localizedCopy("en-US", "commands.reward.hug.embed_description_with_reason", {
+      localizedCopy("en-US", "commands.reward.hug.embed_description", {
         user: "Juno",
         bot: "Tomori",
-        reason: "being kind",
       }),
     );
+    expect(text).not.toContain("being kind");
     expect(text).not.toContain("`interact_with_target`");
   });
 

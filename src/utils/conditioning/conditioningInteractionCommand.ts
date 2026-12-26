@@ -53,7 +53,7 @@ import {
   buildConditioningIgnoredEmbed,
   buildConditioningInteractionPost,
   type ConditioningPost,
-  rememberInteractionImageError,
+  recordTextOnlyInteraction,
 } from "@/utils/conditioning/conditioningEmbed";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
 
@@ -292,18 +292,10 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         },
         footerKey,
       };
-      if (!generateImage) {
-        const message = await deliverConditioningEmbed(
-          client,
-          interaction,
-          locale,
-          buildConditioningInteractionPost(params),
-        );
-        return { message, imageAttached: false };
-      }
       const state = typeof target === "string" ? tomoriState : target;
-      let error: InteractionImageError;
+      let error: InteractionImageError | undefined;
       if (
+        generateImage &&
         state &&
         isGuildMessageCommandChannel(interaction.channel) &&
         interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles)
@@ -336,16 +328,16 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
           return { message, imageAttached: true };
         }
         error = illustration.error;
-      } else {
+      } else if (generateImage) {
         error = {
           descriptionKey: state
             ? "commands.conditioning.shared.image_attach_permission"
             : "general.errors.tomori_not_setup_description",
         };
       }
-      const post = buildConditioningInteractionPost(params, { error });
+      const post = buildConditioningInteractionPost(params, error && { error });
       const message = await deliverConditioningEmbed(client, interaction, locale, post);
-      rememberInteractionImageError(message.id, error);
+      await recordTextOnlyInteraction(message.id, reasonText, error);
       return { message, imageAttached: false };
     };
 
@@ -605,6 +597,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         },
         injectedContextItems: [
           buildConditioningInteractionEvent({
+            locale,
             actorName: `<@${interaction.user.id}>`,
             targetName: botName,
             action: actionKey,

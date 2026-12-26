@@ -205,6 +205,7 @@ const generationNoticeSourceSchema = generatedMediaSourceSchema.extend({
 export type MinimalNoticeRef =
   | { kind: MinimalNoticeRefKind; id: number }
   | { kind: "danbooru_tags"; body: string }
+  | { kind: "interaction_reason"; body: string }
   | { kind: "generation"; source: z.infer<typeof generationNoticeSourceSchema>; prompt: string }
   | { kind: "voice"; spokenText: string };
 
@@ -227,6 +228,13 @@ export const resolvedMinimalNoticeRefSchema = z.discriminatedUnion("ref_kind", [
     generation_source: z.null(),
     generation_prompt: z.null(),
     notice_body: z.string(),
+  }),
+  resolvedMinimalNoticeBaseSchema.extend({
+    ref_kind: z.literal("interaction_reason"),
+    ref_id: z.null(),
+    generation_source: z.null(),
+    generation_prompt: z.null(),
+    notice_body: z.string().min(1),
   }),
   resolvedMinimalNoticeBaseSchema.extend({
     ref_kind: z.literal("generation"),

@@ -190,12 +190,11 @@ page stores a single optional default on the style snippet itself. With ten or m
 a single-select menu fits all styles and the option to clear the default. Neither preference
 changes model or style selection for `/generate image` or the `generate_image` tool.
 
-The commands and `interact_with_target` attach the illustration to the action embed. Plain gestures keep the reason
-inline, including when generation fails. Illustrated gestures with a reason keep the footer and
-offer **Reason**. **Who's THAT?** appears only when the prompt includes a stand-in. These public
-buttons open read-only modals in the viewer's language. The reason comes from the clicked message's
-generation record and expires with it. Neither button reads conditioning history or grants access
-to the management panel.
+The commands and `interact_with_target` show `Reason` whenever the sender supplies a reason,
+including on text-only replies and failed illustrations. The button looks up the clicked message
+in `minimal_notice_refs`. An illustration with a stand-in also gets `Who's THAT?`. Both buttons
+open read-only modals in the viewer's language. Neither reads conditioning history or grants
+access to the management panel.
 
 When an illustration fails, `Image Error` opens a private explanation. The invoker webhook is
 deleted after posting, so the button uses the global gesture route and can report expired details.

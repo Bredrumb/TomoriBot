@@ -14,10 +14,7 @@ import {
   normalizeConditioningReason,
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
-import {
-  buildConditioningInteractionPost,
-  rememberInteractionImageError,
-} from "@/utils/conditioning/conditioningEmbed";
+import { buildConditioningInteractionPost, recordTextOnlyInteraction } from "@/utils/conditioning/conditioningEmbed";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
@@ -259,7 +256,7 @@ export class ConditioningInteractionTool extends BaseTool {
       const message = outcome.message;
       responseDelivered = true;
       if (illustration?.image) await recordGeneratedImage(context, message.id, illustration.image, reason);
-      else if (illustration) rememberInteractionImageError(message.id, illustration.error);
+      else await recordTextOnlyInteraction(message.id, reason, illustration?.error);
       if (resolution.targetType === "persona" && canPersonaSpeak(resolution.persona) && !cancelled()) {
         await tomoriChat({
           client: context.client,
@@ -282,6 +279,7 @@ export class ConditioningInteractionTool extends BaseTool {
           borrowsTriggerMessage: !invoker || invoker.user.bot,
           injectedContextItems: [
             buildConditioningInteractionEvent({
+              locale: context.locale,
               actorName: actor.persona_nickname,
               targetName: resolution.displayLabel,
               action,

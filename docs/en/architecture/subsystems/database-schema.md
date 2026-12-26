@@ -245,13 +245,14 @@ another server uses is kept. Shared preset art also stays. The command logs ever
 - **`server_memories`**: shared server-wide long-term memories.
 - **`personal_memories`**: personal memories scoped by user ID and cross-server `persona_lineage_id`.
 - **`conditioning_history`**: behavioral reinforcement records from `/reward`, `/punish`, and `interact_with_target`, grouped by server, target persona lineage, conditioning type, action, and normalized reason. Each row has exactly one actor: `user_id` or `actor_persona_id`, with separate repeat counts per actor and cascading deletion when that actor is deleted. The tool's workspace capability, `conditioning_interactions_enabled`, defaults to true.
-- **`minimal_notice_refs`** maps Discord message IDs to details that history readers restore while
-  the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
+- **`minimal_notice_refs`** maps Discord message IDs to details for chat history and gesture buttons.
+  Minimal memory and task notices refer to live records. Minimal Danbooru
   tag lookups store the rendered card body in `notice_body` because the tags have no live record.
   Generated media keeps the original provider, model and prompt. For a styled image, the prompt
-  contains the scene and the snippet name. Illustrated gestures with a reason also keep it in
-  `generation_source.interactionReason` for the message's **Reason** button. Voice messages without a transcript
-  caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
+  contains the scene and the snippet name. The `Reason` button reads `generation_source.interactionReason`
+  for illustrated gestures. Text-only gestures store the reason in `notice_body` under `interaction_reason`.
+  Voice messages without a transcript caption store their spoken text in `generation_prompt`.
+  All kinds share a 30-day retention period.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 

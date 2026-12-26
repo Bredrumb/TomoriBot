@@ -191,7 +191,10 @@ export function createConditioningInteractionRoute(
           minimalNoticeRefRepository.resolveByMessageIds([id]),
         ]);
         const ref = records.get(id);
-        const reason = ref?.ref_kind === "generation" && ref.generation_source.interactionReason;
+        const reason =
+          ref?.ref_kind === "generation"
+            ? ref.generation_source.interactionReason
+            : ref?.ref_kind === "interaction_reason" && ref.notice_body;
         await interaction.showModal(
           buildTextDisplayModal({
             customId: "conditioning_reason_modal",

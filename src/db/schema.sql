@@ -265,7 +265,7 @@ CREATE INDEX IF NOT EXISTS idx_persona_sprite_messages_created
 
 CREATE TABLE IF NOT EXISTS minimal_notice_refs (
   message_disc_id TEXT PRIMARY KEY,
-  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags')),
+  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags', 'interaction_reason')),
   ref_id INT,
   generation_source JSONB,
   generation_prompt TEXT,
@@ -278,7 +278,7 @@ CREATE TABLE IF NOT EXISTS minimal_notice_refs (
       AND generation_prompt IS NOT NULL AND notice_body IS NULL
     )
     OR (
-      ref_kind = 'danbooru_tags' AND ref_id IS NULL AND generation_source IS NULL
+      ref_kind IN ('danbooru_tags', 'interaction_reason') AND ref_id IS NULL AND generation_source IS NULL
       AND generation_prompt IS NULL AND notice_body IS NOT NULL
     )
     OR (

@@ -112,6 +112,22 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Minimal notice refs — regression", () =>
     expect(restored).toEqual(context(buildNoticeContainer(options)));
   });
 
+  it("stores a text-only gesture's reason for its message without generation metadata", async () => {
+    const messageId = "_rt_minimal_gesture";
+    const body = "Thanks for the handmade scarf!";
+    expect(await minimalNoticeRefRepository.record(messageId, { kind: "interaction_reason", body })).toBe(true);
+
+    const row = (await minimalNoticeRefRepository.resolveByMessageIds([messageId])).get(messageId);
+    expect(row).toMatchObject({
+      ref_kind: "interaction_reason",
+      notice_body: body,
+      generation_source: null,
+      generation_prompt: null,
+    });
+    if (!row) throw new Error("Missing gesture reason");
+    expect(formatMinimalNoticeBody(row)).toBeNull();
+  });
+
   it("preserves the delivered generation source when model selections change", async () => {
     const messageId = "_rt_minimal_generation";
     const source = { provider: "openrouter", model: "fixture/first-model", interactionReason: "sharing snacks" };

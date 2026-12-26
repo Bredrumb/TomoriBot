@@ -25,8 +25,8 @@ The contributor `buildConditioningContextItem` in `src/utils/text/context/templa
 ## Constraints and rationale
 
 `interact_with_target` shares the [gesture embed](/architecture/subsystems/command-system/) with
-`/reward` and `/punish`. Illustrated gestures show the reason through a `Reason` button. Plain gestures
-show it inline. The tool's workspace capability, `conditioning_interactions_enabled`,
+`/reward` and `/punish`. The embed shows the action. A `Reason` button opens the sender's explanation
+when provided. The tool's workspace capability, `conditioning_interactions_enabled`,
 defaults to true and is managed under `/config` > Plugins > Available Tools. This tool remains
 available in Deliberate Tool Mode when enabled, independently of stickers.
 Tool embeds use the invoking persona's shared author resolution, including its committed appearance
@@ -49,11 +49,10 @@ posted as the trigger, so a later message or embed cannot redirect the reaction.
 from a single-use webhook named after the member and registered to them, so history and block checks
 credit it to that member. A reply to that message triggers no turn. Where the bot cannot manage
 webhooks in the channel, or the webhook send fails, the command posts the embed as its own
-interaction reply instead. The receiving turn uses the
-delivered embed's history text when present and replaces that history entry with one recent `user`
-item formatted as `[System: <gesture> <tool hint>]`. The trigger stays separate from adjacent notices
-during history merging. If the message is outside the fetched history, the injected event supplies
-the gesture. For hugs and kisses, the receiving turn resolves `{conditioning_interaction_tool}` inside
+interaction reply instead. The receiving turn uses the injected event so the persona gets the
+reason even though the embed omits it. It replaces any matching history entry with one recent
+`user` item formatted as `[System: <gesture> <tool hint>]`. The trigger stays separate from adjacent
+notices during history merging. For hugs and kisses, the receiving turn resolves `{conditioning_interaction_tool}` inside
 `{{if tool:interact_with_target}}` against its own model capabilities and Deliberate Tool Mode
 allowlist. When unavailable, the event appears without the hint. The hint exists only for this
 reaction turn; later history contains the posted gesture without it.
