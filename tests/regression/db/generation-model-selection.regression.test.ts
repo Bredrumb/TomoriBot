@@ -165,6 +165,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
                   FIXTURE_IDS.userDiscId,
                   FIXTURE_IDS.serverDiscId,
                 );
+          expect(panel?.ownerId).toBe(scope.ownerId);
           expect(panel?.data.imageModels).toEqual(expected);
           expect(expected.some((model) => model.modelId === personalImageId)).toBe(scope.kind === "personal");
           expect(configs).toHaveBeenCalledTimes(1);

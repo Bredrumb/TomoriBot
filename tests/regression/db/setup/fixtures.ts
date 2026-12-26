@@ -1,6 +1,7 @@
 // All test rows must use the "_rt_" prefix so they never collide with real data and cleanupFixtures can target test
 // users.
 import type { SQL } from "bun";
+import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
 import { clearUserCache } from "@/utils/cache/userCache";
 
 export const FIXTURE_IDS = {
@@ -144,6 +145,7 @@ export async function insertFixtures(db: SQL): Promise<FixtureRefs> {
 export async function cleanupFixtures(db: SQL): Promise<void> {
   // Cascade via FK: deletes personas, split config rows, persona_configs, server_memories
   await db`DELETE FROM servers WHERE server_disc_id = ${FIXTURE_IDS.serverDiscId}`;
+  invalidateTomoriStateCache(FIXTURE_IDS.serverDiscId);
 
   // Users have no cascade from servers, so clean up separately
   await db`DELETE FROM users WHERE user_disc_id LIKE '_rt_%'`;
