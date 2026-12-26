@@ -267,7 +267,7 @@ export class ConditioningInteractionTool extends BaseTool {
           isFromQueue: false,
           isManuallyTriggered: true,
           selectedPersonaId: resolution.persona.persona_id,
-          conditioningInteraction: { actorType: "persona", type, action },
+          conditioningInteraction: { actorType: "persona", type, action, textOnly: context.textOnlyGesture },
           isPersonaJob: true,
           textQuotaSource: "system",
           manualTriggerInvoker:

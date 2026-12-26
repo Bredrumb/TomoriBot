@@ -59,7 +59,7 @@ both of you in the image.
 
 TomoriBot tries to illustrate playful gestures in chat and in `/reward` and `/punish` by default.
 Images made with the server's key count toward your image quota. Set `generate_image` to `false`
-on a command to skip the image.
+on a command to skip the image, including when a persona returns the gesture.
 
 - Open `/providers` or `/personal providers` and choose **Change Default Image Model**.
   **Automatic** uses the most recently enabled model that can draw from text.

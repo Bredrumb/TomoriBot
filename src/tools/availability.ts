@@ -113,10 +113,12 @@ export function allowsInteractionImage({
   tomoriState,
   streamContext,
   borrowsTriggerMessage,
-}: Pick<ToolContext, "tomoriState" | "streamContext" | "borrowsTriggerMessage">): boolean {
+  textOnlyGesture,
+}: Pick<ToolContext, "tomoriState" | "streamContext" | "borrowsTriggerMessage" | "textOnlyGesture">): boolean {
   return (
     tomoriState.config.imagegen_enabled &&
     !borrowsTriggerMessage &&
+    !textOnlyGesture &&
     !streamContext?.disableAllTools &&
     streamContext?.deliveryMode !== "user_impersonation" &&
     (streamContext?.deliberateToolAllowedNames?.includes("generate_image") ?? true)

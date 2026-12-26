@@ -591,7 +591,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         isManuallyTriggered: true,
         restartsPersonaChain: true,
         selectedPersonaId: selectedPersona.persona_id,
-        conditioningInteraction: { actorType: "user", type, action: actionKey },
+        conditioningInteraction: { actorType: "user", type, action: actionKey, textOnly: !generateImage },
         injectedContextItems: [
           buildConditioningInteractionEvent({
             actorName: `<@${interaction.user.id}>`,

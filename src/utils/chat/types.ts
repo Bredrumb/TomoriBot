@@ -140,7 +140,12 @@ export interface TomoriChatInput {
   sceneTurn?: SceneTurnMetadata;
   // Unprompted Natural Nudges turn: never queues and never feeds engagement stats.
   naturalNudge?: NaturalNudgeTurn;
-  conditioningInteraction?: { actorType: "user" | "persona"; type: ConditioningType; action: ConditioningActionKey };
+  conditioningInteraction?: {
+    actorType: "user" | "persona";
+    type: ConditioningType;
+    action: ConditioningActionKey;
+    textOnly?: boolean;
+  };
   nudgeSceneCatcherPersonaId?: number;
   // Borrowed-trigger system turn treats the anchor message's author as a bystander, so personal keys, reunion clock,
   // and access gates never apply to them.
@@ -192,7 +197,7 @@ export interface ChatIncoming {
   sceneTurn?: SceneTurnMetadata;
   // Unprompted Natural Nudges turn: never queues and never feeds engagement stats.
   naturalNudge?: NaturalNudgeTurn;
-  conditioningInteraction?: { actorType: "user" | "persona"; type: ConditioningType; action: ConditioningActionKey };
+  conditioningInteraction?: TomoriChatInput["conditioningInteraction"];
   nudgeSceneCatcherPersonaId?: number;
   // Same borrowed-trigger bystander semantics: see `TomoriChatInput.borrowsTriggerMessage`.
   borrowsTriggerMessage?: boolean;

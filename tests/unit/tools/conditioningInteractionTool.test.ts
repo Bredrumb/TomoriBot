@@ -360,6 +360,17 @@ it("keeps the author of a borrowed message out of gesture billing and the target
   expect(receiver.manualTriggerInvoker).toBeUndefined();
 });
 
+it("keeps returned gestures text-only when the original command opted out of images", async () => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.textOnlyGesture = true;
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(generate).not.toHaveBeenCalled();
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
+});
+
 it("delivers a text gesture when the turn disallows image generation", async () => {
   const f = fixture();
   f.actor.config.imagegen_enabled = true;

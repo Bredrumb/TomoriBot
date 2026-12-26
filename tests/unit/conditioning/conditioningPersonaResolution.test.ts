@@ -478,7 +478,7 @@ describe("jail and pardon", () => {
     expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
       expect.objectContaining({
         selectedPersonaId: 2,
-        conditioningInteraction: { actorType: "user", type: "punish", action: "jail" },
+        conditioningInteraction: { actorType: "user", type: "punish", action: "jail", textOnly: true },
       }),
     );
     expect((replies[0] as ConditioningPost).embeds[0].data.footer?.text).toBe(
@@ -655,7 +655,7 @@ describe("conditioning persona resolution", () => {
       expect(chatSpy.mock.calls.at(-1)?.[0]).toMatchObject({
         message: { id: "interaction-reply" },
         selectedPersonaId: 2,
-        conditioningInteraction: { actorType: "user", type },
+        conditioningInteraction: { actorType: "user", type, textOnly: true },
       });
       const item = chatSpy.mock.calls.at(-1)?.[0].injectedContextItems?.[0];
       const text = item?.parts.map((part) => (part.type === "text" ? part.text : "")).join("") ?? "";

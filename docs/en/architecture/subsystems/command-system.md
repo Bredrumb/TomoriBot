@@ -178,7 +178,8 @@ ephemerally before loading state. A successful webhook post leaves an ephemeral 
 
 Only managers can set `hours` on `/punish jail` to silence a persona or use `/reward pardon` to release one.
 
-Gestures request an image unless the invoker sets `generate_image` to false. An explicit
+Gestures request an image unless the invoker sets `generate_image` to false. The
+text-only choice follows the gesture through queued persona responses. An explicit
 `style_snippet` overrides the server's gesture style for one illustration. The commands reject a
 style with images off and check the selected name before recording conditioning or sending a gesture.
 

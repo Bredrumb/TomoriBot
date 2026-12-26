@@ -1053,11 +1053,18 @@ describe("chat regression harness", () => {
       active: "interact_with_target",
       disabled: true,
     },
+    {
+      name: "interact_with_target",
+      args: { action: "hug", target: "Juno" },
+      active: "interact_with_target",
+      textOnly: true,
+    },
   ])("exposes $active to /kill during $name and clears it when the tool settles", async ({
     name,
     args,
     active,
     disabled,
+    textOnly,
   }) => {
     const client = makeClient();
     const fixture = conversations[0];
@@ -1088,7 +1095,7 @@ describe("chat regression harness", () => {
       getInfo: () => ({ name: "google" }),
     } as unknown as LLMProvider;
     const context = {
-      turn: { lockedTurn: { channelId, admission: { incoming: {} } } },
+      turn: { lockedTurn: { channelId, admission: { incoming: { conditioningInteraction: { textOnly } } } } },
       client,
       message,
       channel: message.channel,
