@@ -153,12 +153,14 @@ conditional tags as written if nesting exceeds the limit.
 
 ### Time ranges
 
-To give Nerine a late-night instruction, select her in `/config` > `Persona` > `Advanced` and
-add this block to her `Persona Prompt`.
+Nerine's preset favors her `drunk` sprite at night. To see the full block, select Nerine in
+`/config` > `Persona` > `Advanced` and choose `Set Prompt` under `Persona Prompt`.
+Here's a shorter version you can adapt for another persona.
 
 ```text
 {{if time:23:00-04:00}}
-Nerine is drunk after one cup of sake. She draws out her vowels and forgets to call herself "this unit".
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
 {{/if}}
 ```
 
