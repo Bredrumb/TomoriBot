@@ -1,6 +1,8 @@
 export default {
   status: {
     prompt_hidden: `提示詞文字已隱藏。成員需要擁有「管理伺服器」權限或已啟用的提示詞檢視設定才能查看。`,
+    history_permission_heading: "我可能會漏看先前的訊息",
+    history_permission_detail: "請在這個頻道給我**讀取訊息紀錄**權限，讓我能讀取並直接回覆先前的訊息。",
     description: `顯示目前的個人、伺服器或人格狀態。`,
     page_description: `儀表板開啟時顯示的分類。`,
     persona_description: `要在「人格」頁面顯示的人格。`,

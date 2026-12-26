@@ -1,6 +1,8 @@
 export default {
   status: {
     prompt_hidden: `El texto del prompt está oculto. Los miembros necesitan el permiso de Administrar servidor o tener habilitada la inspección de prompts para verlo.`,
+    history_permission_heading: `Puede que no vea los mensajes anteriores`,
+    history_permission_detail: `Dame el permiso **Leer el historial de mensajes** en este canal para que pueda leer los mensajes anteriores y responderles directamente.`,
     description: `Muestra el estado personal, del servidor o de una persona.`,
     page_description: `Categoría en la que se abre el panel.`,
     persona_description: `Persona que se muestra en las páginas de Persona.`,

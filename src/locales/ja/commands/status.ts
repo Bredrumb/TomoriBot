@@ -1,6 +1,9 @@
 export default {
   status: {
     prompt_hidden: `プロンプトのテキストは非表示です。閲覧するには「サーバーの管理」権限または有効化されたプロンプト確認設定が必要です。`,
+    history_permission_heading: "過去のメッセージを見逃すことがあります",
+    history_permission_detail:
+      "過去のメッセージを読んで直接返信できるように、このチャンネルで私に**メッセージ履歴を読む**権限を付与してください。",
     description: `現在の個人、サーバー、またはペルソナのステータスを表示します。`,
     page_description: `ダッシュボードを開くときのカテゴリ。`,
     persona_description: `「ペルソナ」ページに表示するペルソナ。`,

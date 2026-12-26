@@ -1,6 +1,9 @@
 export default {
   status: {
     prompt_hidden: `Nội dung prompt bị ẩn. Thành viên cần có quyền Quản lý Máy chủ hoặc bật tính năng xem prompt để xem nội dung này.`,
+    history_permission_heading: "Mình có thể bỏ sót tin nhắn trước đó",
+    history_permission_detail:
+      "Hãy cấp cho mình quyền **Đọc lịch sử tin nhắn** trong kênh này để mình có thể đọc và trả lời trực tiếp các tin nhắn trước đó.",
     description: `Xem trạng thái hiện tại của cá nhân, máy chủ hoặc persona.`,
     page_description: `Danh mục hiển thị khi mở bảng điều khiển.`,
     persona_description: `Persona hiển thị trên các trang Persona.`,
