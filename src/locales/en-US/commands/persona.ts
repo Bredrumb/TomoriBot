@@ -134,6 +134,7 @@ export default {
       summary_lorebook: `Lorebook entries: {count}`,
       summary_more_triggers: `(+{count} more)`,
       summary_memories_kept: `Server memories kept: {count}`,
+      summary_memories_not_carried: `I couldn't verify the file's memory identity here. Its previous memories didn't carry over.`,
       summary_memories_fresh: `Memories: starting fresh`,
       imported_confirmation: `**{nickname}** was imported. The details are posted in this channel.`,
       post_missing_permission: `Persona imported, but I could not post the public confirmation. Ask a server administrator to grant me {permission} in this channel.`,

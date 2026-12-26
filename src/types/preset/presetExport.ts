@@ -22,6 +22,7 @@ import {
 export const PRESET_EXPORT_VERSION = "1.0.0";
 
 export type PresetImportMode = "card" | "bundle";
+export type LineageOutcome = "kept" | "fresh" | "not_carried";
 
 // Sentinel for model-only sample dialogues, so the context builder detects it and skips injecting a paired user
 // example turn.
@@ -34,6 +35,7 @@ export const PRESET_MAX_ATTRIBUTES = 200;
 const PRESET_MAX_SAMPLE_DIALOGUES = 100;
 const PRESET_MAX_TRIGGER_WORDS = 100;
 const PRESET_MAX_IMAGE_TAGS = 200;
+const MAX_LINEAGE_PROOF_LENGTH = `v${Number.MAX_SAFE_INTEGER}.`.length + 43;
 
 // Index 1 targets Appearance because generated presets follow the canonical 6-attribute layout in presetCommon.ts.
 const GENERATED_PRESET_APPEARANCE_ATTRIBUTE_INDEX = 1;
@@ -61,6 +63,7 @@ export interface PresetExportData {
   voice_source_priority?: "design" | "clone";
   naming_config?: PersonaNamingConfig;
   persona_lineage_id?: number;
+  lineage_proof?: string;
   preset_lineage_id?: number;
   physical_appearance_tags?: string[];
   char_ref_url?: string | null;
@@ -105,6 +108,7 @@ export type ImportResult =
         dialogueCount: number;
       };
       mainPersonaIsPointer: boolean;
+      lineageOutcome: LineageOutcome;
     }
   | {
       success: false;
@@ -142,6 +146,7 @@ export const presetExportDataSchema = z.object({
       return value;
     }, z.number().int().nonnegative())
     .optional(),
+  lineage_proof: z.string().max(MAX_LINEAGE_PROOF_LENGTH).optional().catch(undefined),
   preset_lineage_id: z
     .preprocess((value) => {
       if (typeof value === "bigint") {
