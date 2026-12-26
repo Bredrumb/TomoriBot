@@ -32,7 +32,9 @@ TomoriBot可以加入伺服器的語音頻道，聽每個人說話，並以主�
 4. 在`/config` > `外掛` > `可用工具`勾選`語音訊息與語音聊天`。
 5. 在語音頻道授予bot`檢視頻道`、`連接`、`說話`和`發送訊息`權限。如果想顯示轉錄文字，再授予`管理 Webhooks`權限。
 
-如果想和Gemini一對一交談，請參閱[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
+伺服器管理員可以在`/config` > `頻道` > `頻道覆寫`為每個語音頻道分別設定回覆模型、提示詞或脈絡備註。這些設定適用於預設和精簡模式的通話。如果發言者用自己的金鑰產生文字回覆，TomoriBot會優先使用發言者的模型。為人格另行指定的模型也優先於頻道模型。
+
+[Gemini Live](/features/capabilities/voice-chat/gemini-live/)在一對一通話中使用自己的模型。
 
 ## 設定個人模型
 <!-- anchor: set-up-for-your-own-use -->

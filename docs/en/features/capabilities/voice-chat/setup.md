@@ -37,7 +37,12 @@ and one speaks it. Each can be a hosted service or run on your own machine.
 5. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel. Add
    `Manage Webhooks` if you want written transcripts.
 
-To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+For Default and Minimal calls, server managers can set a different reply model, prompt, or context
+note for each voice channel in `/config` > `Channels` > `Channel Overrides`. If the speaker uses a
+personal key for text replies, their model takes priority. A persona model override also takes
+priority over the channel model.
+
+[Gemini Live](/features/capabilities/voice-chat/gemini-live/) uses its own model for one-on-one calls.
 
 ## Set up for your own use
 <!-- anchor: set-up-for-your-own-use -->

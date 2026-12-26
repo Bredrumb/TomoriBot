@@ -22,15 +22,19 @@ export type BlocklistChannelTarget = {
   parentRawPosition: number;
 };
 
+export const CHANNEL_OVERRIDE_CHANNEL_TYPES = [
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+  ChannelType.PublicThread,
+  ChannelType.PrivateThread,
+  ChannelType.AnnouncementThread,
+  ChannelType.GuildVoice,
+] as const;
+
 export type ChannelOverrideChannelTarget = {
   id: string;
   name: string;
-  type:
-    | ChannelType.GuildText
-    | ChannelType.GuildAnnouncement
-    | ChannelType.PublicThread
-    | ChannelType.PrivateThread
-    | ChannelType.AnnouncementThread;
+  type: (typeof CHANNEL_OVERRIDE_CHANNEL_TYPES)[number];
   rawPosition: number;
   parentRawPosition: number;
 };
@@ -78,26 +82,17 @@ function readGuildChannelOverrideChannels(guild: Guild): ChannelOverrideChannelT
   const channels: ChannelOverrideChannelTarget[] = [];
 
   for (const channel of guild.channels.cache.values()) {
-    switch (channel.type) {
-      case ChannelType.GuildText:
-      case ChannelType.GuildAnnouncement:
-      case ChannelType.PublicThread:
-      case ChannelType.PrivateThread:
-      case ChannelType.AnnouncementThread:
-        channels.push({
-          id: channel.id,
-          name: channel.name,
-          type: channel.type,
-          rawPosition:
-            "rawPosition" in channel && typeof channel.rawPosition === "number"
-              ? channel.rawPosition
-              : (channel.parent?.rawPosition ?? -1),
-          parentRawPosition: channel.parent?.rawPosition ?? -1,
-        });
-        break;
-      default:
-        break;
-    }
+    const type = CHANNEL_OVERRIDE_CHANNEL_TYPES.find((allowed) => allowed === channel.type);
+    if (type === undefined) continue;
+
+    const parentRawPosition = channel.parent?.rawPosition ?? -1;
+    channels.push({
+      id: channel.id,
+      name: channel.name,
+      type,
+      rawPosition: "rawPosition" in channel ? channel.rawPosition : parentRawPosition,
+      parentRawPosition,
+    });
   }
 
   return sortChecklistChannels(channels);

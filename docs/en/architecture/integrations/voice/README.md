@@ -434,10 +434,17 @@ cancels the nudge before its first audio packet. The local trigger supplies no u
 caption. A heard reply enters channel short-term memory and opens the group follow-up window
 to all human listeners.
 
-`voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
-fallback, and the selected persona's model selection. The cached persona configuration supplies
-the server's voice overrides and speaker window. Transcription and synthesis share one speaker
-policy read during route preparation. Dispatch checks permission to spend on the chosen route.
+`voiceTurnRouting.ts` follows the usual BYOK and fallback rules. In `default` and `minimal` calls,
+join checks and spoken turns resolve the text model against `voiceChannel.id`. The speaker's
+personal text model takes priority, followed by `voice_llm_id`, the persona override, the channel
+override and the server default. Greetings and spoken replies use the same channel ID to load the
+channel prompt and context note. In `mode:live`, Gemini uses `GEMINI_LIVE_MODEL` for speech and
+skips both channel instructions. `liveVoiceRoom.ts` calls `resolveVoiceTextRoute()` only for
+background memory extraction.
+
+The cached persona configuration supplies the server's voice overrides and speaker window.
+Transcription and synthesis share one speaker policy read during route preparation.
+Dispatch checks permission to spend on the chosen route.
 The runner checks the current speaker again before external work.
 Each greeting and spoken reply sets the request's thinking level to `none` after selecting
 the provider configuration. Fallback models use the same override. The provider adapter

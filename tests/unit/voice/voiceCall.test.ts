@@ -82,6 +82,7 @@ import {
   CooldownType,
   customEndpointSchema,
   embeddingModelSchema,
+  type LlmRow,
   personalMemorySchema,
   reminderSchema,
   type ReminderRow,
@@ -96,6 +97,7 @@ import {
 import * as chat from "@/events/messageCreate/tomoriChat";
 import * as access from "@/utils/chat/admissionGuards";
 import * as generation from "@/utils/chat/generationTurn";
+import * as channelContextNoteCache from "@/utils/cache/channelContextNoteCache";
 import * as channelPromptCache from "@/utils/cache/channelPromptCache";
 import * as planner from "@/utils/chat/turnPlanner";
 import { isChannelProcessingLocked } from "@/utils/chat/channelQueue";
@@ -137,7 +139,7 @@ import {
   userRepository,
 } from "@/utils/db/repositories";
 import * as ragAvailability from "@/utils/db/ragAvailability";
-import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
+import { clearChannelLlmCache, setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import { memoryGuard } from "@/utils/security/rateLimiter";
@@ -818,6 +820,7 @@ afterEach(() => {
   stopVoiceSession("111111111111111119");
   Object.defineProperty(globalThis, "WebSocket", { value: NativeWebSocket });
   clearTomoriStateCache();
+  clearChannelLlmCache();
   mock.restore();
 });
 
@@ -4740,6 +4743,85 @@ test("removing the selected Alter disconnects an idle call", async () => {
   expect(getVoiceSession(guildId)).toBeUndefined();
 });
 
+async function voiceModelFixture(...models: LlmRow[]) {
+  const persona = createPersona({ speech_voice_design_prompt: "A gentle voice" });
+  const fixture = await voiceJoinFixture({ persona });
+  const server = await fixture.textCredentials(persona.server_id, "text");
+  fixture.textCredentials.mockImplementation(async (_serverId, _capability, options) => ({
+    ...server,
+    modelId: options?.textModel?.llm_id,
+  }));
+  const catalog = [persona.llm, ...models];
+  spyOn(llmModelRepo, "loadById").mockImplementation(async (id) => catalog.find((row) => row.llm_id === id) ?? null);
+  spyOn(llmModelRepo, "loadByProviderAndCodename").mockImplementation(
+    async (provider, name) => catalog.find((row) => row.llm_provider === provider && row.llm_codename === name) ?? null,
+  );
+  return fixture;
+}
+
+test("joining and moving a call warm up the model for each destination voice channel", async () => {
+  const lounge = createLlmRow({ llm_id: 21, llm_codename: "lounge-model" });
+  const studio = createLlmRow({ llm_id: 22, llm_codename: "studio-model" });
+  const fixture = await voiceModelFixture(lounge, studio);
+  const { room, destination, persona, stream } = fixture;
+  setChannelLlmCache(persona.server_id, room.id, lounge);
+  setChannelLlmCache(persona.server_id, destination.id, studio);
+
+  await fixture.run();
+  const session = getVoiceSession(guildId);
+  expect(session?.channelId).toBe(room.id);
+  expect(stream.mock.calls[0][3].model).toBe(lounge.llm_codename);
+  await fixture.control(join, fixture.speaker, destination);
+  expect(session?.channelId).toBe(destination.id);
+  expect(stream.mock.calls.at(-1)?.[3].model).toBe(studio.llm_codename);
+});
+
+test("voice turns prefer personal, server voice, persona, channel and server default models in order", async () => {
+  const channelModel = createLlmRow({ llm_id: 21, llm_codename: "lounge-model" });
+  const personaModel = createLlmRow({ llm_id: 22, llm_codename: "persona-model" });
+  const voiceModel = createLlmRow({ llm_id: 23, llm_codename: "voice-model" });
+  const personalModel = createLlmRow({ llm_id: 24, llm_codename: "personal-model" });
+  const { room, persona } = await voiceModelFixture(channelModel, personaModel, voiceModel, personalModel);
+  if (!persona.persona_id) throw new Error("Missing fixture persona");
+  const options = {
+    persona: { ...persona, persona_id: persona.persona_id },
+    channel: room,
+    userId: 1,
+    needsTranscription: false,
+  };
+  expect((await resolveVoiceTurnRoutes(options)).text.state?.llm).toEqual(persona.llm);
+  setChannelLlmCache(persona.server_id, room.id, channelModel);
+  expect((await resolveVoiceTurnRoutes(options)).text.state?.llm).toEqual(channelModel);
+
+  const withPersona = { ...options, persona: { ...options.persona, persona_llm: personaModel } };
+  expect((await resolveVoiceTurnRoutes(withPersona)).text.state?.llm).toEqual(personaModel);
+  const withVoice = {
+    ...options,
+    persona: { ...withPersona.persona, config: { ...persona.config, voice_llm_id: voiceModel.llm_id } },
+  };
+  const fromVoice = await resolveVoiceTurnRoutes(withVoice);
+  expect(fromVoice.text.state?.llm).toEqual(voiceModel);
+
+  spyOn(credentials, "resolvePersonalCapabilityCredentials").mockResolvedValue({
+    provider: personalModel.llm_provider,
+    modelId: personalModel.llm_id,
+    source: "personal",
+    apiKey: "personal-fixture-key",
+    keyVersion: 1,
+    savedConfig: userSavedProviderConfigSchema.parse({
+      ...fromVoice.text.credentials?.savedConfig,
+      user_id: options.userId,
+      api_key: Buffer.from("personal-fixture-key"),
+      assigned_capabilities: ["text"],
+      enabled_capabilities: ["text"],
+      llm_id: personalModel.llm_id,
+    }),
+  });
+  const personal = await resolveVoiceTurnRoutes(withVoice);
+  expect(personal.text.state?.llm).toEqual(personalModel);
+  expect(personal.text.credentials?.source).toBe("personal");
+});
+
 test("route preparation shares the speaker policy and picks up a policy change on the next turn", async () => {
   const { room, persona } = await voiceJoinFixture();
   if (!persona.persona_id) throw new Error("Missing fixture persona");
@@ -4780,6 +4862,14 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     speech_voice_design_prompt: "A gentle voice",
     config: { web_search_enabled: true, thinking_level: "high" },
   });
+  let channelPrompt = { mode: "append" as const, prompt: "Use nautical terms in the lounge." };
+  let channelNote = { note: "The harbor is closed.", depth: 0 };
+  spyOn(channelPromptCache, "getCachedChannelPrompt").mockImplementation(async (server, channel) =>
+    server === persona.server_id && channel === roomId ? channelPrompt : null,
+  );
+  spyOn(channelContextNoteCache, "getCachedChannelContextNote").mockImplementation(async (server, channel) =>
+    server === persona.server_id && channel === roomId ? channelNote : null,
+  );
   const fixture = await joinFromTextChannel({
     persona,
     mode,
@@ -4794,6 +4884,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
   expect(fixture.stream.mock.calls[0][2].config.thinking_level).toBe("none");
   expect(greeting).toContain(sampleIn);
   expect(greeting).toContain(sampleOut);
+  expect(greeting).toContain(channelPrompt.prompt);
+  expect(greeting).toContain(channelNote.note);
   expect(clipRequest.mock.calls[0][0].userPrompt).toContain(sampleOut);
   const schema = clipRequest.mock.calls[0]?.[1];
   expect(schema).toHaveProperty("properties.en");
@@ -4890,6 +4982,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     accumulatedText: "The match starts at noon.",
   });
 
+  channelPrompt = { mode: "append", prompt: "Answer like a scorekeeper." };
+  channelNote = { note: "The match is outdoors.", depth: 0 };
   await fixture.say(speaker.user, "Can you look up when the match starts?");
   await waitForVoiceTurn(session);
   expect(generate).toHaveBeenCalledTimes(1);
@@ -4920,6 +5014,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
   expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_SHORT_TERM_MEMORY);
   expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_USER_STATUS);
   expect(tags).toContain(ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT);
+  expect(promptText(prompt.contextItems)).toContain(channelPrompt.prompt);
+  expect(promptText(prompt.contextItems)).toContain(channelNote.note);
   expect(promptText(prompt.contextItems)).toContain(memory.content);
   expect(promptText(prompt.contextItems)).not.toContain(sampleIn);
   expect(promptText(prompt.contextItems)).not.toContain(sampleOut);

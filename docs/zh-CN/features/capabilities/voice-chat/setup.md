@@ -32,7 +32,9 @@ TomoriBot可以加入服务器的语音频道，听大家说话，再以主人�
 4. 在`/config` > `插件` > `可用工具`中勾选`语音消息和语音聊天`。
 5. 在语音频道中授予bot`查看频道`、`连接`、`讲话`和`发送消息`权限。要在频道里显示转写文本，请再授予`管理 webhook`权限。
 
-如果想和Gemini一对一通话，请参阅[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
+默认和精简模式下，服务器管理员可以在`/config` > `频道` > `频道覆盖`中为每个语音频道单独设置回复模型、提示词或上下文提醒。如果发言者用自己的密钥生成文本回复，TomoriBot会优先使用这位成员选择的模型。为人格单独指定的模型也优先于频道模型。
+
+[Gemini Live](/features/capabilities/voice-chat/gemini-live/)在一对一通话中使用自己的模型。
 
 ## 配置个人模型
 <!-- anchor: set-up-for-your-own-use -->

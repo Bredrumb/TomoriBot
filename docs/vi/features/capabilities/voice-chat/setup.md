@@ -39,7 +39,13 @@ Bạn có thể dùng dịch vụ của nhà cung cấp hoặc chạy từng mod
 5. Cấp cho bot quyền `Xem Kênh`, `Kết nối`, `Nói` và `Gửi tin nhắn` trong kênh thoại.
    Cấp thêm quyền `Quản lý Webhook` nếu bạn muốn có bản chép lời.
 
-Để trò chuyện riêng với Gemini, xem [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+Với cuộc gọi ở chế độ Mặc định hoặc Tối giản, người quản lý máy chủ có thể vào
+`/config` > `Kênh` > `Tùy chỉnh kênh` để đặt model trả lời, prompt hoặc ghi chú ngữ cảnh
+riêng cho từng kênh thoại. Nếu người nói dùng khóa cá nhân để tạo câu trả lời bằng văn bản,
+TomoriBot ưu tiên model của họ. Model đặt riêng cho persona cũng được ưu tiên hơn model của kênh.
+
+[Gemini Live](/features/capabilities/voice-chat/gemini-live/) dùng model riêng cho cuộc gọi
+một đối một.
 
 ## Thiết lập để dùng riêng
 <!-- anchor: set-up-for-your-own-use -->
