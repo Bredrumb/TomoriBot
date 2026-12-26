@@ -6,6 +6,7 @@ import {
   generationModelValue,
   loadScopedGenerationChoices,
   type GenerationModelChoice,
+  type LoadedImageCatalog,
 } from "@/utils/provider/generationModels";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 
@@ -42,11 +43,11 @@ function markDefault(models: ImageModelOption[], preferences: ImagePreferences):
 async function loadOptions(
   scope: OpenRouterModelScope,
   checkedOnly: boolean,
-  savedPreferences?: ImagePreferences,
+  catalog?: LoadedImageCatalog & { preferences: ImagePreferences },
 ): Promise<{ models: ImageModelOption[]; preferences: ImagePreferences }> {
-  const preferences = savedPreferences ?? (await imageModelRepo.list(scope));
+  const preferences = catalog?.preferences ?? (await imageModelRepo.list(scope));
   if (checkedOnly && !preferences.some((row) => row.enabled)) return { models: [], preferences };
-  const choices = await loadScopedGenerationChoices(scope, "image");
+  const choices = await loadScopedGenerationChoices(scope, "image", catalog);
   const byModel = new Map(preferences.map((row) => [`${row.provider}:${row.modelId}`, row]));
   const models = choices.flatMap((choice): ImageModelOption[] => {
     if (choice.kind !== "image" && choice.kind !== "image-nai") return [];
@@ -69,9 +70,9 @@ async function loadOptions(
 export async function loadImageModelOptions(
   scope: OpenRouterModelScope,
   checkedOnly = false,
-  savedPreferences?: ImagePreferences,
+  catalog?: LoadedImageCatalog & { preferences: ImagePreferences },
 ): Promise<ImageModelOption[]> {
-  const { models, preferences } = await loadOptions(scope, checkedOnly, savedPreferences);
+  const { models, preferences } = await loadOptions(scope, checkedOnly, catalog);
   markDefault(models, preferences);
   return models;
 }

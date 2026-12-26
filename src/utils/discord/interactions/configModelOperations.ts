@@ -271,7 +271,9 @@ export async function loadConfigModelChoices(
   locale = "en-US",
   textModelFilter?: (model: LlmRow) => boolean,
 ): Promise<ConfigModelChoice[]> {
-  return loadProviderModelChoices({ kind: "server", ownerId: serverId }, capability, provider, locale, textModelFilter);
+  return loadProviderModelChoices({ kind: "server", ownerId: serverId }, capability, provider, locale, {
+    textModelFilter,
+  });
 }
 
 type ConfigModelSetResult =

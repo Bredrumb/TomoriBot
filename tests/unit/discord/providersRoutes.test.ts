@@ -6,7 +6,13 @@ import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { ChatInputCommandInteraction, Client } from "discord.js";
+import {
+  MessageFlags,
+  MessageFlagsBitField,
+  RESTJSONErrorCodes,
+  type ChatInputCommandInteraction,
+  type Client,
+} from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type { ProviderPanelEntry } from "@/types/discord/providerPanel";
 import { providerPanelOperations, type LoadedProviderPanelScope } from "@/utils/provider/providerPanelOperations";
@@ -37,6 +43,7 @@ import {
   PROVIDERS_ENTRIES_PER_SELECTOR_PAGE,
   type ProvidersPanelRenderInput,
 } from "@/utils/discord/ui/providersPanel";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { createPersona } from "../../helpers/fixtures";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as providerOptionRegistry from "@/utils/provider/providerOptionRegistry";
@@ -2114,17 +2121,51 @@ describe("providers routes", () => {
   });
 
   it("defers the slash command before panel data loads", async () => {
-    const calls: string[] = [];
-    const interaction = {
-      deferReply: async () => calls.push("deferReply"),
-      editReply: async () => calls.push("editReply"),
-    } as unknown as ChatInputCommandInteraction;
-
-    await executeProvidersCommand(interaction, "en-US", async () => {
-      calls.push("load");
-      return { components: [], flags: 32768 };
+    const { interaction, calls } = makeFakeInteraction();
+    await executeProvidersCommand(interaction as unknown as ChatInputCommandInteraction, "en-US", async () => {
+      expect(calls).toEqual([{ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral, withResponse: true }] }]);
+      return { components: [], flags: MessageFlags.IsComponentsV2 };
     });
-    expect(calls).toEqual(["deferReply", "load", "editReply"]);
+    expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+  });
+
+  it.each([
+    ["a private pending reply", MessageFlags.Ephemeral | MessageFlags.Loading, true],
+    ["a completed private reply", MessageFlags.Ephemeral, false],
+    ["a public pending reply", MessageFlags.Loading, false],
+    ["an unavailable reply", null, false],
+  ] as const)("handles an acknowledgement conflict with %s", async (_, flags, resume) => {
+    const { interaction, calls } = makeFakeInteraction({
+      deferReply: async () => {
+        throw Object.assign(new Error(), { code: RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged });
+      },
+      fetchReply: async () => {
+        if (flags === null) throw new Error();
+        return { id: "original", createdTimestamp: Date.now(), flags: new MessageFlagsBitField(flags) };
+      },
+    });
+    const command = interaction as unknown as ChatInputCommandInteraction;
+    let loads = 0;
+    await executeProvidersCommand(command, "en-US", async () => {
+      loads++;
+      expect(command.deferred).toBe(true);
+      expect(command.ephemeral).toBe(true);
+      return { components: [], flags: MessageFlags.IsComponentsV2 };
+    });
+    expect(loads).toBe(resume ? 1 : 0);
+    expect(calls.map(({ method }) => method)).toEqual(resume ? ["editReply"] : []);
+  });
+
+  it("propagates other deferral errors without trying to recover the reply", async () => {
+    const error = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+    const { interaction } = makeFakeInteraction({
+      deferReply: async () => {
+        throw error;
+      },
+    });
+    await expect(executeProvidersCommand(interaction as unknown as ChatInputCommandInteraction, "en-US")).rejects.toBe(
+      error,
+    );
   });
 
   it("offers registration-failed copy only when the provider rejects the key", async () => {

@@ -22,6 +22,7 @@ import type {
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import {
   beginPanelInteraction,
+  loadForPanelModal,
   deliverGuardedPanel,
   performPanelAction,
   validateAndFallbackPanelPayload,
@@ -818,7 +819,7 @@ export function createProvidersInteractionRoute(
           });
           return;
         }
-        const scope = await dependencies.resolveScope(interaction, false);
+        const scope = await loadForPanelModal(interaction, () => dependencies.resolveScope(interaction, false));
         if (!scope || scope.data.readStatus !== "fresh") {
           await replyProvidersUnavailable(interaction, route.locale);
           return;

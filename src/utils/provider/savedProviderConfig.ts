@@ -345,7 +345,7 @@ function savedProviderSelectionServesCapability(
   }
 }
 
-async function filterSavedProvidersByCapability<
+export async function filterSavedProvidersByCapability<
   T extends SavedProviderModelSelection & Pick<SavedProviderConfigRow, "provider" | "api_key">,
 >(savedConfigs: readonly T[], capability: SavedProviderCapability, owner: OpenRouterModelScope): Promise<T[]> {
   const available = await Promise.all(

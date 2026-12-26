@@ -46,7 +46,7 @@ import {
   missingScopeReceipt,
   outdatedConfigPanelReceipt,
 } from "@/utils/discord/interactions/configRouteContext";
-import { performPanelAction } from "@/utils/discord/interactions/panelController";
+import { loadForPanelModal, performPanelAction } from "@/utils/discord/interactions/panelController";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
 import {
@@ -238,7 +238,7 @@ export async function handleConfigModelModalOpen(
     return true;
   }
 
-  const scope = await dependencies.resolveScope(interaction, false);
+  const scope = await loadForPanelModal(interaction, () => dependencies.resolveScope(interaction, false));
   if (!scope) {
     await replyPanelReceipt(interaction, missingScopeReceipt(locale, interaction, dependencies));
     return true;
@@ -322,7 +322,9 @@ export async function handleConfigModelModalOpen(
   }
 
   if (route.action === "image-style-default-open") {
-    const { styles, styleFingerprint } = await dependencies.loadImageGenerationView(state, locale);
+    const { styles, styleFingerprint } = await loadForPanelModal(interaction, () =>
+      dependencies.loadImageGenerationView(state, locale),
+    );
     if (scope.readStatus !== "fresh" || route.fp !== styleFingerprint || !styles.length) {
       await replyPanelReceipt(interaction, staleReceipt(locale));
       return true;
@@ -332,7 +334,9 @@ export async function handleConfigModelModalOpen(
   }
 
   if (route.action === "image-style-select" && interaction.isStringSelectMenu()) {
-    const { styles, styleFingerprint } = await dependencies.loadImageGenerationView(state, locale);
+    const { styles, styleFingerprint } = await loadForPanelModal(interaction, () =>
+      dependencies.loadImageGenerationView(state, locale),
+    );
     const value = interaction.values[0];
     const index = value === "add" ? styles.length : styles.findIndex((_, i) => String(i) === value);
     if (scope.readStatus !== "fresh" || route.fp !== styleFingerprint || index < 0 || index >= IMAGE_STYLE_LIMIT) {

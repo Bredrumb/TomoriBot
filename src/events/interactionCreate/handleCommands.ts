@@ -23,7 +23,8 @@ import { dispatchGlobalInteraction, isGlobalRoutableInteraction } from "@/utils/
 import { getCachedBlacklistStatusOrThrow } from "@/utils/cache/userCache";
 import { isBlacklistGatedCommand } from "@/utils/moderation/serverBlacklist";
 import { rejectInteractionDuringShutdown } from "@/utils/discord/ui/interactionCore";
-import { isUnknownInteractionError } from "@/utils/discord/safeReply";
+import { deferPrivatePanelReply, INTERACTION_ACK_WARN_MS } from "@/utils/discord/interactions/panelController";
+import { interactionRejection } from "@/utils/discord/safeReply";
 
 // Cooldown for any command whose category is listed below, in milliseconds.
 const DEFAULT_COOLDOWN_MS = 1_600;
@@ -56,6 +57,22 @@ const COOLDOWN_MAP = new Map<string, number>([
   ["reward", CATEGORY_COOLDOWN_MS],
   ["nuke", CATEGORY_COOLDOWN_MS],
   ["setup", CATEGORY_COOLDOWN_MS],
+]);
+
+const READ_ONLY_PANEL_COMMANDS = new Set([
+  "config",
+  "context",
+  "help",
+  "memories",
+  "moderation",
+  "nudge-studio",
+  "overrides",
+  "personal config",
+  "personal memories",
+  "personal providers",
+  "providers",
+  "skills manage",
+  "status",
 ]);
 
 type LoadedCommandMaps = {
@@ -158,16 +175,26 @@ export function resolveCommandCooldown(commandName: string, scale = COMMAND_COOL
 }
 
 const runChatInputCommand = async (client: Client, interaction: ChatInputCommandInteraction): Promise<void> => {
+  const dispatchStartedAt = Date.now();
   const initialLocale = interaction.locale ?? interaction.guildLocale ?? "en-US";
+  const commandName = interaction.commandName;
+  const groupName = interaction.options.getSubcommandGroup(false);
+  const subcommandName = interaction.options.getSubcommand(false);
+  const fullCommandName = [commandName, groupName, subcommandName].filter(Boolean).join(" ");
+  const readOnlyPanel = READ_ONLY_PANEL_COMMANDS.has(fullCommandName);
+  let requestStartedAt: number | undefined;
+  let acknowledgedAt: number | undefined;
 
   try {
-    const joinsVoice = interaction.commandName === "voice" && interaction.options.getSubcommand(false) === "join";
-    if (
-      (joinsVoice || ["help", "config", "setup"].includes(interaction.commandName)) &&
-      !interaction.deferred &&
-      !interaction.replied
-    ) {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (readOnlyPanel || ["setup", "voice join", "expressions manage"].includes(fullCommandName)) {
+      if (interaction.deferred || interaction.replied) return;
+      requestStartedAt = Date.now();
+      if (readOnlyPanel) {
+        if (!(await deferPrivatePanelReply(interaction))) return;
+      } else {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      }
+      acknowledgedAt = Date.now();
     }
 
     const maps = await ensureCommandsLoaded();
@@ -188,10 +215,6 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
       );
       return;
     }
-
-    const commandName = interaction.commandName;
-    const groupName = interaction.options.getSubcommandGroup(false);
-    const subcommandName = interaction.options.getSubcommand(false);
 
     const subcommandMap = maps.executionMap.get(commandName);
     if (!subcommandMap) {
@@ -221,14 +244,9 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
 
     const executeFunction = subcommandMap.get(executionKey);
     if (!executeFunction) {
-      const fullCommandPath = groupName
-        ? `${commandName} ${groupName} ${subcommandName}`
-        : subcommandName
-          ? `${commandName} ${subcommandName}`
-          : commandName;
-      void log.error(`Subcommand not found: ${fullCommandPath}`, undefined, {
+      void log.error(`Subcommand not found: ${fullCommandName}`, undefined, {
         errorType: "CommandRouteMissing",
-        metadata: { commandName: fullCommandPath, userDiscordId: interaction.user.id },
+        metadata: { commandName: fullCommandName, userDiscordId: interaction.user.id },
       });
       await replyInfoEmbed(
         interaction,
@@ -329,13 +347,6 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
         const statUserId = userData.user_id;
         if (interaction.guildId && statUserId) {
           const guildId = interaction.guildId;
-          // Record the space-joined command path because top-level names are too coarse to distinguish subcommand
-          // usage.
-          const fullCommandName = groupName
-            ? `${commandName} ${groupName} ${subcommandName}`
-            : subcommandName
-              ? `${commandName} ${subcommandName}`
-              : commandName;
           void (async () => {
             try {
               const internalServerId = await serverRepository.loadServerIdByDiscId(guildId);
@@ -376,15 +387,22 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
       errorType: "CommandHandlingError",
       metadata: {
         interactionId: interaction.id,
-        commandName: interaction.commandName,
-        groupName: interaction.options.getSubcommandGroup(false) ?? "none",
-        subcommandName: interaction.options.getSubcommand(false),
+        commandName,
+        groupName: groupName ?? "none",
+        subcommandName,
+        interactionAgeAtDispatchMs: dispatchStartedAt - interaction.createdTimestamp,
+        dispatchDurationMs: Date.now() - dispatchStartedAt,
         userDiscordId: interaction.user.id,
         guildDiscordId: interaction.guild?.id ?? "DM",
       },
     };
-    if (isUnknownInteractionError(error)) {
-      log.warn("Slash command interaction expired", error, context, { retain: true });
+    const rejection = interactionRejection(error);
+    if (rejection) {
+      log.warn("Discord rejected the slash command interaction", rejection, context, { retain: true });
+      return;
+    }
+    if (requestStartedAt !== undefined && acknowledgedAt === undefined) {
+      await log.error("Private command deferral failed", undefined, context);
       return;
     }
     await log.error(`Error in command handler for: ${interaction.commandName}`, error, context);
@@ -416,6 +434,18 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
         },
         context,
       );
+    }
+  } finally {
+    const finishedAt = Date.now();
+    if (requestStartedAt !== undefined && finishedAt - interaction.createdTimestamp >= INTERACTION_ACK_WARN_MS) {
+      log.rateLimit("Slow private command reply", {
+        interactionId: interaction.id,
+        commandName: fullCommandName,
+        interactionAgeAtDispatchMs: dispatchStartedAt - interaction.createdTimestamp,
+        interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
+        acknowledgementDurationMs: (acknowledgedAt ?? finishedAt) - requestStartedAt,
+        dispatchDurationMs: finishedAt - dispatchStartedAt,
+      });
     }
   }
 };
@@ -463,8 +493,9 @@ const runAutocompleteCommand = async (client: Client, interaction: AutocompleteI
         guildDiscordId: interaction.guild?.id ?? "DM",
       },
     };
-    if (isUnknownInteractionError(error)) {
-      log.warn("Autocomplete interaction expired", error, context, { retain: true });
+    const rejection = interactionRejection(error);
+    if (rejection) {
+      log.warn("Discord rejected the autocomplete interaction", rejection, context, { retain: true });
       return;
     }
     await log.error(`Error in autocomplete handler for: ${interaction.commandName}`, error, context);

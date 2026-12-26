@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `Panel Out Of Date`,
       unavailable_heading: `Unavailable`,
+      modal_timeout_detail: `I couldn't load the form in time. Please try again.`,
       empty_heading: `Nothing Here`,
       no_changes_heading: `No Changes`,
       limit_heading: `Limit Reached`,

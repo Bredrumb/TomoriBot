@@ -7,8 +7,10 @@ import {
   type ModalSubmitInteraction,
 } from "discord.js";
 import {
+  markComponentsV2Reply,
   promptWithUnacknowledgedConfirmation,
   replyInfoEmbed,
+  replySummaryEmbed,
   replyWithCommandError,
 } from "@/utils/discord/ui/interactionCore";
 import { ColorCode, log } from "@/utils/misc/logger";
@@ -93,8 +95,11 @@ it("ends an expired modal confirmation without retrying or logging an incident",
   }
 });
 
-it("stops error embed delivery when Discord rejects the interaction token", async () => {
-  const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+it.each([
+  RESTJSONErrorCodes.UnknownInteraction,
+  RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged,
+])("stops info and summary embed delivery on Discord error %i", async (code) => {
+  const expired = Object.assign(new Error(), { code });
   const { interaction, calls } = makeFakeInteraction({
     reply: async () => {
       throw expired;
@@ -103,12 +108,18 @@ it("stops error embed delivery when Discord rejects the interaction token", asyn
   const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
   const warnings = spyOn(log, "warn").mockImplementation(() => {});
   try {
-    await replyInfoEmbed(interaction as unknown as ModalSubmitInteraction, "en-US", {
+    const options = {
       titleKey: "general.errors.unknown_error_title",
       descriptionKey: "general.errors.unknown_error_description",
       color: ColorCode.ERROR,
-    });
-    expect(calls.map(({ method }) => method)).not.toContain("webhook.send");
+    };
+    const modal = interaction as unknown as ModalSubmitInteraction;
+    await replyInfoEmbed(modal, "en-US", options);
+    await replySummaryEmbed(modal, "en-US", { ...options, fields: [] });
+    markComponentsV2Reply(modal);
+    await replyInfoEmbed(modal, "en-US", options);
+    expect(calls).toEqual([]);
+    expect(warnings).toHaveBeenCalledTimes(3);
     expect(errorSpy).not.toHaveBeenCalled();
     expect(warnings.mock.calls.some((call) => call[2]?.errorType === "DiscordErrorNotice")).toBe(false);
   } finally {

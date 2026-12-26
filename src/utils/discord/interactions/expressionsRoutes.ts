@@ -596,7 +596,7 @@ export async function executeExpressionsManageCommand(
   locale: string,
   requestedPage: string | null,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   if (!(await authorize(interaction, true)))
     return deny(interaction, locale, "general.errors.permission_denied_description");
   const data = await loadExpressionsPanelData(interaction, true);

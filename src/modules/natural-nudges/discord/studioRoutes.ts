@@ -528,7 +528,7 @@ export async function executeNudgeStudioCommand(
   locale: string,
   requestedPage: string | null,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   if (!isAuthorized(interaction)) {
     await terminal(interaction, locale, "general.errors.permission_denied_description");
     return;

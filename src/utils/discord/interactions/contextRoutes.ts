@@ -22,6 +22,7 @@ export const contextInteractionRoute: GlobalInteractionRoute = {
       throw new Error(`Unsupported context interaction route: ${route.segments.join(":")}`);
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const locale = await resolveUserLocale(interaction);
     const guild = interaction.guild;
     const channel = interaction.channel;
@@ -33,8 +34,6 @@ export const contextInteractionRoute: GlobalInteractionRoute = {
       });
       return;
     }
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const tomoriState = await getCachedTomoriState(guild.id);
     if (!tomoriState) {

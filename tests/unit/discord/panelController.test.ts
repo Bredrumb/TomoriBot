@@ -1,6 +1,8 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   beginPanelInteraction,
+  loadForPanelModal,
+  PanelModalLoadTimeout,
   performPanelAction,
   resolveRangeSelection,
 } from "@/utils/discord/interactions/panelController";
@@ -24,6 +26,28 @@ describe("panel controller lifecycle", () => {
     }
     expect(() => resolveRangeSelection([1], 0, { reservedOptions: DISCORD_SELECT_OPTIONS_MAX })).toThrow(RangeError);
   });
+  it("shares one deadline across modal reads even when a delayed callback beats the timer", async () => {
+    let now = 10_000;
+    const clock = spyOn(Date, "now").mockImplementation(() => now);
+    const interaction = { createdTimestamp: now };
+    try {
+      expect(
+        await loadForPanelModal(interaction, async () => {
+          now += 1_500;
+          return true;
+        }),
+      ).toBe(true);
+      await expect(
+        loadForPanelModal(interaction, async () => {
+          now += 600;
+          return true;
+        }),
+      ).rejects.toBeInstanceOf(PanelModalLoadTimeout);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("acknowledges before authorization and state loading", async () => {
     const calls: string[] = [];
     const interaction = {

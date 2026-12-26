@@ -41,7 +41,7 @@ import type {
 } from "@/types/discord/rawApiTypes";
 import type { PanelReceipt } from "@/types/discord/panel";
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
-import { isUnknownInteractionError } from "@/utils/discord/safeReply";
+import { interactionRejection, isUnknownInteractionError } from "@/utils/discord/safeReply";
 import { logDiscordErrorNotice, logPanelErrorReceipt, panelReceiptFields } from "@/utils/discord/ui/errorNotice";
 import {
   clampRawModalText,
@@ -445,7 +445,7 @@ export async function showRoutedRawModal(
       interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
       requestDurationMs: Date.now() - requestStartedAt,
     };
-    if (isUnknownInteractionError(error)) throw Object.assign(error, timing);
+    if (interactionRejection(error)) throw Object.assign(error, timing);
     log.error(
       `Failed to send raw modal via REST API: ${response.status} ${response.statusText} - ${errorText}`,
       undefined,
@@ -919,6 +919,13 @@ function standardOptionsToNotice(
   };
 }
 
+function stopRejectedReply(interactionId: string, error: unknown): boolean {
+  const rejection = interactionRejection(error);
+  if (!rejection) return false;
+  log.warn("Discord rejected the interaction reply", rejection, { metadata: { interactionId } }, { retain: true });
+  return true;
+}
+
 // Fresh-response paths stay ephemeral without a flags parameter because every V2-marked interaction is an ephemeral
 // private workflow message.
 async function replyNoticeContainerV2(
@@ -939,6 +946,7 @@ async function replyNoticeContainerV2(
       await interaction.reply({ components, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     }
   } catch (error) {
+    if (stopRejectedReply(interaction.id, error)) return;
     // Last-resort: try webhook.send so a state-desync still surfaces the notice.
     log.warn("Failed to deliver V2 notice fallback via primary method:", error);
     try {
@@ -1039,30 +1047,13 @@ export async function replyInfoEmbed(
       return onDelivered();
     }
   } catch (error) {
-    if (isUnknownInteractionError(error)) {
-      log.warn(
-        "Info embed interaction expired",
-        error,
-        { metadata: { interactionId: interaction.id } },
-        { retain: true },
-      );
-      return;
-    }
+    if (stopRejectedReply(interaction.id, error)) return;
     log.warn("Failed to show info embed via primary method:", error);
 
     try {
       const errorMessage = error instanceof Error ? error.message : String(error);
 
-      if (errorMessage.includes("has already been acknowledged")) {
-        log.info("Attempting webhook.send due to acknowledgment conflict (raw REST desync)");
-        const message = await interaction.webhook.send({
-          embeds,
-          components,
-          files: finalOptions.files,
-          flags: flags || MessageFlags.Ephemeral,
-        });
-        return onDelivered(message);
-      } else if (errorMessage.includes("not been sent or deferred")) {
+      if (errorMessage.includes("not been sent or deferred")) {
         log.info("Attempting basic reply due to no prior acknowledgment");
         await interaction.reply({
           embeds,
@@ -1174,19 +1165,13 @@ export async function replySummaryEmbed(
       await interaction.reply({ embeds, components, flags });
     }
   } catch (error) {
+    if (stopRejectedReply(interaction.id, error)) return;
     log.warn("Failed to show summary embed via primary method:", error);
 
     try {
       const errorMessage = error instanceof Error ? error.message : String(error);
 
-      if (errorMessage.includes("has already been acknowledged")) {
-        log.info("Attempting webhook.send due to acknowledgment conflict (raw REST desync)");
-        await interaction.webhook.send({
-          embeds,
-          components,
-          flags: flags || MessageFlags.Ephemeral,
-        });
-      } else if (errorMessage.includes("not been sent or deferred")) {
+      if (errorMessage.includes("not been sent or deferred")) {
         log.info("Attempting basic reply due to no prior acknowledgment");
         await interaction.reply({
           embeds,

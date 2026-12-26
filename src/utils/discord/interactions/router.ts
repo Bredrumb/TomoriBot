@@ -29,7 +29,8 @@ import { overridesInteractionRoute } from "@/utils/discord/interactions/override
 import { transferInteractionRoute } from "@/utils/discord/interactions/transferRoutes";
 import { InteractionRouteRegistry, type GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { resolveUserLocale } from "@/utils/discord/interactionLocale";
-import { isUnknownInteractionError } from "@/utils/discord/safeReply";
+import { PanelModalLoadTimeout } from "@/utils/discord/interactions/panelController";
+import { interactionRejection, safeReply } from "@/utils/discord/safeReply";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 import { log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
@@ -126,8 +127,21 @@ export async function dispatchGlobalInteraction(
         replied: interaction.replied,
       },
     };
-    if (isUnknownInteractionError(error)) {
-      log.warn("Global interaction token expired", error, context, { retain: true });
+    if (error instanceof PanelModalLoadTimeout) {
+      log.warn("Panel data took too long to open a modal", undefined, context, { retain: true });
+      await safeReply(
+        replyPanelReceipt(interaction, {
+          tone: "warning",
+          heading: localizer(interaction.locale, "general.panel_notice.unavailable_heading"),
+          detail: localizer(interaction.locale, "general.panel_notice.modal_timeout_detail"),
+        }),
+        "panel modal timeout",
+      );
+      return true;
+    }
+    const rejection = interactionRejection(error);
+    if (rejection) {
+      log.warn("Discord rejected the routed interaction", rejection, context, { retain: true });
       return true;
     }
     await log.error("Global interaction route failed", error, context);

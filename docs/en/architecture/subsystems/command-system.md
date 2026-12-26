@@ -56,8 +56,7 @@ All Discord interactions arrive at `src/events/interactionCreate/handleCommands.
 
 1. **Autocomplete:** If `interaction.isAutocomplete()` is true, routes to `runAutocompleteCommand()`.
 2. **Chat-input slash commands:** If `interaction.isChatInputCommand()` is true, routes to `runChatInputCommand()`:
-   - Acknowledges `/help`, `/config`, and `/setup` with an ephemeral deferred reply before command loading or database work; their entry points render panels and edit that reply.
-   - Defers `/voice join` ephemerally before command loading and database checks. The join handler edits that reply with readiness or setup feedback.
+   - Matches the full command path against `READ_ONLY_PANEL_COMMANDS`. These panels, `/setup`, `/expressions manage` and `/voice join` defer privately before command loading or database checks. The handler edits that reply, including for permission denials and cooldowns.
    - Resolves category, group, and subcommand names into an execution key.
    - Evaluates server blacklist status; an unreadable status blocks execution with the temporary database error, while a confirmed blacklist entry receives the blacklist warning.
    - Checks category cooldown in `cooldownRepository`, scaling duration with `COMMAND_COOLDOWN_SCALE`.
@@ -79,7 +78,7 @@ Global dispatch mechanics:
 - `src/utils/discord/interactions/router.ts` checks the registered route list.
 - Unmatched IDs return `false`, allowing invocation-scoped collectors to process the interaction instead.
 - Outdated route versions receive a localized stale-panel notice with instructions to re-invoke the command.
-- If Discord rejects an expired interaction token, the router logs a warning and ends the attempt.
+- If Discord reports an expired or already acknowledged interaction, the router logs a warning and stops. A second callback cannot acknowledge the same click.
 - Deferred panel branches call `beginPanelInteraction()` in `src/utils/discord/interactions/panelController.ts`. This helper calls `deferUpdate()` before authorization or state loading, preventing asynchronous database reads from exceeding Discord's acknowledgement deadline. Branches that open modals remain outside `beginPanelInteraction()` because `showModal()` must serve as the primary acknowledgement.
 
 Trigger Access lives under `/config` > Behavior. Its list controls and modals use the same
@@ -205,19 +204,38 @@ can display redacted provider text. Access follows the image credential used for
 
 ## Interaction timing rules
 
-Discord requires interaction acknowledgement within approximately three seconds of generation (`interaction.createdTimestamp`). An acknowledgement taking longer than 1.5 seconds emits a rate-limited latency warning (`INTERACTION_ACK_WARN_MS`). After acknowledgement, the bot has up to 15 minutes to complete work.
+Discord allows three seconds from `interaction.createdTimestamp` for the first reply, deferral or
+modal. After acknowledgement, the token lasts up to 15 minutes. The dispatcher logs private commands
+that take at least 1.5 seconds from creation to completion. The interaction ID, age at dispatch,
+age at the first request and acknowledgement duration distinguish a late arrival from a slow
+callback or slow rendering. `acknowledgePanelInteraction()` checks the same threshold after
+`deferUpdate()`.
 
-When Discord returns `Unknown interaction`, command dispatch stops and records a warning. The expired token cannot carry an error reply.
-
-Routed interaction failures record the interaction's age at dispatch and the dispatch duration. Raw
-modal REST failures record its age before the request and the request duration, so logs distinguish
-late arrival from handler work and Discord request latency.
+Routed failures record dispatch age and duration. Raw modal failures also record request age and
+duration. For Discord errors `10062` (unknown interaction) and `40060` (already acknowledged), log
+the code and timing without the callback URL or request body. An expired token cannot carry an
+error reply.
 
 ### Reply and deferral ownership
 
-A fast command can reply directly. Commands that need database, network, or other asynchronous work acknowledge first with `deferReply()`. Synchronous rejection checks can run before deferral.
+The dispatcher requests confirmation when deferring a read-only panel such as `/providers` or
+`/personal providers`. On `40060`, `deferPrivatePanelReply()` fetches the original reply. Continue
+only when both `Ephemeral` and `Loading` are set. A completed, public or unavailable reply ends
+the command before any cooldown or panel work. The handler edits the pending reply once.
 
-Opening a modal acknowledges the original interaction with `showModal()`, so pre-deferral prevents the modal from opening. Pre-modal reads must fit within the acknowledgement deadline. The modal submission is a new interaction: `promptWithRawModal()` can auto-defer that submission when passed `MessageFlags.Ephemeral`, or its caller can defer the returned submission before asynchronous work.
+Keep actions out of that recovery path. Setup can create a draft, expression management can
+synchronize records and joining voice can start a session. Each stops on a deferral conflict.
+Commands outside the dispatcher list own their first response.
+
+Opening a modal acknowledges the click. Never defer that interaction first. Model settings use
+`loadForPanelModal()` for the workspace lookup. Image model and style pickers share the same
+two-second budget across their reads, including personal and provider panels. If a read takes too
+long, the router replies privately so the user can try again. Only race the data load against the
+timer. A late result must never open a modal or save a change.
+
+A modal submission starts a new interaction. Recheck permission and the displayed selection
+against current data before saving. `promptWithRawModal()` can defer the submission when passed
+`MessageFlags.Ephemeral`, or its caller can defer it before asynchronous work.
 
 ### Pattern 3A and 3B: Checkbox management modals
 

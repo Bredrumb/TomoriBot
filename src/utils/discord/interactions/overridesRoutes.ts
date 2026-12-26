@@ -134,7 +134,7 @@ export async function executeOverridesCommand(
   requestedPage: string | null,
   load = loadServerOverrides,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const destination = requestedPage ? resolvePanelPage(listOverridesPageDestinations(locale), requestedPage) : null;
   const location = { locale, page: destination?.category ?? "overview", range: 0 };
   const state = await resolveState(interaction, location, load);

@@ -546,7 +546,10 @@ describe("routed raw modal gateway support", () => {
 describe("shutdown raw modal acknowledgement", () => {
   beforeAll(() => initializeLocalizer());
 
-  it("preserves modal preparation and REST timing for the router when the token expires", async () => {
+  it.each([
+    [10062, 404],
+    [40060, 400],
+  ])("preserves modal preparation and REST timing for Discord error %i", async (code, status) => {
     const client = new Client({ intents: [] });
     const patchState = (globalThis as GlobalDiscordState).__webSocketPatched;
     const opener = Object.assign(createRouteInteraction(), {
@@ -559,14 +562,14 @@ describe("shutdown raw modal acknowledgement", () => {
     const errors = spyOn(log, "error").mockResolvedValue(undefined);
     const fetchSpy = stubGlobalFetch(async () => {
       now += 2_000;
-      return Response.json({ message: "Expired interaction", code: 10062 }, { status: 404 });
+      return Response.json({ code }, { status });
     });
     try {
       await expect(
         showRoutedRawModal(opener, { custom_id: "fixture-modal", title: "Fixture", components: [] }),
       ).rejects.toMatchObject({
-        code: 10062,
-        status: 404,
+        code,
+        status,
         interactionAgeAtRequestMs: 1_000,
         requestDurationMs: 2_000,
       });

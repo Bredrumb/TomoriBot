@@ -161,7 +161,8 @@ describe("config scope failure copy", () => {
         },
       );
       expect(scopeReads).toBe(0);
-      expect(JSON.stringify(interaction.replies)).toContain(
+      expect(interaction.calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+      expect(JSON.stringify(interaction.edits)).toContain(
         localizedCopy("en-US", "commands.config.panel.denied_detail"),
       );
     }

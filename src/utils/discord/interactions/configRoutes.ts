@@ -274,7 +274,7 @@ import { mcpConfigOperations } from "@/utils/mcp/mcpConfigOperations";
 import { startMcpSignIn } from "@/utils/mcp/oauth/signIn";
 import { handleConfigMcpModalOpen, handleConfigMcpRoutes } from "@/utils/discord/interactions/configMcpRoutes";
 import { handleConfigStPresetsRoute } from "@/utils/discord/interactions/configStPresetsRoutes";
-import { replyPanelReceipt } from "@/utils/discord/ui/panel";
+import { editPanelReceipt, replyPanelReceipt } from "@/utils/discord/ui/panel";
 
 const MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "avatar-open",
@@ -3930,7 +3930,7 @@ export async function executeConfigCommand(
 
   const actor = resolveConfigActor(interaction);
   if (actor.workspaceKind === "guild" && !actor.isManager) {
-    await replyPanelReceipt(interaction, deniedReceipt(locale));
+    await editPanelReceipt(interaction, deniedReceipt(locale));
     return;
   }
 

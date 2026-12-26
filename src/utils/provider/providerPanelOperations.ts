@@ -16,6 +16,7 @@ import type {
   CustomEndpointApiStyle,
   CustomEndpointCapability,
   CustomEndpointRow,
+  DiffusionModelRow,
   FallbackModelRef,
   PersonalProviderCapability,
   SavedProviderConfigRow,
@@ -430,6 +431,7 @@ function createModel(
 type PanelSavedConfig = SavedProviderConfigRow | UserSavedProviderConfigRow;
 
 interface PanelModelContext {
+  imageRows: Map<string, DiffusionModelRow[]>;
   scope: { kind: "server" | "personal"; ownerId: number };
   state: TomoriState | null;
   activeTextId: number | null;
@@ -446,6 +448,7 @@ interface PanelModelContext {
 function serverModelContext(state: TomoriState): PanelModelContext {
   return {
     scope: { kind: "server", ownerId: state.server_id },
+    imageRows: new Map(),
     state,
     activeTextId: state.config.llm_id,
     activeEmbeddingId: state.config.embedding_model_id ?? null,
@@ -468,6 +471,7 @@ function personalModelContext(
   const text = getActivePersonalProviderForCapability(configs, "text");
   return {
     scope: { kind: "personal", ownerId: userId },
+    imageRows: new Map(),
     state,
     activeTextId: text?.llm_id ?? null,
     activeEmbeddingId: getActivePersonalProviderForCapability(configs, "embedding")?.embedding_model_id ?? null,
@@ -523,7 +527,8 @@ async function buildCuratedCapabilities(
   const [textRows, imageRows, embeddingRows, videoRows, decisionRows, speechRows, transcriptionRows] =
     await Promise.all([
       llmModelRepo.loadAvailableModelsForProvider(catalogProvider, false, context.scope),
-      llmModelRepo.loadAvailableDiffusionModels(catalogProvider, false, context.scope),
+      context.imageRows.get(catalogProvider) ??
+        llmModelRepo.loadAvailableDiffusionModels(catalogProvider, false, context.scope),
       llmModelRepo.loadAvailableEmbeddingModels(catalogProvider, false, context.scope),
       llmModelRepo.loadAvailableVideoGenerationModels(catalogProvider, false, context.scope),
       context.scope.kind === "personal"
@@ -532,6 +537,7 @@ async function buildCuratedCapabilities(
       llmModelRepo.loadAvailableSpeechModels(catalogProvider, context.scope),
       option ? Promise.resolve([]) : llmModelRepo.loadAvailableTranscriptionModels(provider, context.scope),
     ]);
+  context.imageRows.set(catalogProvider, imageRows ?? []);
   const workspaceFallbacks = context.scopeFallbacks.filter((ref) => providerOptionFallbackRefServes(ref, provider));
   const providerFallbacks = (
     savedConfig && "fallback_model_refs" in savedConfig ? (savedConfig.fallback_model_refs ?? []) : []
@@ -814,7 +820,11 @@ function buildEndpointEntries(
   });
 }
 
-async function applyImagePreferences(entries: ProviderPanelEntry[], scope: PanelModelContext["scope"]) {
+async function applyImagePreferences(
+  entries: ProviderPanelEntry[],
+  { scope, imageRows }: PanelModelContext,
+  configs: readonly PanelSavedConfig[],
+) {
   const groups = entries.flatMap((entry) => {
     if (entry.kind === "brave") return [];
     const models = entry.capabilities.find((section) => section.capability === "image")?.models;
@@ -836,7 +846,7 @@ async function applyImagePreferences(entries: ProviderPanelEntry[], scope: Panel
       model.imagePurpose = preference?.purpose ?? undefined;
     }
   }
-  return loadImageModelOptions(scope, false, rows);
+  return loadImageModelOptions(scope, false, { preferences: rows, configs, imageRows });
 }
 
 function resolveInitialEntryId(
@@ -963,7 +973,7 @@ export async function loadServerProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries, ...braveEntry].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  const imageModels = await applyImagePreferences(entries, modelContext.scope);
+  const imageModels = await applyImagePreferences(entries, modelContext, savedResult.configs);
 
   return {
     state,
@@ -1051,7 +1061,7 @@ async function loadPersonalProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  const imageModels = await applyImagePreferences(entries, modelContext.scope);
+  const imageModels = await applyImagePreferences(entries, modelContext, savedResult.configs);
   return {
     state,
     scopeKind: "personal",

@@ -1,3 +1,4 @@
+import { loadForPanelModal } from "@/utils/discord/interactions/panelController";
 import type { PanelReceipt } from "@/types/discord/panel";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { invalidateUserCache } from "@/utils/cache/userCache";
@@ -55,7 +56,7 @@ export async function openImageModelPicker(
   showModal: (interaction: ButtonInteraction, modal: RawModalPayload) => Promise<void> = showRoutedRawModal,
   providers?: { namespace: ProvidersRouteNamespace; models: ImageModelOption[] },
 ): Promise<void> {
-  const models = await loadImageModels(scope, route, providers?.models);
+  const models = await loadForPanelModal(interaction, () => loadImageModels(scope, route, providers?.models));
   if (route.start >= models.length) {
     await replyPanelReceipt(interaction, staleSelection(route.locale));
     return;

@@ -37,7 +37,14 @@ it.skipIf(!DB_TESTS_AVAILABLE)("keeps one sentence per server persona and releas
   const deadline = results[0].releaseAt;
   expect(results[1].releaseAt).toEqual(deadline);
   expect((await getCachedMainPersona(guildId))?.jailed_until).toEqual(deadline);
-  expect((await personaRepository.loadState(guildId))?.jailed_until).toEqual(deadline);
+  expect(await personaRepository.loadState(guildId)).toMatchObject({
+    persona_id: refs.personaId,
+    jailed_until: deadline,
+  });
+  expect(await personaRepository.loadAllForServer(guildId)).toMatchObject([
+    { persona_id: refs.personaId, jailed_until: deadline },
+    { persona_id: actorId, jailed_until: null },
+  ]);
   expect((await getCachedAllPersonas(guildId)).filter(isPersonaJailed).map((p) => p.persona_id)).toEqual([
     refs.personaId,
   ]);

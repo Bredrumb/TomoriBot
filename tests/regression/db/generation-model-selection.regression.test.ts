@@ -2,7 +2,7 @@ import {
   loadSavedProvidersForCapability,
   loadUserSavedProvidersForCapability,
 } from "@/utils/provider/savedProviderConfig";
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { Message } from "discord.js";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import { configRepository, imageModelRepo, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
@@ -19,9 +19,11 @@ import {
 } from "@/utils/provider/generationModels";
 import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import { loadImageModelOptions, loadUsableImageModels } from "@/utils/provider/usableImageModels";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
-import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
+import { providerPanelOperations } from "@/utils/provider/providerPanelOperations";
+import { cleanupFixtures, insertFixtures, FIXTURE_IDS, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
@@ -32,6 +34,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
 
   beforeAll(async () => {
     await setupTestDb();
+    await initializeLocalizer();
     refs = await insertFixtures(testSql);
     const [image] =
       await testSql`SELECT diffusion_model_id FROM image_diffusion_models WHERE provider = 'google' AND NOT is_deprecated LIMIT 1`;
@@ -135,6 +138,47 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
       await testSql`UPDATE server_novelai_imagegen_configs SET nai_diffusion_model_id = NULL WHERE server_id = ${refs.serverId}`;
       await testSql`UPDATE user_saved_provider_configs SET diffusion_model_id = NULL, nai_diffusion_model_id = NULL, assigned_capabilities = '{}', enabled_capabilities = '{}' WHERE user_id = ${refs.userId}`;
       await imageModelRepo.setEnabled(personal, []);
+    }
+  });
+
+  it("reuses each provider catalog once per panel while preserving scoped model order and defaults", async () => {
+    const server = { kind: "server", ownerId: refs.serverId } as const;
+    const personal = { kind: "personal", ownerId: refs.userId } as const;
+    const google = { modelId: imageId, provider: "google" };
+    const openrouter = { modelId: personalImageId, provider: "openrouter" };
+    try {
+      await imageModelRepo.setEnabled(server, [google]);
+      await imageModelRepo.setEnabled(personal, [google, openrouter]);
+      await imageModelRepo.setDefault(personal, google);
+      for (const scope of [server, personal]) {
+        const expected = await loadImageModelOptions(scope);
+        const catalogs = spyOn(llmModelRepo, "loadAvailableDiffusionModels");
+        const configs = spyOn(
+          llmProviderRepo,
+          scope.kind === "server" ? "loadSavedProviderConfigsResult" : "loadUserSavedProviderConfigsResult",
+        );
+        try {
+          const panel =
+            scope.kind === "server"
+              ? await providerPanelOperations.loadServerProviderPanelScope(FIXTURE_IDS.serverDiscId)
+              : await providerPanelOperations.loadPersonalProviderPanelScope(
+                  FIXTURE_IDS.userDiscId,
+                  FIXTURE_IDS.serverDiscId,
+                );
+          expect(panel?.data.imageModels).toEqual(expected);
+          expect(expected.some((model) => model.modelId === personalImageId)).toBe(scope.kind === "personal");
+          expect(configs).toHaveBeenCalledTimes(1);
+          const names = catalogs.mock.calls.map(([provider]) => provider);
+          expect(names.length).toBeGreaterThan(1);
+          expect(new Set(names).size).toBe(names.length);
+        } finally {
+          catalogs.mockRestore();
+          configs.mockRestore();
+        }
+      }
+    } finally {
+      await imageModelRepo.setEnabled(personal, []);
+      await imageModelRepo.setEnabled(server, []);
     }
   });
 
