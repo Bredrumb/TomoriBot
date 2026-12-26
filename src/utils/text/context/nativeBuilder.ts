@@ -393,7 +393,7 @@ export async function buildContextNative(
       const stmResult = await buildShortTermMemoryContext({
         triggeringUserId: actualTriggeringUserId,
         currentChannelId: channelId,
-        currentServerId: guildId,
+        currentServerId: isDMChannel ? "DM" : guildId,
         tomoriState,
         triggererName,
         botName,
