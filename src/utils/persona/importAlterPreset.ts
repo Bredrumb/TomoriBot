@@ -11,7 +11,7 @@ import { log } from "@/utils/misc/logger";
 import { resolvePersonaAvatarPublicUrl, uploadPersonaAvatarToStorage } from "@/utils/storage/avatarStorage";
 import { getAllBaseTriggerWords } from "@/utils/text/localizer";
 import { claimAlterTriggerWords, type TakenTriggerWord } from "@/utils/persona/alterTriggerClaims";
-import type { PresetImportMode, PresetExportData } from "@/types/preset/presetExport";
+import type { PresetImportMode, PresetExportData, LineageOutcome } from "@/types/preset/presetExport";
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import {
@@ -37,7 +37,7 @@ export type ImportAlterPresetResult =
       nickname: string;
       triggers: string[];
       skippedTriggers: string[];
-      reusedLineage: boolean;
+      lineageOutcome: LineageOutcome;
       usedMainAvatarFallback: boolean;
       mainPersonaNickname: string;
       fallbackAvatarDisplayUrl: string | null;
@@ -122,7 +122,14 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     client.user?.displayAvatarURL({ extension: "png", size: 1024, forceStatic: true }) ??
     null;
 
-  const importedLineageId = presetData.persona_lineage_id ?? null;
+  const { lineageId: importedLineageId, outcome } = await presetRepository.resolveImportLineage(
+    mainPersona.server_id,
+    serverDiscId,
+    presetData,
+    identityMode,
+    matchingOfficialPreset,
+    "alter",
+  );
   let newAlterRow: { persona_id?: number; persona_lineage_id?: number | string | bigint } | undefined;
   try {
     newAlterRow = matchingOfficialPreset
@@ -130,7 +137,7 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
           serverId: mainPersona.server_id,
           nickname: presetData.tomori_nickname,
           preset: matchingOfficialPreset,
-          personaLineageId: identityMode === "preserve" ? importedLineageId : null,
+          personaLineageId: importedLineageId,
           useFreshLineage: identityMode === "fork",
           triggerWords: uniqueTriggers,
           personaPrompt: typeof presetData.persona_prompt === "string" ? presetData.persona_prompt : null,
@@ -142,7 +149,7 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
           attributePublicFlags: presetData.attribute_public_flags,
           sampleDialoguesIn: presetData.sample_dialogues_in,
           sampleDialoguesOut: presetData.sample_dialogues_out,
-          personaLineageId: identityMode === "preserve" ? importedLineageId : null,
+          personaLineageId: importedLineageId,
           presetLineageId: importMode === "bundle" ? (presetData.preset_lineage_id ?? null) : null,
           namingConfig: importMode === "bundle" ? (presetData.naming_config ?? EMPTY_PERSONA_NAMING_CONFIG) : undefined,
           physicalAppearanceTags: presetData.physical_appearance_tags ?? [],
@@ -260,7 +267,7 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     nickname: presetData.tomori_nickname,
     triggers: uniqueTriggers,
     skippedTriggers: taken.map(({ trigger }) => trigger),
-    reusedLineage: identityMode === "preserve" && (createdAsPointer || importedLineageId !== null),
+    lineageOutcome: outcome,
     usedMainAvatarFallback,
     mainPersonaNickname: mainPersona.persona_nickname,
     fallbackAvatarDisplayUrl,

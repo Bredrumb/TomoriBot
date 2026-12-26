@@ -318,11 +318,22 @@ ALTER TABLE personas
 ALTER TABLE personas
 	ALTER COLUMN persona_lineage_id SET NOT NULL;
 
-SELECT setval(
-	'persona_lineage_id_seq',
-	GREATEST((SELECT COALESCE(MAX(persona_lineage_id), 0) FROM personas), 10000),
-	true
-);
+DO $$
+DECLARE
+  sequence_floor BIGINT;
+BEGIN
+  SELECT GREATEST(MAX(persona_lineage_id), 10000) INTO sequence_floor FROM personas;
+
+  IF EXISTS (
+    SELECT 1 FROM persona_lineage_id_seq
+    WHERE last_value < sequence_floor OR (last_value = sequence_floor AND NOT is_called)
+  ) THEN
+    -- Alter the sequence so concurrent allocations wait until setval finishes.
+    ALTER SEQUENCE persona_lineage_id_seq NO CYCLE;
+    PERFORM setval('persona_lineage_id_seq', GREATEST(last_value, sequence_floor), true)
+    FROM persona_lineage_id_seq;
+  END IF;
+END $$;
 
 DO $$
 BEGIN

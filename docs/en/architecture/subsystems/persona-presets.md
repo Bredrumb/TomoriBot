@@ -130,6 +130,16 @@ The first local edit to prompt text, attributes, sprites, naming, or the Gemini 
   Assistant examples without matching user inputs receive the existing model-only dialogue marker
   in the exported copy; stored examples stay unchanged. Both formats pass import validation before
   export succeeds. An input without an assistant reply fails validation.
+- Native JSON, PNG and Bundle exports include a versioned `lineage_proof` for the persona's
+  **memory identity** (`persona_lineage_id`). Anyone with the file can reuse that ID on the same
+  bot. The proof covers only the ID, so edits to the persona's writing leave it valid. SillyTavern
+  exports omit both fields.
+  When an importer chooses to preserve memories, `PresetRepository.resolveImportLineage` accepts
+  a positive ID if the proof verifies or the destination server already has a persona or records
+  for that ID. Personal memories span servers and cannot establish local use.
+  An unverified ID falls back to the matching official preset's ID or a new one. If a custom card
+  supplies no ID, the Main keeps its current identity and an Alter gets a new one. Choosing to
+  start fresh always allocates a new ID.
 - **Import**: Re-establishes a live preset pointer only when attributes, public flags, dialogues, triggers, and prompt text exactly match the seeded preset and the card's idle nudge list, when it has one, equals the preset's. Deviations produce independent materialized copies. Importing an authored voice description also
   materializes the persona; older cards without it keep their pointer behavior. Main and alter
   imports restore the description and priority. Cards without a priority default to Clone, which

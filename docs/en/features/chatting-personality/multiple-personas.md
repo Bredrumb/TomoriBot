@@ -31,6 +31,16 @@ facts and memories that each persona can hold, see [Memory](/features/knowledge/
 - `/persona import`: import a shared character card (Sillytavern, etc.) or a TomoriBot card as a Main persona or an Alter persona.
 - `/persona remove`: delete an alter persona.
 
+### Moving a persona to another server
+
+To keep a custom persona's memory identity, run `/persona export` in the original server and
+import the new TomoriBot file on the same bot. Choose to preserve memories during import.
+An older card without proof of its identity starts fresh in a server that hasn't used it before.
+
+The file contains no personal memories. Anyone you share it with can use it to bring back the
+same persona, which can recall its personal memories of people who chat with it in either server.
+Server memories stay in their original server.
+
 ### Main and alter personas
 
 By default, a server can have 50 personas, including the main persona and up to 49 alters.
