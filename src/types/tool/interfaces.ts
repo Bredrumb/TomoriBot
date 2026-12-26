@@ -347,6 +347,7 @@ export interface Tool {
   description: string;
   category: ToolCategory;
   supportsSpriteSelection?: boolean;
+  interactionImageModels?: string[];
   voiceOnly?: boolean;
 
   parameters: ToolParameterSchema;

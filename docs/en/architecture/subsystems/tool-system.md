@@ -53,6 +53,12 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   `style_snippet`. Dispatch resolves the name against the current server list before reserving quota.
   Both image pipelines expand the snippet in the provider request. History and prompt attachments
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
+- `interact_with_target` offers `generation_model` only when the turn allows `generate_image` and
+  its assembled list includes a text-to-image model. It copies the eligible aliases and optional
+  `style_snippet` names from that list. Choosing a model generates one illustration with the actor
+  first and the target second. The tool shares model checks, quota, generation and delivery records
+  with `generate_image` and uses the [gesture embed](/architecture/subsystems/command-system/)
+  for delivery. NovelAI receives appearance text without reference images to keep the subjects separate.
 - Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
 - `use_skill` lists names and purposes for skills the server manager has enabled by filling in

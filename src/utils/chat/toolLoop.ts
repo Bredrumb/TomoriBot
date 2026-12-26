@@ -1083,7 +1083,8 @@ async function executeToolCall(
         },
       }
     : await runUnderWatchdog(params.context.channel.id, () => {
-        setChannelActiveToolName(params.context.channel.id, functionName);
+        const illustratesGesture = functionName === "interact_with_target" && executionArgs.generation_model;
+        setChannelActiveToolName(params.context.channel.id, illustratesGesture ? "generate_image" : functionName);
         let finishTool: (() => void) | undefined;
         const execution = spokenTurn
           ? ToolRegistry.executeTool(functionName, executionArgs, toolContext, (mcpType) => {

@@ -8,6 +8,7 @@ import type {
   ToolAssemblyState,
   ToolAvailabilityLlmState,
   ToolContext,
+  ToolParameterSchema,
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
@@ -109,6 +110,18 @@ export function getAvailableToolsForProvider(tools: Iterable<Tool>, provider: st
   return availableTools;
 }
 
+export function allowsInteractionImage({
+  tomoriState,
+  streamContext,
+}: Pick<ToolContext, "tomoriState" | "streamContext">): boolean {
+  return (
+    tomoriState.config.imagegen_enabled &&
+    !streamContext?.disableAllTools &&
+    streamContext?.deliveryMode !== "user_impersonation" &&
+    (streamContext?.deliberateToolAllowedNames?.includes("generate_image") ?? true)
+  );
+}
+
 // Placeholder channel/client are passed at declaration time, so isAvailableForContext hooks may read only
 // streamContext and tomoriState.
 export function applyStreamContextAvailability(params: {
@@ -119,12 +132,8 @@ export function applyStreamContextAvailability(params: {
   tomoriState: TomoriState;
 }): Tool[] {
   const { providerLabel, provider, builtInTools, streamContext, tomoriState } = params;
-  if (!streamContext) {
-    return builtInTools;
-  }
-
   const declarationContext: ToolContext = {
-    streamContext,
+    streamContext: streamContext ?? undefined,
     provider,
     channel: {} as BaseGuildTextChannel,
     client: {} as Client,
@@ -132,11 +141,13 @@ export function applyStreamContextAvailability(params: {
     locale: "en-US",
   };
 
-  const filteredTools = builtInTools.flatMap((tool) => {
-    if (tool.isAvailableForContext?.(provider, declarationContext) === false) return [];
-    const variant = applyToolActionAvailability(tool, tomoriState.config, streamContext);
-    return variant ? [variant] : [];
-  });
+  const filteredTools = !streamContext
+    ? builtInTools
+    : builtInTools.flatMap((tool) => {
+        if (tool.isAvailableForContext?.(provider, declarationContext) === false) return [];
+        const variant = applyToolActionAvailability(tool, tomoriState.config, streamContext);
+        return variant ? [variant] : [];
+      });
 
   if (filteredTools.length !== builtInTools.length) {
     log.info(
@@ -144,27 +155,45 @@ export function applyStreamContextAvailability(params: {
     );
   }
 
+  const image = allowsInteractionImage(declarationContext)
+    ? filteredTools.find((tool) => tool.name === "generate_image")
+    : undefined;
+  const models = image?.interactionImageModels;
+  const styles = image?.parameters.properties.style_snippet?.enum;
   const roster =
+    streamContext &&
     streamContext.deliveryMode !== "user_impersonation" &&
     !streamContext.disableAllTools &&
     streamContext.personaSprites?.personaId === tomoriState.persona_id
       ? streamContext.personaSprites
       : undefined;
   return filteredTools.map((tool) => {
-    if (!tool.supportsSpriteSelection || !roster?.spriteKeys.length) return tool;
-    return createToolVariant(tool, {
-      parameters: {
-        ...tool.parameters,
-        properties: {
-          ...tool.parameters.properties,
-          sprite: {
-            type: "string",
-            description:
-              "Exact available sprite label. Empty string selects the base appearance. Omit to keep the current appearance.",
-          },
-        },
-      },
-    });
+    const illustrate = tool.name === "interact_with_target" && models?.length;
+    const sprite = tool.supportsSpriteSelection && roster?.spriteKeys.length;
+    if (!illustrate && !sprite) return tool;
+    const properties: ToolParameterSchema["properties"] = { ...tool.parameters.properties };
+    if (illustrate) {
+      properties.generation_model = {
+        type: "string",
+        enum: models,
+        description: "Choose a generate_image model to illustrate this gesture. Omit for a text-only gesture.",
+      };
+      if (styles?.length) {
+        properties.style_snippet = {
+          type: "string",
+          enum: styles,
+          description: "Optional saved style from generate_image. Requires generation_model.",
+        };
+      }
+    }
+    if (sprite) {
+      properties.sprite = {
+        type: "string",
+        description:
+          "Exact available sprite label. Empty string selects the base appearance. Omit to keep the current appearance.",
+      };
+    }
+    return createToolVariant(tool, { parameters: { ...tool.parameters, properties } });
   });
 }
 

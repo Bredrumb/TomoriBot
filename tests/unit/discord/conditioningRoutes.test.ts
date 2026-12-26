@@ -1,5 +1,14 @@
-import { beforeAll, describe, expect, it } from "bun:test";
-import { MessageFlags, type ButtonInteraction, type Client, type ModalSubmitInteraction } from "discord.js";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
+import * as userCache from "@/utils/cache/userCache";
+import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
+import {
+  MessageFlags,
+  type ModalBuilder,
+  type ButtonInteraction,
+  type Client,
+  type ModalSubmitInteraction,
+} from "discord.js";
 import {
   createConditioningInteractionRoute,
   type ConditioningRouteDependencies,
@@ -102,6 +111,55 @@ function createMockInteraction(customId: string, options: MockInteractionOptions
 }
 
 describe("conditioning panel routes", () => {
+  it("opens public read-only gesture details without granting management access", async () => {
+    const route = createConditioningInteractionRoute();
+    const id = "300000000000000003";
+    const reason = "sharing snacks";
+    const locale = "en-US";
+    using _user = spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+    using lookup = spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(
+      new Map([
+        [
+          id,
+          {
+            message_disc_id: id,
+            ref_kind: "generation",
+            generation_source: { provider: "google", model: "illustrator", interactionReason: reason },
+            generation_prompt: "hug",
+            memory_content: null,
+            memory_tags: null,
+            reminder_purpose: null,
+            ref_id: null,
+          },
+        ],
+      ]),
+    );
+    const open = async (details: ConditioningPanelRoute) => {
+      const customId = buildConditioningRouteId(details);
+      const button = createRouteInteraction({ customId, isManager: false });
+      Object.assign(button.message, { id });
+      await route.execute(CLIENT, button as unknown as ButtonInteraction, parseRouteOrThrow(customId));
+      expect(button.calls.map(({ method }) => method)).toEqual(["showModal"]);
+      return collectTextDisplays((button.calls[0].payload as ModalBuilder).toJSON()).join("\n");
+    };
+    for (const subject of ["user", "persona", "both"] as const) {
+      const content = await open({ action: "stand-in", subject, locale });
+      expect(content.includes(localizer(locale, "commands.conditioning.shared.user_appearance_hint"))).toBe(
+        subject !== "persona",
+      );
+      expect(content.includes(localizer(locale, "commands.conditioning.shared.persona_appearance_hint"))).toBe(
+        subject !== "user",
+      );
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await open({ action: "reason", locale })).toBe(reason);
+    expect(lookup).toHaveBeenCalledWith([id]);
+    lookup.mockResolvedValue(new Map());
+    expect(await open({ action: "reason", locale })).toBe(
+      localizer(locale, "commands.conditioning.shared.reason_unavailable"),
+    );
+  });
+
   it("denies access to a non-manager before reading or deleting anything", async () => {
     let deleteCalled = false;
     let modalShown = false;

@@ -1,4 +1,5 @@
 import type { ToolContext } from "@/types/tool/interfaces";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { sendToolMediaPost } from "@/utils/discord/webhook/toolMediaDelivery";
 import { isMinimalNotice } from "@/utils/discord/toolProgressNotice";
@@ -63,43 +64,75 @@ export function buildGeneratedImageComponentsV2Payload(
   };
 }
 
+export interface GeneratedToolImage {
+  buffer: Buffer;
+  filename: string;
+  promptAttachment?: AttachmentBuilder;
+  source: GeneratedMediaSource;
+  prompt: string;
+  referencedIdentities: string[];
+  metricKey: string;
+  credentialProvider?: string;
+  userRemaining?: number;
+}
+
+export function generatedImageFiles(image: GeneratedToolImage): AttachmentBuilder[] {
+  const files = [new AttachmentBuilder(image.buffer, { name: image.filename })];
+  const prompt = image.promptAttachment;
+  if (prompt)
+    files.push(
+      new AttachmentBuilder(prompt.attachment, {
+        name: prompt.name ?? undefined,
+        description: prompt.description ?? undefined,
+      }),
+    );
+  return files;
+}
+
+export async function recordGeneratedImage(
+  context: ToolContext,
+  messageId: string,
+  image: GeneratedToolImage,
+  interactionReason?: string,
+) {
+  const source = interactionReason ? { ...image.source, interactionReason } : image.source;
+  await recordMinimalNoticeRef(messageId, { kind: "generation", source, prompt: image.prompt });
+  if (context.internalUserId) {
+    statRepository.recordStat({
+      serverId: context.tomoriState.server_id,
+      userId: context.internalUserId,
+      lineageId: context.tomoriState.persona_lineage_id ?? 0,
+      metric: "image_generated",
+      metricKey: image.metricKey,
+      credentialProvider: image.credentialProvider,
+    });
+  }
+}
+
 export async function sendGeneratedImage(
   context: ToolContext,
-  attachment: AttachmentBuilder,
-  attachmentFilename: string,
+  image: GeneratedToolImage,
   elapsedMs: number,
-  source: GeneratedMediaSource,
-  prompt: string,
-  referencedIdentities: string[] = [],
-  promptAttachment?: AttachmentBuilder,
 ): Promise<import("discord.js").Message> {
   const config = context.tomoriState.config;
-  const visibleSource = isMinimalNotice(config, "image_generation") ? undefined : source;
+  const visibleSource = isMinimalNotice(config, "image_generation") ? undefined : image.source;
   const componentsPayload = buildGeneratedImageComponentsV2Payload(
-    attachmentFilename,
+    image.filename,
     elapsedMs,
     context.locale,
-    referencedIdentities,
-    Boolean(promptAttachment),
-    attachment.spoiler,
+    image.referencedIdentities,
+    Boolean(image.promptAttachment),
+    image.filename.startsWith("SPOILER_"),
     visibleSource,
   );
-  const files = () =>
-    [attachment, ...(promptAttachment ? [promptAttachment] : [])].map(
-      (file) =>
-        new AttachmentBuilder(file.attachment, {
-          name: file.name ?? undefined,
-          description: file.description ?? undefined,
-        }),
-    );
   const message = await sendToolMediaPost(
     context,
-    () => ({ files: files(), ...componentsPayload, withComponents: true }),
+    () => ({ files: generatedImageFiles(image), ...componentsPayload, withComponents: true }),
     () => ({
-      files: files(),
+      files: generatedImageFiles(image),
       ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
     }),
   );
-  await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
+  await recordGeneratedImage(context, message.id, image);
   return message;
 }

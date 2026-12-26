@@ -114,7 +114,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Minimal notice refs — regression", () =>
 
   it("preserves the delivered generation source when model selections change", async () => {
     const messageId = "_rt_minimal_generation";
-    const source = { provider: "openrouter", model: "fixture/first-model" };
+    const source = { provider: "openrouter", model: "fixture/first-model", interactionReason: "sharing snacks" };
     const prompt = "a lighthouse at dusk, {user} waving from the shore";
     expect(await minimalNoticeRefRepository.record(messageId, { kind: "generation", source, prompt })).toBe(true);
     expect(

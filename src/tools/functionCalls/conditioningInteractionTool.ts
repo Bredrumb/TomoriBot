@@ -1,6 +1,9 @@
 import { MessageFlags, PermissionFlagsBits, escapeMarkdown } from "discord.js";
 import { z } from "zod";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
+import { allowsInteractionImage } from "@/tools/availability";
+import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
+import { imageRequest } from "@/tools/functionCalls/imageToolSchema";
 import { tomoriChat, suppressNextSelfReply } from "@/events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
@@ -12,8 +15,9 @@ import {
   normalizeConditioningReason,
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
-import { buildConditioningInteractionEmbed } from "@/utils/conditioning/conditioningEmbed";
+import { buildConditioningInteractionPost } from "@/utils/conditioning/conditioningEmbed";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
@@ -34,8 +38,13 @@ const interactionArgs = z
       .optional()
       .default(""),
     food: z.string().trim().min(1).max(CONDITIONING_REASON_MAX_LENGTH).optional(),
+    generation_model: imageRequest.shape.model.optional(),
+    style_snippet: imageRequest.shape.style_snippet,
   })
   .superRefine((value, ctx) => {
+    if (value.style_snippet && !value.generation_model) {
+      ctx.addIssue({ code: "custom", path: ["style_snippet"], message: "style_snippet requires generation_model" });
+    }
     if (value.action === "feed" && !value.food) {
       ctx.addIssue({ code: "custom", path: ["food"], message: "food is required when action is feed" });
     }
@@ -89,7 +98,13 @@ export class ConditioningInteractionTool extends BaseTool {
     if (!context.guildId || !("guild" in context.channel) || !("send" in context.channel)) {
       return { success: false, error: "This interaction requires a server channel." };
     }
-    const { target, action, reason, food } = parsed.data;
+    const { target, action, reason, food, generation_model: model, style_snippet } = parsed.data;
+    if (model && !allowsInteractionImage(context)) {
+      return {
+        success: false,
+        error: "Image generation is unavailable this turn. Omit generation_model and style_snippet.",
+      };
+    }
     let conditioningSaved = false;
     let responseDelivered = false;
     const cancelled = () => context.abortSignal?.aborted || context.isExecutionCancelled?.() === true;
@@ -179,30 +194,44 @@ export class ConditioningInteractionTool extends BaseTool {
         resolution.targetType === "user" && /^\d{17,20}$/u.test(resolution.targetId)
           ? `<@${resolution.targetId}>`
           : undefined;
-      const embed = buildConditioningInteractionEmbed({
-        locale: context.locale,
-        type,
-        actionKey: action,
-        actorLabel: escapeMarkdown(actor.persona_nickname),
-        targetName: resolution.displayLabel,
-        targetMention,
-        reasonText: reason,
-        extraContext: { food_text: action === "feed" ? ` \`${food}\`` : "" },
-        footerKey:
-          resolution.targetType === "persona"
-            ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
-            : "commands.conditioning.shared.user_footer",
-      });
+      const illustration =
+        model && permissions.has(PermissionFlagsBits.AttachFiles)
+          ? await illustrateInteraction(context, {
+              actor,
+              target: resolution.targetType === "persona" ? resolution.persona : resolution.targetId,
+              action,
+              food,
+              model,
+              styleSnippet: style_snippet,
+            })
+          : undefined;
       if (cancelled())
         return {
           success: conditioningSaved,
           message: "Interaction cancelled before delivery.",
           data: { conditioningSaved },
         };
+      const post = buildConditioningInteractionPost(
+        {
+          locale: context.locale,
+          type,
+          actionKey: action,
+          actorLabel: escapeMarkdown(actor.persona_nickname),
+          targetName: resolution.displayLabel,
+          targetMention,
+          reasonText: reason,
+          extraContext: { food_text: action === "feed" ? ` \`${food}\`` : "" },
+          footerKey:
+            resolution.targetType === "persona"
+              ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
+              : "commands.conditioning.shared.user_footer",
+        },
+        illustration,
+      );
       suppressNextSelfReply(context.channel.id);
       const outcome = await sendPersonaPost(
         { ...buildToolPersonaPostContext(context, actor), appearance: spriteSelection.appearance },
-        { embeds: [embed], flags: MessageFlags.SuppressNotifications },
+        { ...post, flags: MessageFlags.SuppressNotifications },
       );
       if (outcome.status !== "sent") {
         log.warn("Conditioning interaction was not delivered", outcome.error, {
@@ -231,6 +260,7 @@ export class ConditioningInteractionTool extends BaseTool {
       }
       const message = outcome.message;
       responseDelivered = true;
+      if (illustration) await recordGeneratedImage(context, message.id, illustration.image, reason);
       if (resolution.targetType === "persona" && !cancelled()) {
         await tomoriChat({
           client: context.client,
@@ -262,7 +292,12 @@ export class ConditioningInteractionTool extends BaseTool {
         success: true,
         responseDelivered: true,
         message: `The ${action} interaction was delivered to ${resolution.displayLabel}. Continue without repeating the gesture.`,
-        data: { action, target: resolution.displayLabel, message_id: message.id },
+        data: {
+          action,
+          target: resolution.displayLabel,
+          message_id: message.id,
+          ...(model ? { image_attached: !!illustration, ...illustration?.image.source } : {}),
+        },
       };
     } catch (error) {
       await log.error("Failed to perform a conditioning interaction", error, {

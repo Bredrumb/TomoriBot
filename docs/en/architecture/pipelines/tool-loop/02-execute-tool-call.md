@@ -33,7 +33,8 @@ sequence of validation and safety gates before invoking the registry:
 
 5. **Registry execution under watchdog:**
    The stage marks the channel's active tool name via `setChannelActiveToolName` and runs
-   `ToolRegistry.executeTool` under `runUnderWatchdog`. Dispatch races against a per-tool timeout
+   `ToolRegistry.executeTool` under `runUnderWatchdog`. A gesture with `generation_model` reports
+   `generate_image` as active so `/kill` can warn about a billable request. Dispatch races against a per-tool timeout
    (`TOOL_EXECUTION_TIMEOUT_MS`, default 300 s) and the turn-level kill signal (`turnAbortSignal`).
    A plain timeout yields `{ success: false }`, allowing the model to handle the failure; a kill
    signal returns `{ kind: "abort", status: "stopped_by_user" }`. The active tool name is cleared

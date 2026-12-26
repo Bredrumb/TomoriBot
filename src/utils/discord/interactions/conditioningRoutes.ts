@@ -1,5 +1,6 @@
 import {
   ComponentType,
+  escapeMarkdown,
   MessageFlags,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
@@ -11,6 +12,9 @@ import {
   conditioningMemoryRepository,
   type ConditioningGroup,
 } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
+import { buildTextDisplayModal } from "@/utils/discord/textDisplayModal";
+import { resolveUserLocale } from "@/utils/discord/interactionLocale";
 import { personaRepository } from "@/utils/db/repositories";
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { validateAndFallbackPanelPayload } from "@/utils/discord/interactions/panelController";
@@ -165,6 +169,43 @@ export function createConditioningInteractionRoute(
       }
       if (!expectsModal && !interaction.isButton()) {
         throw new Error(`Conditioning ${route.action} route requires a button interaction`);
+      }
+
+      if (route.action === "reason" && interaction.isButton()) {
+        const id = interaction.message.id;
+        const [locale, records] = await Promise.all([
+          resolveUserLocale(interaction),
+          minimalNoticeRefRepository.resolveByMessageIds([id]),
+        ]);
+        const ref = records.get(id);
+        const reason = ref?.ref_kind === "generation" && ref.generation_source.interactionReason;
+        await interaction.showModal(
+          buildTextDisplayModal({
+            customId: "conditioning_reason_modal",
+            title: localizer(locale, "commands.conditioning.shared.reason_button"),
+            content: reason
+              ? escapeMarkdown(reason)
+              : localizer(locale, "commands.conditioning.shared.reason_unavailable"),
+          }),
+        );
+        return;
+      }
+
+      if (route.action === "stand-in" && interaction.isButton()) {
+        const locale = await resolveUserLocale(interaction);
+        const lines = [localizer(locale, "commands.conditioning.shared.stand_in_description")];
+        if (route.subject !== "persona")
+          lines.push(localizer(locale, "commands.conditioning.shared.user_appearance_hint"));
+        if (route.subject !== "user")
+          lines.push(localizer(locale, "commands.conditioning.shared.persona_appearance_hint"));
+        await interaction.showModal(
+          buildTextDisplayModal({
+            customId: "conditioning_stand_in_modal",
+            title: localizer(locale, "commands.conditioning.shared.stand_in_button"),
+            content: lines.join("\n\n"),
+          }),
+        );
+        return;
       }
 
       if (route.action === "page") {

@@ -10,6 +10,10 @@ import { runToolLoop } from "@/utils/chat/toolLoop";
 import { REST } from "discord.js";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import { Collection, MessageFlags, type EmbedBuilder, type Message, type Webhook } from "discord.js";
+import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
@@ -225,6 +229,93 @@ function queuedEvent(queued: ReturnType<typeof spyOn>, call: number): string {
   const item = (args.injectedContextItems as Array<{ parts: Array<{ text?: string }> }>)[0];
   return item.parts[0].text ?? "";
 }
+
+it("attaches one illustration and keeps the reason in the modal and the queued event", async () => {
+  const f = fixture();
+  const source = { provider: "google", model: "illustrator" };
+  const reason = "sharing snacks";
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (input) => {
+      if ("build" in input)
+        input.build({
+          source: "server",
+          kind: "image",
+          modelId: 1,
+          name: source.model,
+          provider: source.provider,
+          providerLabel: "Google",
+          purpose: "Illustrations",
+          enabled: true,
+          textToImage: true,
+          imageToImage: false,
+          inpaint: false,
+          outpaint: false,
+          negativePrompt: false,
+        });
+      return {
+        buffer: Buffer.from("drawing"),
+        filename: "art.png",
+        source,
+        prompt: "hug",
+        metricKey: source.model,
+        referencedIdentities: [],
+      };
+    }),
+  );
+  const record = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
+  const result = await new ConditioningInteractionTool().execute(
+    { target: "Mirri", action: "hug", reason, generation_model: source.model },
+    f.context,
+  );
+  expect(result.data).toMatchObject({ image_attached: true, ...source });
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(f.channel.send).toHaveBeenCalledTimes(1);
+  const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  const embed = post.embeds[0].data;
+  expect(embed.image?.url).toBe("attachment://art.png");
+  expect(post.files?.[0].name).toBe("art.png");
+  expect(embed.description).not.toContain(reason);
+  const locale = "en-US";
+  expect(embed.footer?.text).toBe(
+    localizedCopy(locale, "commands.conditioning.shared.reward_footer", { bot: "Mirri" }),
+  );
+  expect(post.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: buildConditioningRouteId({ action: "reason", locale }) },
+    { custom_id: buildConditioningRouteId({ action: "stand-in", locale, subject: "persona" }) },
+  ]);
+  expect(record).toHaveBeenCalledWith(f.delivered[0].id, {
+    kind: "generation",
+    source: { ...source, interactionReason: reason },
+    prompt: "hug",
+  });
+  expect(f.record).toHaveBeenCalledTimes(1);
+  expect(f.queued).toHaveBeenCalledTimes(1);
+  expect(queuedEvent(f.queued, 0)).toContain(reason);
+});
+
+it("refuses hidden image options before recording, then delivers a plain gesture on image failure", async () => {
+  const f = fixture();
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false, error: "unavailable" }),
+  );
+  const tool = new ConditioningInteractionTool();
+  const gesture = { target: "Mirri", action: "kiss", reason: "sharing snacks" };
+  const illustrated = { ...gesture, generation_model: "illustrator" };
+  expect((await tool.execute({ ...gesture, style_snippet: "Ink" }, f.context)).success).toBe(false);
+  f.context.streamContext = { disableYouTubeProcessing: false, deliberateToolAllowedNames: [tool.name] };
+  expect((await tool.execute(illustrated, f.context)).success).toBe(false);
+  expect(f.record).not.toHaveBeenCalled();
+  expect(generate).not.toHaveBeenCalled();
+  f.context.streamContext.deliberateToolAllowedNames = [tool.name, "generate_image"];
+  const result = await tool.execute(illustrated, f.context);
+  expect(result.data).toMatchObject({ image_attached: false });
+  const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  expect(post.embeds[0].data.description).toContain(gesture.reason);
+  expect(post.files).toBeUndefined();
+  expect(post.components).toBeUndefined();
+  expect(f.record).toHaveBeenCalledTimes(1);
+  expect(f.queued).toHaveBeenCalledTimes(1);
+});
 
 it("selects a sprite for a playful interaction without a preceding text reply", async () => {
   const f = fixture("user");

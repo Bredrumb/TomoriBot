@@ -336,6 +336,46 @@ describe("tool schema assembly", () => {
     purpose: "Anime scenes",
     negativePrompt: true,
   };
+  it("offers gesture illustrations only with the turn's usable text-to-image aliases and styles", () => {
+    const interaction = new ConditioningInteractionTool();
+    const editOnly = { ...standard, textToImage: false, provider: "vertex", modelId: 3 };
+    const models = [editOnly, standard, nai];
+    const persona = createPersona({ persona_id: 7 });
+    const assemble = (choices: ImageToolModel[], allowed = [interaction.name, "generate_image"], styles = true) => {
+      const image = buildGenerateImageToolVariant(
+        new GenerateImageTool(),
+        choices,
+        styles ? [{ name: "Ink", purpose: "Line art" }] : [],
+      );
+      return applyStreamContextAvailability({
+        providerLabel: "fixture",
+        provider: "google",
+        builtInTools: image ? [interaction, image] : [interaction],
+        tomoriState: persona,
+        streamContext: {
+          disableYouTubeProcessing: false,
+          deliberateToolAllowedNames: allowed,
+          personaSprites: { personaId: 7, spriteKeys: ["joy"] },
+        },
+      })[0].parameters;
+    };
+    const schema = assemble(models);
+    expect(schema.properties.generation_model.enum).toEqual(imageModelAliases(models).slice(1));
+    expect(schema.properties.style_snippet.enum).toEqual(["Ink"]);
+    expect(schema.properties.sprite).toBeDefined();
+    expect(schema.required).toEqual(["target", "action"]);
+    expect(assemble(models, undefined, false).properties.style_snippet).toBeUndefined();
+    for (const hidden of [
+      assemble([]),
+      assemble([editOnly]),
+      assemble(models, [interaction.name]),
+      interaction.parameters,
+    ]) {
+      expect(hidden.properties.generation_model).toBeUndefined();
+      expect(hidden.properties.style_snippet).toBeUndefined();
+    }
+  });
+
   it("offers style names and purposes only while snippets exist, without exposing their prompts", () => {
     const tool = new GenerateImageTool();
     const styles = [

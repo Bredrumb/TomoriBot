@@ -237,7 +237,8 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
   the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
   tag lookups store the rendered card body in `notice_body` because the tags have no live record.
   Generated media keeps the original provider, model and prompt. For a styled image, the prompt
-  contains the scene and the snippet name. Voice messages without a transcript
+  contains the scene and the snippet name. Illustrated gestures with a reason also keep it in
+  `generation_source.interactionReason` for the message's **Reason** button. Voice messages without a transcript
   caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.

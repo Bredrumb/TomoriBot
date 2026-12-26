@@ -153,13 +153,22 @@ the generation request, or provider content filters.
 ## Reward and punishment targets
 
 `/reward` and `/punish` accept an optional `user` target alongside the existing `persona` option.
-Supplying both is rejected. User targets return an embed before persona loading, persona access checks,
-conditioning writes, or manual chat dispatch. A reason adds a playful footer without saving anything.
-Reasons appear in italics within the localized action sentence for both user and persona targets.
-Persona targets retain conditioning and manual chat behavior, including fallback persona selection
-when neither target option is supplied.
-They defer ephemerally before loading state or recording conditioning. Public action and blocked-user
-messages use a follow-up; webhook delivery keeps an ephemeral confirmation.
+Supplying both is rejected. User targets skip persona access checks, conditioning writes and
+manual chat dispatch. Only an explicit `generate_image` request loads workspace state for a user
+target. Persona targets retain conditioning and manual chat behavior, including fallback persona
+selection when neither target option is supplied. Both persona targeting and image requests defer
+ephemerally before loading state. A successful webhook post leaves an ephemeral confirmation.
+
+The image switch uses the first available text-to-image model for the invoker. The optional
+`style_snippet` requires `generate_image` and shares the name and purpose search with `/generate image`.
+The commands check the selected style before recording conditioning or sending a gesture.
+
+The commands and `interact_with_target` attach the illustration to the action embed. Plain gestures keep the reason
+inline, including when generation fails. Illustrated gestures with a reason keep the footer and
+offer **Reason**. **Who's THAT?** appears only when the prompt includes a stand-in. These public
+buttons open read-only modals in the viewer's language. The reason comes from the clicked message's
+generation record and expires with it. Neither button reads conditioning history or grants access
+to the management panel.
 
 ## Interaction timing rules
 

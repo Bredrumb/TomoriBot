@@ -12,9 +12,7 @@ import { CredentialUnavailableError } from "@/utils/provider/credentialResolver"
 import { imagePromptWithStyleName, prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
-import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
-import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
-import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
+import type { GeneratedToolImage } from "@/utils/discord/generatedImageMessage";
 import {
   buildImageReferenceNoticeLines,
   buildImageToolNoticeDescription,
@@ -24,7 +22,7 @@ import {
 import { decryptApiKey } from "@/utils/security/crypto";
 import { releaseImageQuota, reserveImageQuota, type ImageQuotaClaim } from "@/utils/quota/imageQuotaManager";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
-import { llmProviderRepo, statRepository } from "@/utils/db/repositories";
+import { llmProviderRepo } from "@/utils/db/repositories";
 import { extractImagesFromMessage } from "@/utils/image/imageExtractor";
 import { segmentImage } from "@/utils/image/segmentationService";
 import { resolveNaiImageParams } from "@/utils/image/naiImageParams";
@@ -150,8 +148,7 @@ export async function executeNaiImage(
   references: readonly (NaiImageReference & ImageReferenceNoticeEntry)[],
   selected: GenerationModelSelection,
   style?: ImageStyleSnippet,
-): Promise<ToolResult> {
-  const startedAtMs = Date.now();
+): Promise<GeneratedToolImage | ToolResult> {
   const userDiscId = context.userId || context.message?.author.id;
   if (!userDiscId)
     return { success: false, error: localizer(context.locale, "tools.generate_image_nai.model_not_configured") };
@@ -404,45 +401,15 @@ export async function executeNaiImage(
       context.locale,
       effectiveNegativePrompt,
     );
-    const attachmentFilename = `${args.nsfw === true ? "SPOILER_" : ""}${filePrefix}_${Date.now()}.${preparedImage.extension}`;
-    const attachment = new AttachmentBuilder(preparedImage.buffer, {
-      name: attachmentFilename,
-    });
-
-    const sentMessage = await sendGeneratedImage(
-      context,
-      attachment,
-      attachmentFilename,
-      Date.now() - startedAtMs,
-      generationSource,
-      recordedPrompt,
-      references.flatMap(({ identityName }) => (identityName ? [identityName] : [])),
-      preparedImage.promptAttachment,
-    );
-
-    if (context.internalUserId) {
-      statRepository.recordStat({
-        serverId: context.tomoriState.server_id,
-        userId: context.internalUserId,
-        lineageId: context.tomoriState.persona_lineage_id ?? 0,
-        metric: "image_generated",
-        metricKey: baseModelCodename,
-      });
-    }
-
-    let successMessage = localizer(context.locale, "tools.generate_image_nai.sent", { id: sentMessage.id });
-    if (quotaCheck.userRemaining !== undefined) {
-      const remainingText = localizer(context.locale, "tools.generate_image.quota_remaining", {
-        remaining: quotaCheck.userRemaining.toString(),
-      });
-      successMessage += ` ${remainingText}`;
-    }
-
     return {
-      success: true,
-      message: successMessage,
-      data: generationSource,
-      endTurn: context.streamContext?.endTurnAfterTools?.includes("generate_image") ?? false,
+      buffer: preparedImage.buffer,
+      filename: `${args.nsfw === true ? "SPOILER_" : ""}${filePrefix}_${Date.now()}.${preparedImage.extension}`,
+      promptAttachment: preparedImage.promptAttachment,
+      source: generationSource,
+      prompt: recordedPrompt,
+      referencedIdentities: references.flatMap(({ identityName }) => (identityName ? [identityName] : [])),
+      metricKey: baseModelCodename,
+      userRemaining: quotaCheck.userRemaining,
     };
   } catch (error) {
     if (error instanceof QuotaUnavailableError) {
@@ -451,7 +418,6 @@ export async function executeNaiImage(
     if (error instanceof GenerationModelUnavailableError || error instanceof CredentialUnavailableError) {
       return { success: false, error: localizer(context.locale, "tools.generate_image_nai.model_not_configured") };
     }
-    if (error instanceof DiscordDeliveryError) return mediaDeliveryFailure(context, error.outcome);
     const cancelled = context.abortSignal?.aborted;
     if (cancelled && providerRequested) quotaSpent = true;
     const errorKind = classifyNaiImageError(error);

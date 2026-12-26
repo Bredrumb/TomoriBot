@@ -4,7 +4,12 @@ import sharp from "sharp";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
-import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
+import {
+  PrivacyLevel,
+  customEndpointSchema,
+  userSavedProviderConfigSchema,
+  videoGenerationModelSchema,
+} from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
@@ -17,7 +22,10 @@ import * as credentials from "@/utils/provider/credentialResolver";
 import * as extractor from "@/utils/image/imageExtractor";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { createPersona } from "../../helpers/fixtures";
+import * as avatarResolver from "@/utils/discord/avatarResolver";
+import * as userCache from "@/utils/cache/userCache";
+import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
+import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { localizedProse } from "../../helpers/localeCases";
 
 let png: Buffer;
@@ -117,6 +125,97 @@ function createGenerationFixture() {
   const record = spyOn(minimalNoticeBodies, "recordMinimalNoticeRef").mockResolvedValue(undefined);
   return { context, endpoint, custom, novelai, generateStandard, generate, send, record };
 }
+
+it("places the actor and target in order and sends separate NovelAI character prompts without sheets", async () => {
+  const { context, generateStandard, generate, novelai, record, send } = createGenerationFixture();
+  const style = { name: "Ink", purpose: "Line art", prompt: "blue hatching" };
+  spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([style]);
+  const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["red hair"] });
+  const target = createPersona({ persona_id: 2, physical_appearance_tags: ["green hair"] });
+  const options = { actor, target, action: "kiss", styleSnippet: style.name } as const;
+  const standard = await illustrateInteraction(context, options);
+  expect(standard?.image.source.model).toBe("fixture/endpoint-model");
+  expect(standard?.standIn).toBeUndefined();
+  const [request] = generateStandard.mock.calls[0];
+  expect(request.aspectRatio).toBe("3:2");
+  expect(request.prompt).toMatch(/1.*2\n.*1.*red hair\n.*2.*green hair/);
+  expect(request.prompt.split(style.prompt)).toHaveLength(2);
+  expect(standard?.image.prompt).not.toContain(style.prompt);
+  actor.char_ref_url = "https://example.com/actor.png";
+  target.char_ref_url = "https://example.com/target.png";
+  const nai = await illustrateInteraction(context, { ...options, model: novelai.name });
+  expect(nai?.standIn).toBeUndefined();
+  const [naiRequest] = generate.mock.calls[0];
+  expect(naiRequest.orientation).toBe("landscape");
+  expect(naiRequest.references).toEqual([]);
+  expect(naiRequest.characters?.map(({ prompt }) => prompt)).toEqual([
+    "red hair, source#kiss",
+    "green hair, target#kiss",
+  ]);
+  expect(naiRequest.prompt.split(style.prompt)).toHaveLength(2);
+  expect(send).not.toHaveBeenCalled();
+  expect(record).not.toHaveBeenCalled();
+});
+
+it("falls back to text once when a saved character sheet is unavailable", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createPersona({ persona_id: 1, char_ref_url: "https://example.com/sheet.png" });
+  const target = createPersona({ persona_id: 2, physical_appearance_tags: ["blue hair"] });
+  const avatar = spyOn(avatarResolver, "resolveAvatarByIdentity").mockRejectedValue(new Error("missing sheet"));
+  const illustration = await illustrateInteraction(context, { actor, target, action: "headpat" });
+  expect(avatar).toHaveBeenCalledTimes(1);
+  expect(illustration?.standIn).toBe("persona");
+  expect(generateStandard).toHaveBeenCalledTimes(1);
+  const [request] = generateStandard.mock.calls[0];
+  expect(request.prompt).toContain("faceless");
+  expect(request.prompt).toContain("blue hair");
+  expect(request.referenceImages).toBeUndefined();
+});
+
+it("draws food alone only if neither participant has appearance tags", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createUserRow();
+  const target = createPersona({ char_ref_url: "https://example.com/target.png" });
+  context.tomoriState.config.image_default_positive_tags = [];
+  const food = "a bowl of ramen";
+  const options = { actor, target, action: "feed", food } as const;
+  const foodOnly = await illustrateInteraction(context, options);
+  expect(foodOnly?.image).toBeDefined();
+  expect(foodOnly?.standIn).toBeUndefined();
+  expect(generateStandard.mock.calls[0][0]).toMatchObject({ prompt: food, aspectRatio: "1:1" });
+  target.char_ref_url = null;
+  target.physical_appearance_tags = ["blue hair"];
+  const pair = await illustrateInteraction(context, options);
+  expect(pair?.standIn).toBe("user");
+  const [request] = generateStandard.mock.calls[1];
+  expect(request.aspectRatio).toBe("3:2");
+  expect(request.prompt).toContain(food);
+  expect(request.prompt).toContain("blue hair");
+  expect(request.prompt).toContain("faceless, androgynous");
+});
+
+it("uses explicit, visible gender for user stand-ins and keeps full-privacy appearances out of the request", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  context.guildId = "100000000000000001";
+  context.tomoriState.config.personal_memories_enabled = true;
+  const actor = createUserRow({ gender_identity: "female" });
+  const target = createUserRow({ user_disc_id: "200000000000000003", gender_identity: "Male" });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+  const options = { actor, target: target.user_disc_id, action: "hug" } as const;
+  expect((await illustrateInteraction(context, options))?.standIn).toBe("user");
+  expect(generateStandard.mock.calls[0][0].prompt).toMatch(
+    /faceless female, grey jacket.*\n.*faceless male, grey jacket/,
+  );
+  target.privacy_level = PrivacyLevel.FULL;
+  target.char_ref_url = "https://example.com/private.png";
+  target.physical_appearance_tags = ["private hairstyle"];
+  await illustrateInteraction(context, options);
+  const [request] = generateStandard.mock.calls[1];
+  expect(request.prompt).toContain("faceless, androgynous");
+  expect(request.prompt).not.toContain("private hairstyle");
+  expect(request.referenceImages).toBeUndefined();
+});
 
 it("expands a style once for each image pipeline and keeps its body out of chat history and tool results", async () => {
   const { context, custom, novelai, generateStandard, generate, record, send } = createGenerationFixture();

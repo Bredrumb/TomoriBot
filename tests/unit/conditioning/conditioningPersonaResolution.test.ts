@@ -6,13 +6,16 @@ import {
   Collection,
   escapeMarkdown,
   MessageFlags,
+  PermissionFlagsBits,
+  SlashCommandSubcommandBuilder,
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   type Client,
   type EmbedBuilder,
   type Message,
 } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
-import { personaRepository } from "@/utils/db/repositories";
+import { configRepository, personaRepository } from "@/utils/db/repositories";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
@@ -21,7 +24,14 @@ import * as tomoriChatModule from "@/events/messageCreate/tomoriChat";
 import { createConditioningInteractionCommand } from "@/utils/conditioning/conditioningInteractionCommand";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { execute as executeFeed } from "@/commands/reward/feed";
-import { createUserRow } from "../../helpers/fixtures";
+import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
+import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
+import * as illustrations from "@/utils/conditioning/conditioningImage";
+import * as userCache from "@/utils/cache/userCache";
+import * as generatedImages from "@/utils/discord/generatedImageMessage";
+import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
+import { createPersona as createPersonaFixture, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
@@ -67,6 +77,67 @@ afterEach(() => {
 });
 
 describe("conditioning user targets", () => {
+  it("offers optional image generation and style autocomplete for every gesture after required food", () => {
+    for (const [key, type] of Object.entries(CONDITIONING_ACTION_TYPES)) {
+      const command = createConditioningInteractionCommand(type, key as ConditioningActionKey);
+      const { options } = command.configureSubcommand(new SlashCommandSubcommandBuilder()).toJSON();
+      if (key === "feed") expect(options?.[0]).toMatchObject({ name: "food", required: true });
+      expect(options?.find(({ name }) => name === "generate_image")).toMatchObject({
+        description: localizedCopy("en-US", `commands.${type}.${key}.generate_image_description`),
+        required: false,
+      });
+      expect(options?.find(({ name }) => name === "style_snippet")).toMatchObject({
+        description: localizedCopy("en-US", `commands.${type}.${key}.style_snippet_description`),
+        autocomplete: true,
+        required: false,
+        max_length: IMAGE_STYLE_LENGTHS.name,
+      });
+    }
+  });
+
+  it("searches saved styles by purpose without exposing their prompt", async () => {
+    const { interaction } = makeFakeInteraction({ guildId: "guild-1" });
+    const respond = mock(async () => undefined);
+    Object.assign(interaction, { respond });
+    Object.assign(interaction.options, {
+      getFocused: (full?: boolean) => (full ? { name: "style_snippet", value: "sketch" } : "sketch"),
+    });
+    const state = createPersonaFixture();
+    track(spyOn(tomoriStateCache, "getCachedTomoriState").mockResolvedValue(state));
+    const load = track(
+      spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([
+        { name: "Ink", purpose: "Sketches", prompt: "blue hatching" },
+        { name: "Oil", purpose: "Portraits", prompt: "sketch" },
+      ]),
+    );
+    const command = createConditioningInteractionCommand("punish", "bonk");
+    await command.autocomplete(client, interaction as unknown as AutocompleteInteraction);
+    expect(load).toHaveBeenCalledWith(state.server_id);
+    expect(respond).toHaveBeenCalledWith([{ name: "Ink (Sketches)", value: "Ink" }]);
+  });
+
+  it("rejects a style without image generation before loading state or posting a gesture", async () => {
+    const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
+    Object.assign(interaction.options, {
+      getUser: () => ({ id: "target-1" }),
+      getString: (name: string) => (name === "style_snippet" ? "Ink" : null),
+    });
+    const load = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
+    await createConditioningInteractionCommand("reward", "hug").execute(
+      client,
+      interaction as unknown as ChatInputCommandInteraction,
+      createUserRow(),
+      "en-US",
+    );
+    expect(load).not.toHaveBeenCalled();
+    expect(calls.map(({ method }) => method)).toEqual(["reply"]);
+    const reply = calls[0].args[0] as { flags: number; embeds: EmbedBuilder[] };
+    expect(reply.flags).toBe(MessageFlags.Ephemeral);
+    expect(reply.embeds[0].data.description).toBe(
+      localizedCopy("en-US", "commands.conditioning.shared.style_requires_image"),
+    );
+  });
+
   it("renders every random title variant in every locale without losing embed classification", () => {
     const random = track(spyOn(Math, "random"));
     const failures = collectCaseFailures();
@@ -328,6 +399,25 @@ const userData = { user_id: 55 } as UserRow;
 const client = { user: { id: "bot" } } as unknown as Client;
 
 describe("conditioning persona resolution", () => {
+  it("rejects a deleted style before saving conditioning, generating an image or starting chat", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, replies } = createInteraction("2");
+    Object.assign(interaction.options, {
+      getBoolean: (name: string) => name === "generate_image",
+      getString: (name: string) => (name === "style_snippet" ? "Ink" : name === "persona" ? "2" : null),
+    });
+    track(spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]));
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    await createConditioningInteractionCommand("reward", "hug").execute(client, interaction, createUserRow(), "en-US");
+    expect(record).not.toHaveBeenCalled();
+    expect(illustrate).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+    expect(replies).toHaveLength(1);
+    expect((replies[0] as { embeds: EmbedBuilder[] }).embeds[0].data.description).toBe(
+      localizedCopy("en-US", "tools.generate_image.style_unavailable"),
+    );
+  });
+
   it("acknowledges before persona reads and conditioning writes", async () => {
     const record = stubWorkspace([MAIN, ALTER]);
     const { interaction } = createInteraction("2");
@@ -494,6 +584,56 @@ function createWebhookInteraction(send: () => Promise<unknown>) {
 }
 
 describe("conditioning delivery as the invoker", () => {
+  it("uses the invoker's image credentials for a user target and posts food without stand-in controls", async () => {
+    const actor = createUserRow();
+    const target = createUserRow({ user_disc_id: "200000000000000003" });
+    const { interaction, webhook, calls } = createWebhookInteraction(async () => ({ id: "illustration" }));
+    Object.assign(interaction.options, {
+      getBoolean: (name: string) => name === "generate_image",
+      getString: (name: string) => (name === "food" ? "cookies" : name === "style_snippet" ? "ink" : null),
+      getUser: () => ({ id: target.user_disc_id, displayName: "Juno" }),
+      getMember: () => null,
+    });
+    Object.assign(interaction, {
+      appPermissions: { has: (permission: bigint) => permission === PermissionFlagsBits.AttachFiles },
+    });
+    track(spyOn(personaRepository, "loadState").mockResolvedValue(createPersonaFixture()));
+    track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(target));
+    track(
+      spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([
+        { name: "Ink", purpose: "Sketches", prompt: "blue hatching" },
+      ]),
+    );
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    const record = track(spyOn(conditioningMemoryRepository, "recordEvent").mockResolvedValue(null));
+    const chat = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));
+    const usage = track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    const generate = track(
+      spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({
+        buffer: Buffer.from("drawing"),
+        filename: "art.png",
+        source: { provider: "google", model: "illustrator" },
+        prompt: "cookies",
+        metricKey: "illustrator",
+        referencedIdentities: [],
+      }),
+    );
+    await executeFeed(client, interaction, actor, "en-US");
+    expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+    expect(illustrate.mock.calls[0][1].styleSnippet).toBe("Ink");
+    const [request, context] = generate.mock.calls[0];
+    expect(request.model).toBeUndefined();
+    expect(context.userId).toBe(interaction.user.id);
+    expect(context.internalUserId).toBe(actor.user_id);
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.image?.url).toBe("attachment://art.png");
+    expect(post.files?.[0].name).toBe("art.png");
+    expect(post.components).toBeUndefined();
+    expect(usage.mock.calls[0][1]).toBe("illustration");
+    expect(record).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
+  });
+
   it("posts through a deleted single-use webhook credited to the invoker and anchors the turn to it", async () => {
     stubWorkspace([MAIN, ALTER]);
     const chatSpy = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));

@@ -1039,7 +1039,15 @@ describe("chat regression harness", () => {
     expect(StreamOrchestrator.hasStopRequest(channelId)).toBe(false);
   });
 
-  it("exposes the executing tool name to /kill and clears it once the tool call settles", async () => {
+  it.each([
+    { name: "generate_image", args: {}, active: "generate_image" },
+    {
+      name: "interact_with_target",
+      args: { action: "hug", target: "Juno", generation_model: "fixture" },
+      active: "generate_image",
+    },
+    { name: "interact_with_target", args: { action: "hug", target: "Juno" }, active: "interact_with_target" },
+  ])("exposes $active to /kill during $name and clears it when the tool settles", async ({ name, args, active }) => {
     const client = makeClient();
     const fixture = conversations[0];
     const message = makeMessage(fixture, client);
@@ -1064,7 +1072,7 @@ describe("chat regression harness", () => {
     });
     const provider = {
       streamToDiscord: async (): Promise<StreamResult> =>
-        ({ status: "function_call", data: { name: "generate_image", args: {} } }) as StreamResult,
+        ({ status: "function_call", data: { name, args } }) as StreamResult,
       getInfo: () => ({ name: "google" }),
     } as unknown as LLMProvider;
     const context = {
@@ -1089,7 +1097,7 @@ describe("chat regression harness", () => {
       });
 
       expect(result.status).toBe("stopped_by_user");
-      expect(toolNameDuringExecution).toBe("generate_image");
+      expect(toolNameDuringExecution).toBe(active);
       expect(getChannelActiveToolName(channelId)).toBeUndefined();
     } finally {
       executeToolSpy.mockRestore();

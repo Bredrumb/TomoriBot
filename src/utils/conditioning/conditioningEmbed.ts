@@ -1,6 +1,16 @@
-import { EmbedBuilder, escapeMarkdown } from "discord.js";
+import {
+  type ActionRowBuilder,
+  type AttachmentBuilder,
+  type ButtonBuilder,
+  EmbedBuilder,
+  escapeMarkdown,
+} from "discord.js";
 import type { ConditioningType } from "@/types/db/schema";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
+import type { InteractionIllustration } from "@/utils/conditioning/conditioningImage";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
+import { generatedImageFiles } from "@/utils/discord/generatedImageMessage";
+import { buildTextDisplayModalRow } from "@/utils/discord/textDisplayModal";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
@@ -31,7 +41,7 @@ export function buildConditioningIgnoredEmbed(params: {
     );
 }
 
-export function buildConditioningInteractionEmbed(params: {
+interface InteractionEmbedOptions {
   locale: string;
   type: ConditioningType;
   actionKey: ConditioningActionKey;
@@ -41,7 +51,12 @@ export function buildConditioningInteractionEmbed(params: {
   reasonText: string;
   extraContext?: Record<string, string>;
   footerKey: string | null;
-}): EmbedBuilder {
+}
+
+export function buildConditioningInteractionEmbed(
+  params: InteractionEmbedOptions,
+  imageFilename?: string,
+): EmbedBuilder {
   const keys = CONDITIONING_ACTION_LOCALE_KEYS[params.actionKey];
   const titleKeys = keys.embed_titles;
   const titleKey = titleKeys[Math.floor(Math.random() * titleKeys.length)];
@@ -52,7 +67,7 @@ export function buildConditioningInteractionEmbed(params: {
     .setDescription(
       localizer(
         params.locale,
-        params.reasonText.length > 0 ? keys.embed_description_with_reason : keys.embed_description,
+        params.reasonText.length > 0 && !imageFilename ? keys.embed_description_with_reason : keys.embed_description,
         {
           user: params.actorLabel,
           bot: params.targetMention ?? params.targetName,
@@ -62,8 +77,44 @@ export function buildConditioningInteractionEmbed(params: {
       ),
     );
 
+  if (imageFilename) embed.setImage(`attachment://${imageFilename}`);
   if (params.reasonText.length > 0 && params.footerKey) {
     embed.setFooter({ text: localizer(params.locale, params.footerKey, { bot: params.targetName }) });
   }
   return embed;
+}
+
+export interface ConditioningPost {
+  embeds: EmbedBuilder[];
+  files?: AttachmentBuilder[];
+  components?: ActionRowBuilder<ButtonBuilder>[];
+  withComponents?: boolean;
+}
+
+export function buildConditioningInteractionPost(
+  params: InteractionEmbedOptions,
+  illustration?: InteractionIllustration,
+): ConditioningPost {
+  const embeds = [buildConditioningInteractionEmbed(params, illustration?.image.filename)];
+  if (!illustration) return { embeds };
+
+  const { locale, reasonText } = params;
+  const buttons = [];
+  if (reasonText) {
+    buttons.push({
+      customId: buildConditioningRouteId({ action: "reason", locale }),
+      label: localizer(locale, "commands.conditioning.shared.reason_button"),
+    });
+  }
+  if (illustration.standIn) {
+    buttons.push({
+      customId: buildConditioningRouteId({ action: "stand-in", locale, subject: illustration.standIn }),
+      label: localizer(locale, "commands.conditioning.shared.stand_in_button"),
+    });
+  }
+  return {
+    embeds,
+    files: generatedImageFiles(illustration.image),
+    ...(buttons.length ? { components: [buildTextDisplayModalRow(buttons)], withComponents: true } : {}),
+  };
 }
