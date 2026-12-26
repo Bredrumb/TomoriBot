@@ -67,30 +67,11 @@ you left images on, the first reply can add one. A new command starts a new exch
 - In `/config` > **Models** > **Image Generation Defaults**, choose **Change Default Style Snippet**.
   To override it for one gesture, search by name or purpose in `style_snippet`.
 
-On supported models, TomoriBot requests smaller pictures for gestures to reduce provider
-usage. Each picture made with the server's key counts once toward your image quota.
-These settings apply only to gestures. Regular image generation keeps its usual model,
-style and size.
+These defaults apply only to gestures. Each image generated with the server's key counts
+toward your image quota.
 
-TomoriBot draws both participants in a wide image and varies the pose,
-props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.
-For `/reward feed` and feeding in chat, she draws just the food in a square only when both
-participants would be faceless stand-ins.
-
-If you have no appearance tags or usable character reference, TomoriBot can send your server
-avatar to a compatible image provider. If you haven't set a server avatar, she uses your global
-Discord avatar. Full privacy skips both. NovelAI uses text descriptions for each character
-to keep their appearances distinct.
-
-If someone still needs a faceless stand-in, press `Who's THAT?` under the picture to find
-the relevant appearance settings.
-
-If the sender gave a reason, anyone who can see the gesture can press `Reason` to read it
-for up to 30 days, even when there's no picture.
-
-If the image fails, TomoriBot still posts the gesture. Press `Image Error` for a private explanation.
-Details are available for up to 15 minutes. If the provider returned more information, `Show Full Error`
-lets you read it when you used your own key. For a server key, you need `Manage Server`.
+Without appearance tags or a usable reference image, TomoriBot may send your Discord avatar
+to the image provider. Set privacy to `Full` to prevent this.
 
 ## Style snippets
 <!-- anchor: style-snippets -->

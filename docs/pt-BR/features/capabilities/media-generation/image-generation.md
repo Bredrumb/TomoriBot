@@ -59,32 +59,12 @@ Um novo comando inicia outra interação.
 - Em `/config` > `Modelos` > `Padrões de Geração de Imagem`, escolha `Alterar estilo padrão`.
   Para trocar o estilo em um único gesto, busque pelo nome ou pela finalidade em `style_snippet`.
 
-Para reduzir o consumo no provedor, a TomoriBot pede imagens menores para os gestos quando o modelo
-permite. Cada imagem gerada com a chave do servidor consome uma unidade da sua cota de imagens.
-Essas configurações valem só para gestos. As outras imagens mantêm o modelo, o estilo e o tamanho
-habituais.
+Essas configurações valem só para gestos. Cada imagem gerada com a chave do servidor
+consome uma unidade da sua cota de imagens.
 
-A TomoriBot desenha os dois participantes em uma imagem horizontal e varia a pose, os objetos e
-as expressões. Por exemplo, em `/punish bonk`, ela pode usar um martelo de brinquedo, um martelo
-de aço ou uma marreta de madeira. Em `/reward feed` e nos gestos de oferecer comida no chat, ela
-desenha apenas a comida em uma imagem quadrada só quando os dois participantes ficariam sem rosto.
-
-Se você não tiver tags de aparência nem uma referência de personagem que ela possa usar, a TomoriBot
-pode enviar seu avatar do servidor a um provedor de imagens compatível. Se você não tiver definido um
-avatar no servidor, ela usa seu avatar global do Discord. Com o nível de privacidade `Completo`,
-ela ignora os dois. Para diferenciar a aparência dos personagens, o NovelAI usa uma descrição em
-texto para cada um.
-
-Se alguém ainda aparecer como uma figura sem rosto, pressione `Quem é ESSA figura?` abaixo da
-imagem para encontrar as configurações de aparência correspondentes.
-
-Se quem enviou o gesto informou um motivo, qualquer pessoa que veja o gesto pode pressionar
-`Motivo` para ler a justificativa por até 30 dias, mesmo sem imagem.
-
-Se a imagem falhar, a TomoriBot ainda publica o gesto. Pressione `Erro na imagem` para receber
-uma explicação privada. Os detalhes ficam disponíveis por até 15 minutos. Se o provedor enviou
-mais informações e você usou sua própria chave, pressione `Mostrar erro completo` para ler os
-detalhes. Se a chave for do servidor, você precisa da permissão `Gerenciar servidor`.
+Se você não tiver tags de aparência nem uma imagem de referência válida, a TomoriBot pode
+enviar seu avatar do Discord ao provedor de imagens. Para evitar isso, escolha o nível de
+privacidade `Completo`.
 
 ## Estilos salvos
 <!-- anchor: style-snippets -->

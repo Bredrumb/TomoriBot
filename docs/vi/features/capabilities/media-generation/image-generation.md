@@ -58,32 +58,12 @@ thêm ảnh. Mỗi lệnh mới bắt đầu một lượt tương tác mới.
 - Trong `/config` > **Model** > **Mặc định tạo hình ảnh**, chọn **Đổi mẫu phong cách mặc định**.
   Để dùng mẫu khác cho một hành động, hãy tìm theo tên hoặc mục đích trong `style_snippet`.
 
-Nếu model hỗ trợ, TomoriBot yêu cầu ảnh nhỏ hơn cho các tương tác vui để tiết kiệm hạn mức
-của nhà cung cấp. Mỗi ảnh tạo bằng khóa của máy chủ tính một lượt vào hạn mức tạo ảnh của bạn.
-Các cài đặt này chỉ áp dụng cho tương tác vui. Khi tạo ảnh thông thường, TomoriBot vẫn dùng
-model, phong cách và kích thước như trước.
+Các cài đặt này chỉ áp dụng cho tương tác vui. Mỗi ảnh tạo bằng khóa của máy chủ
+tính một lượt vào hạn mức tạo ảnh của bạn.
 
-TomoriBot vẽ cả hai người trong ảnh ngang và thay đổi tư thế, đạo cụ và biểu cảm. Ví dụ,
-`/punish bonk` có thể dùng búa đồ chơi, búa thép hoặc vồ gỗ. Với `/reward feed` hoặc khi
-cho ăn trong cuộc trò chuyện, TomoriBot chỉ vẽ riêng món ăn trong ảnh vuông nếu cả hai
-người đều phải dùng hình đại diện không có khuôn mặt.
-
-Nếu bạn không có thẻ ngoại hình hay ảnh tham chiếu nhân vật dùng được, TomoriBot có thể gửi
-avatar của bạn trên máy chủ cho nhà cung cấp tạo ảnh có hỗ trợ. Nếu bạn chưa đặt avatar riêng
-cho máy chủ, TomoriBot sẽ dùng avatar Discord chung của bạn. Khi bạn đặt mức riêng tư là
-`Đầy đủ`, TomoriBot bỏ qua cả hai. NovelAI dùng mô tả bằng văn bản cho từng nhân vật để
-phân biệt ngoại hình của họ.
-
-Nếu trong ảnh vẫn có hình người không có khuôn mặt, hãy nhấn `Ai thế này?` bên dưới ảnh
-để tìm cài đặt ngoại hình tương ứng.
-
-Nếu người gửi nêu lý do, bất kỳ ai thấy hành động đó đều có thể nhấn `Lý do` để đọc trong
-tối đa 30 ngày, kể cả khi không có ảnh.
-
-Nếu tạo ảnh thất bại, TomoriBot vẫn đăng hành động. Nhấn `Lỗi tạo ảnh` để xem giải thích
-riêng tư. Thông tin chi tiết có sẵn trong tối đa 15 phút. Nếu nhà cung cấp trả về thêm
-thông tin và bạn dùng khóa riêng, hãy nhấn `Xem lỗi đầy đủ` để đọc. Nếu dùng khóa của máy chủ,
-bạn cần quyền `Quản lý máy chủ`.
+Nếu bạn không có thẻ ngoại hình hay ảnh tham chiếu dùng được, TomoriBot có thể gửi
+avatar Discord của bạn cho nhà cung cấp tạo ảnh. Để ngăn việc này, hãy đặt mức
+riêng tư là `Đầy đủ`.
 
 ## Mẫu phong cách
 <!-- anchor: style-snippets -->

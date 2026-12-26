@@ -47,7 +47,7 @@ on the 31st of every month, remind me to pay rent
 
 服务器管理员可以在 `/config` > `插件` > `可用工具` 中关闭 `定时任务`。关闭后，她无法在聊天中创建、修改或删除计划。现有计划仍会继续运行，`/scheduled-task edit` 与 `/scheduled-task remove` 依然可用。
 
-你创建的计划每次用服务器的AI模型运行，都会消耗你在服务器的一次[文本回复配额](/features/setup-administration/server-moderation/#cost-control-quotas)。如果配额用完，或负责执行计划的人格正在关禁闭，提醒仍会以普通消息送达，无需调用AI。定时任务会跳过这次执行，并发一条通知@你。下次触发时间不变。
+每次你创建的计划在服务器的 AI 模型上运行时，都会消耗你在服务器[配额](/features/setup-administration/server-moderation/#cost-control-quotas)中的一次文本回复次数。当你的配额用完时，提醒仍会以不使用 AI 的普通消息送达，而定时任务会改为发送一条通知来 @提及你，不会实际执行。下一次触发仍保持原定时间。
 
 如果管理员将你列入黑名单，你的计划会静默暂停：重复计划会跳过运行，并在移出黑名单后恢复；到期的一次性计划则会被丢弃。
 
