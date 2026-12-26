@@ -2569,11 +2569,15 @@ CREATE TABLE IF NOT EXISTS image_model_preferences (
   custom_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE CASCADE,
   purpose TEXT CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 160),
   enabled BOOLEAN NOT NULL DEFAULT false,
+  enabled_order BIGINT,
+  is_default BOOLEAN NOT NULL DEFAULT false CHECK (NOT is_default OR enabled),
   CHECK (num_nonnulls(saved_config_id, user_saved_config_id) = 1),
   UNIQUE (saved_config_id, diffusion_model_id),
   UNIQUE (user_saved_config_id, diffusion_model_id)
 );
 
+SELECT add_column_if_not_exists('image_model_preferences', 'enabled_order', 'BIGINT');
+SELECT add_column_if_not_exists('image_model_preferences', 'is_default', 'BOOLEAN', 'false', 'NOT NULL CHECK (NOT is_default OR enabled)');
 CREATE INDEX IF NOT EXISTS idx_image_model_preferences_model ON image_model_preferences(diffusion_model_id);
 
 CREATE TABLE IF NOT EXISTS voice_samples (

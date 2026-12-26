@@ -279,6 +279,13 @@ unchecked. The bot reads these choices directly from the database and filters th
 available providers for each request. Rolling back drops the choices and purposes, leaving the
 original model slots intact.
 
+Migration 173 adds a default for illustrated interactions to `image_model_preferences`.
+Each server and each user can choose one enabled text-to-image model across providers.
+The repository locks the owner's provider rows when changing the default or enabled models.
+Disabling the chosen model clears its default. With no usable choice, the bot uses the most
+recently enabled text-to-image model. Rows without an enable order sort last by provider and
+model ID. The default leaves the model list and its order unchanged for `generate_image`.
+
 Migration 140 moves active server selections and saved server/personal selections from NVIDIA's
 `nv-embed-v1` to `nvidia/nemotron-3.5-embed-1b`, which is already the seeded default. Apply it with
 the bot stopped and restart every worker afterward so configuration caches reload. The migration

@@ -247,6 +247,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
     `;
 
     try {
+      await executeMigration("173_image_model_defaults.down.sql");
       await executeMigration("163_scoped_speech_models.down.sql");
       await executeMigration("158_image_model_preferences.down.sql");
       await executeMigration("151_elevenlabs_provider.down.sql");
@@ -278,6 +279,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
       await executeMigration("163_scoped_speech_models.sql");
       await replayDeploymentMigrations();
       await executeMigration("170_paired_tag_markup.sql");
+      await executeMigration("173_image_model_defaults.sql");
       await seedModelsFromCatalog(testSql);
     }
     for (const provider of ["google", "openrouter", "vertex"]) {
