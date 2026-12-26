@@ -12,6 +12,7 @@ import { validateUserFields } from "@/utils/db/sqlSecurity";
 import { log } from "@/utils/misc/logger";
 import type { SqlParameterArray } from "@/types/db/sqlOperations";
 import type { IRepository } from "./IRepository";
+import type { DeletedDmSetup } from "./ServerRepository";
 
 type UserExportShape = PersonalSettingsExportData;
 
@@ -1351,6 +1352,7 @@ class UserRepository implements IRepository<UserExportShape> {
   // read before the delete for cache invalidation.
   async nukeUser(userId: number): Promise<PersonalNukeResult | null> {
     try {
+      const { serverRepository } = await import("./ServerRepository");
       const result = await sql.begin(async (tx: SQL) => {
         // Read the Discord id before the cascade: reminders key their target by that string, not
         // by user_id, so it is unreachable once the row is gone.
@@ -1375,12 +1377,14 @@ class UserRepository implements IRepository<UserExportShape> {
         `;
 
         await tx`DELETE FROM short_term_memories WHERE user_disc_id = ${user.user_disc_id}`;
+        const dmSetup = await serverRepository.deleteDmSetup(user.user_disc_id, tx);
         await tx`DELETE FROM users WHERE user_id = ${userId}`;
 
         return {
           userDiscId: user.user_disc_id,
           affectedServerIds: spotlights.map((row) => row.server_id),
           remindersDeleted: (reminders.count ?? 0) + (reminderCheckUps.count ?? 0),
+          dmSetup,
         };
       });
       if (result) {
@@ -1467,6 +1471,7 @@ interface PersonalNukeResult {
   userDiscId: string;
   affectedServerIds: number[];
   remindersDeleted: number;
+  dmSetup: DeletedDmSetup | null;
 }
 
 export const userRepository = new UserRepository();

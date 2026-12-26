@@ -255,7 +255,7 @@ Manage your personal settings
 | `/personal language` | Choose the language TomoriBot speaks to you in. |
 | `/personal memories` | Manage your personal long-term memories and short-term conversational context. |
 | `/personal message-proxy` | Choose a supported message proxy service for your account. |
-| `/personal nuke` | Erase everything TomoriBot stores about you, in every server. |
+| `/personal nuke` | Erase your data in every server and your DM setup (personas, memories, documents, prompts, keys). |
 | `/personal providers` | Manage your personal provider credentials, endpoints, and model catalogs. |
 
 ## `/ping`

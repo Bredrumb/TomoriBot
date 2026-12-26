@@ -225,6 +225,15 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`persona_jails`** stores a persona's release time, original channel, manager and reason.
 - **`personal_spotlights` and `personal_spotlight_personas`**: maps `(server_id, user_id, channel_disc_id)` to allowed personas. Intersects with server whitelist rules during admission so personal spotlights cannot bypass guild boundaries.
 
+`/personal nuke` (`UserRepository.nukeUser`) deletes the `users` row and the person's DM setup in one
+transaction. The DM setup is the `servers` row whose `server_disc_id` equals their Discord user ID.
+`is_dm_channel` defaults to false and nothing enforces it, so the erasure ignores it. Every foreign key
+to `servers` cascades except `error_logs`, which keeps its rows and clears the reference. Stored files
+have no foreign key, so `ServerRepository.deleteDmSetup` collects their references first and the
+command deletes the files after the commit. It deletes a file only when its storage path belongs to
+this DM setup. An exported persona carries its character reference URL, so an image that a persona in
+another server uses is kept. Shared preset art also stays. The command logs every other file it leaves.
+
 ### Memory, dialogue, and expression data
 
 - **`server_lorebooks`**: named Serverwide collections with an enabled flag and channel scope; renaming or deleting a book cascades to its entries.

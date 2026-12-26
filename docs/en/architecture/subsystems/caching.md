@@ -145,6 +145,8 @@ fresh; daily accounting invalidates affected server snapshots after commit. Doma
 - Server or persona updates: `invalidateTomoriStateCache(serverDiscId)`. `PersonaRepository.removePersona()`
   invalidates the roster after the delete commits. Voice and avatar cleanup follow.
 - User setting or memory writes: `invalidateUserCache(userDiscId)`.
+- `/personal nuke` also evicts the person's DM setup after commit: server state under their Discord user ID,
+  persona sprites, the SillyTavern preset, MCP configuration, and channel context notes. File cleanup follows.
 - Blacklist toggles: `invalidateUserBlacklistCache(serverDiscId, userDiscId)`.
 - Whitelist or cooldown override changes: `invalidateWhitelistCache(serverDiscId, channelDiscId?)`.
 - Emoji or sticker updates: `invalidateEmojiStickerCache(serverId)`.

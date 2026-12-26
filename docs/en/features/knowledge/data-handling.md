@@ -123,7 +123,9 @@ These actions permanently remove or reset stored data:
 - `/memories`: manage or remove server memories, documents, and lorebooks. Documents and lorebooks
   require `Manage Server`. With member teaching enabled, members can view, edit, or remove their
   own server memories. When disabled, viewing and managing server memories requires `Manage Server`.
-- `/personal nuke`: permanently deletes all personal data across servers.
+- `/personal nuke`: permanently deletes your personal data in every server and your whole DM setup:
+  its personas, memories, documents, prompts, settings, and saved keys. Run `/setup` to chat in DMs
+  again. Memories you taught and documents you uploaded in a server stay there without your name.
 - `/nuke` wipes server data, including skills, custom expressions and persona access rules. Set
   `preserve_personas: true` to keep personas while removing custom expressions and media. Server
   settings then return to their defaults, and providers and API keys must be added again.
