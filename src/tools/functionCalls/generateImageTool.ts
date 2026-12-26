@@ -902,10 +902,17 @@ export class GenerateImageTool extends BaseTool {
       }
 
       if (!generatedImageData) {
-        return {
-          success: false,
-          error: "No image data received from API. The generation may have been blocked or failed.",
-        };
+        await reportProviderFailure({
+          summary: "Image generation returned no data",
+          errorType: "ImageGenerationFailed",
+          error: new Error("Missing image data"),
+          expected: false,
+          dimensions: { operation: "image-generation", provider: executionProvider },
+          metadata: generationRoute,
+          serverId: context.tomoriState.server_id,
+          userId: context.internalUserId,
+        });
+        return { success: false, error: localizer(context.locale, "commands.generate.image.error_no_image") };
       }
       quotaSpent = true;
 

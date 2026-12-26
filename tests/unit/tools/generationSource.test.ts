@@ -21,6 +21,7 @@ import * as naiModels from "@/utils/image/naiDiffusionModels";
 import * as naiGeneration from "@/utils/image/naiImageGeneration";
 import * as imageQuota from "@/utils/quota/imageQuotaManager";
 import * as credentials from "@/utils/provider/credentialResolver";
+import * as providerMetrics from "@/utils/provider/providerErrorMetrics";
 import * as extractor from "@/utils/image/imageExtractor";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -31,7 +32,7 @@ import * as downloads from "@/utils/security/safeDownload";
 import * as charRefs from "@/utils/storage/charrefStorage";
 import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
-import { localizedProse } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 
 let png: Buffer;
 beforeAll(async () => {
@@ -664,13 +665,7 @@ it("uses the playful defaults only for gestures and lets a command style take pr
   expect(reserve).not.toHaveBeenCalled();
 });
 
-it.each([
-  "image",
-  "image-nai",
-])("counts a server gesture image once and refunds failed generation with %s", async (kind) => {
-  const { context, custom, novelai, generate, generateStandard } = createGenerationFixture("server");
-  const selected = kind === "image" ? custom : novelai;
-  selected.isDefault = true;
+function mockImageQuota() {
   const reservation = {
     quotaDate: new Date().toISOString().slice(0, 10),
     userCounted: true,
@@ -678,6 +673,17 @@ it.each([
   };
   const reserve = spyOn(imageQuota, "reserveImageQuota").mockResolvedValue({ allowed: true, reservation });
   const release = spyOn(imageQuota, "releaseImageQuota").mockResolvedValue(undefined);
+  return { reservation, reserve, release };
+}
+
+it.each([
+  "image",
+  "image-nai",
+])("counts a server gesture image once and refunds failed generation with %s", async (kind) => {
+  const { context, custom, novelai, generate, generateStandard } = createGenerationFixture("server");
+  const selected = kind === "image" ? custom : novelai;
+  selected.isDefault = true;
+  const { reservation, reserve, release } = mockImageQuota();
   const gesture = { actor: createUserRow(), target: createPersona(), action: "hug" } as const;
   const result = await illustrateInteraction(context, gesture);
   expect(result.image?.source.model).toBe(selected.name);
@@ -694,6 +700,29 @@ it.each([
   expect(await illustrateInteraction(context, gesture)).toHaveProperty("error");
   expect(provider).toHaveBeenCalledTimes(2);
   expect(release).toHaveBeenCalledTimes(1);
+});
+
+it("localizes a missing gesture image, reports it once and refunds the server quota", async () => {
+  const { context, generateStandard, custom } = createGenerationFixture("server");
+  context.locale = "ja";
+  const { reservation, release } = mockImageQuota();
+  const report = spyOn(providerMetrics, "reportProviderFailure").mockResolvedValue(undefined);
+  generateStandard.mockResolvedValueOnce({ imageData: null, mimeType: "image/png" });
+  const result = await illustrateInteraction(context, {
+    actor: createUserRow(),
+    target: createPersona(),
+    action: "hug",
+  });
+  expect(result.error?.description).toBe(localizedCopy(context.locale, "commands.generate.image.error_no_image"));
+  expect(result.error?.restrictedDetail).toBeUndefined();
+  expect(report).toHaveBeenCalledTimes(1);
+  expect(report.mock.calls[0][0]).toMatchObject({
+    errorType: "ImageGenerationFailed",
+    expected: false,
+    dimensions: { operation: "image-generation", provider: custom.provider },
+  });
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledWith(context.tomoriState.server_id, context.userId, reservation);
 });
 
 it("expands a style once for each image pipeline and keeps its body out of chat history and tool results", async () => {
