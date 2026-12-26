@@ -26,6 +26,8 @@ import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import * as avatarResolver from "@/utils/discord/avatarResolver";
 import * as userCache from "@/utils/cache/userCache";
+import * as downloads from "@/utils/security/safeDownload";
+import * as charRefs from "@/utils/storage/charrefStorage";
 import { illustrateInteraction } from "@/utils/conditioning/conditioningImage";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { localizedProse } from "../../helpers/localeCases";
@@ -127,6 +129,31 @@ function createGenerationFixture(source: "personal" | "server" = "personal") {
   const send = spyOn(delivery, "sendToolMediaPost").mockResolvedValue({ id: "300000000000000003" } as Message);
   const record = spyOn(minimalNoticeBodies, "recordMinimalNoticeRef").mockResolvedValue(undefined);
   return { context, endpoint, custom, novelai, generateStandard, generate, send, record };
+}
+
+function mockMemberAvatars(
+  context: ToolContext,
+  avatars: Record<string, [guild: string | null, global: string | null]>,
+) {
+  context.guildId = "100000000000000001";
+  const fetch = mock(async (id: string) => {
+    if (!avatars[id]) throw new Error("Unknown Member");
+    const [guild, global] = avatars[id];
+    const fallback = "https://cdn.discordapp.com/embed/avatars/0.png";
+    return {
+      id,
+      avatarURL: () => guild,
+      displayAvatarURL: () => guild ?? global ?? fallback,
+      user: { id, username: "Juno", avatarURL: () => global, displayAvatarURL: () => global ?? fallback },
+    };
+  });
+  Object.assign(context.channel, { guild: { id: context.guildId, members: { fetch } } });
+  const download = spyOn(downloads, "safeDownload").mockResolvedValue({
+    success: true,
+    buffer: png,
+    contentType: "image/png",
+  });
+  return { fetch, download };
 }
 
 it("places the actor and target in order and sends separate NovelAI character prompts without sheets", async () => {
@@ -314,6 +341,152 @@ it("keeps the chosen scene when a missing sheet forces a faceless stand-in", asy
   expect(request.prompt).toMatch(/faceless.*black pants\n/);
   expect(request.prompt).toContain("blue hair");
   expect(request.referenceImages).toBeUndefined();
+});
+
+it("prefers a server avatar for the actor and falls back to the target's global avatar", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createUserRow({ user_disc_id: context.userId, privacy_level: PrivacyLevel.PARTIAL });
+  const target = createUserRow({ user_disc_id: "200000000000000003" });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  const guildAvatar = "https://cdn.discordapp.com/guilds/100000000000000001/users/200000000000000002/avatars/a.png";
+  const globalAvatar = "https://cdn.discordapp.com/avatars/200000000000000003/b.png";
+  const { download } = mockMemberAvatars(context, {
+    [actor.user_disc_id]: [guildAvatar, "https://cdn.discordapp.com/avatars/200000000000000002/c.png"],
+    [target.user_disc_id]: [null, globalAvatar],
+  });
+  const result = await illustrateInteraction(context, { actor, target: target.user_disc_id, action: "hug" });
+  expect(result.image).toBeDefined();
+  expect(result.standIn).toBeUndefined();
+  expect(download.mock.calls.map(([url]) => url)).toEqual([guildAvatar, globalAvatar]);
+  const [request] = generateStandard.mock.calls[0];
+  expect(request.referenceImages).toHaveLength(2);
+  expect(request.prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: use image 2/);
+});
+
+it("prefers a saved user sheet and uses a custom avatar when the sheet cannot load", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createUserRow({
+    user_disc_id: context.userId,
+    char_ref_url: "data/charreferences/users/200000000000000002/juno.png",
+  });
+  const target = createPersona({ physical_appearance_tags: ["green hair"] });
+  const avatar = "https://cdn.discordapp.com/avatars/200000000000000002/c.png";
+  const { fetch, download } = mockMemberAvatars(context, { [actor.user_disc_id]: [null, avatar] });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(actor);
+  const loadSheet = spyOn(charRefs, "loadCharRefAsBase64").mockResolvedValue(png.toString("base64"));
+  const gesture = { actor, target, action: "hug" } as const;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBeUndefined();
+  expect(loadSheet).toHaveBeenCalledWith(actor.char_ref_url, "users", actor.user_disc_id);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(generateStandard.mock.calls[0][0].referenceImages).toHaveLength(1);
+  loadSheet.mockResolvedValue(null);
+  expect((await illustrateInteraction(context, gesture)).standIn).toBeUndefined();
+  expect(download.mock.calls.map(([url]) => url)).toEqual([avatar]);
+  expect(generateStandard.mock.calls[1][0].referenceImages).toHaveLength(1);
+});
+
+it.each([
+  "missing",
+  "no custom avatar",
+  "download failed",
+])("keeps the other participant's reference when the actor's avatar is unavailable (%s)", async (reason) => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createUserRow({ user_disc_id: context.userId });
+  const target = createUserRow({ user_disc_id: "200000000000000003" });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  const unavailable = "https://cdn.discordapp.com/avatars/200000000000000002/c.png";
+  const available = "https://cdn.discordapp.com/avatars/200000000000000003/b.png";
+  const { download } = mockMemberAvatars(context, {
+    ...(reason === "missing"
+      ? {}
+      : { [actor.user_disc_id]: [null, reason === "download failed" ? unavailable : null] }),
+    [target.user_disc_id]: [null, available],
+  });
+  download.mockImplementation(async (url) =>
+    url === unavailable ? { success: false, error: "network_error" } : { success: true, buffer: png },
+  );
+  const result = await illustrateInteraction(context, { actor, target: target.user_disc_id, action: "hug" });
+  expect(result.standIn).toBe("user");
+  expect(download.mock.calls.map(([url]) => url)).toEqual(
+    reason === "download failed" ? [unavailable, available] : [available],
+  );
+  expect(generateStandard).toHaveBeenCalledTimes(1);
+  const [request] = generateStandard.mock.calls[0];
+  expect(request.referenceImages).toHaveLength(1);
+  expect(request.prompt).toMatch(/Character 1: faceless.*\nCharacter 2: use image 1/);
+});
+
+it("uses the first available avatar when only one reference fits", async () => {
+  const { context, custom, generateStandard } = createGenerationFixture();
+  custom.referenceLimit = 1;
+  const actor = createUserRow({ user_disc_id: context.userId });
+  const target = createUserRow({ user_disc_id: "200000000000000003" });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  const actorAvatar = "https://cdn.discordapp.com/avatars/200000000000000002/a.png";
+  const targetAvatar = "https://cdn.discordapp.com/avatars/200000000000000003/b.png";
+  const avatars: Record<string, [string | null, string | null]> = {
+    [actor.user_disc_id]: [null, actorAvatar],
+    [target.user_disc_id]: [null, targetAvatar],
+  };
+  const { fetch, download } = mockMemberAvatars(context, avatars);
+  const gesture = { actor, target: target.user_disc_id, action: "hug" } as const;
+  await illustrateInteraction(context, gesture);
+  expect(fetch.mock.calls.map(([id]) => id)).toEqual([actor.user_disc_id]);
+  expect(generateStandard.mock.calls[0][0].prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: faceless/);
+  avatars[actor.user_disc_id] = [null, null];
+  await illustrateInteraction(context, gesture);
+  expect(download.mock.calls.map(([url]) => url)).toEqual([actorAvatar, targetAvatar]);
+  expect(generateStandard.mock.calls[1][0].prompt).toMatch(/Character 1: faceless.*\nCharacter 2: use image 1/);
+  for (const [request] of generateStandard.mock.calls) expect(request.referenceImages).toHaveLength(1);
+});
+
+it("skips avatar lookup for saved tags, full privacy, text-only models and NovelAI", async () => {
+  const { context, generateStandard, generate, custom, novelai } = createGenerationFixture();
+  const actor = createUserRow({ user_disc_id: context.userId, physical_appearance_tags: ["blue hair"] });
+  const target = createUserRow({ user_disc_id: "200000000000000003", privacy_level: PrivacyLevel.FULL });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  const { fetch, download } = mockMemberAvatars(context, {});
+  const gesture = { actor, target: target.user_disc_id, action: "hug" } as const;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("user");
+  expect(generateStandard.mock.calls[0][0].prompt).toContain("blue hair");
+  actor.physical_appearance_tags = [];
+  custom.imageToImage = false;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("user");
+  novelai.isDefault = true;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("user");
+  expect(generate.mock.calls[0][0].references).toEqual([]);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+});
+
+it("checks privacy before using a member's avatar without a saved profile", async () => {
+  const { context } = createGenerationFixture();
+  const target = "200000000000000003";
+  const actor = createPersona({ physical_appearance_tags: ["blue hair"] });
+  const { fetch } = mockMemberAvatars(context, {
+    [target]: [null, "https://cdn.discordapp.com/avatars/200000000000000003/b.png"],
+  });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+  const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.FULL);
+  const gesture = { actor, target, action: "hug" } as const;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("user");
+  expect(fetch).not.toHaveBeenCalled();
+  privacy.mockResolvedValue(PrivacyLevel.MINIMAL);
+  const result = await illustrateInteraction(context, gesture);
+  expect(result.image).toBeDefined();
+  expect(result.standIn).toBeUndefined();
+  expect(fetch).toHaveBeenCalledWith(target);
+});
+
+it("still rejects an unavailable explicit avatar in ordinary image requests", async () => {
+  const { context, custom, generateStandard } = createGenerationFixture();
+  spyOn(avatarResolver, "resolveAvatarByIdentity").mockRejectedValue(new Error("Unknown Member"));
+  const result = await new GenerateImageTool().execute(
+    { model: custom.name, prompt: "portrait", references: [{ target: "Juno", source: "avatar" }] },
+    context,
+  );
+  expect(result.success).toBe(false);
+  expect(generateStandard).not.toHaveBeenCalled();
 });
 
 it("draws food alone only if neither participant has appearance tags", async () => {

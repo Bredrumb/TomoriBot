@@ -75,9 +75,13 @@ TomoriBot draws both participants in a wide image and varies the pose,
 props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.
 If you offer food and neither participant has appearance tags, she draws just the food in a square.
 
-When an appearance is missing, a faceless stand-in wears a grey jacket or an officer's uniform
-when making an arrest. Press **Who's THAT?** under
-the picture to find the relevant appearance settings. If the sender gave a reason, anyone who can
+If you have no appearance tags or usable character reference, TomoriBot can send your server
+avatar to a compatible image provider. If you haven't set a server avatar, she uses your global
+Discord avatar. Full privacy skips both. NovelAI uses text descriptions for each character
+to keep their appearances distinct.
+
+If someone still needs a faceless stand-in, press **Who's THAT?** under the picture to find
+the relevant appearance settings. If the sender gave a reason, anyone who can
 see the post can press **Reason** to read it for up to 30 days.
 
 If the image fails, TomoriBot still posts the gesture. Press `Image Error` for a private explanation.

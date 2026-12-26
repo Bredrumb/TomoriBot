@@ -94,6 +94,10 @@ type ReferenceRequest = Omit<NonNullable<ImageRequest["references"]>[number], "r
   role?: NaiImageReference["role"];
 };
 
+interface GestureImageBuilder {
+  build: (model: ImageToolModel, loadedTargets?: readonly string[]) => Omit<ImageRequest, "model">;
+}
+
 function imageReferences(request: ImageRequest, novelAi: boolean): ReferenceRequest[] {
   if (request.edit) return [{ target: request.edit.media_id, index: request.edit.index }];
   const distinct = new Map<string, ReferenceRequest>();
@@ -250,14 +254,21 @@ export class GenerateImageTool extends BaseTool {
     refs: ReferenceRequest[],
     context: ToolContext,
     mode: "standard" | "edit" | "novelai",
+    gesture?: { limit: number; targets: string[] },
   ): Promise<ImageReference[] | ToolResult> {
     const images: ImageReference[] = [];
     let remaining = IMAGE_REFERENCE_MAX_TOTAL_BYTES;
     for (const [i, ref] of refs.entries()) {
       context.abortSignal?.throwIfAborted();
+      if (gesture && images.length >= gesture.limit) break;
       try {
-        const image = await this.resolveReference(ref, context, mode === "edit");
-        const maxBytes = Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, Math.floor(remaining / (refs.length - i)));
+        const image =
+          gesture && ref.source !== "sheet"
+            ? await this.resolveGestureAvatar(ref, context)
+            : await this.resolveReference(ref, context, mode === "edit");
+        if (!image) continue;
+        const slots = Math.min(refs.length - i, (gesture?.limit ?? Infinity) - images.length);
+        const maxBytes = Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, Math.floor(remaining / slots));
         const raw = Buffer.from(image.data, "base64");
         if (mode === "novelai") {
           const png = await normalizeNaiReferenceImage(raw);
@@ -276,16 +287,47 @@ export class GenerateImageTool extends BaseTool {
         }
         const bytes = Buffer.byteLength(image.data, "base64");
         if (bytes > Math.min(remaining, IMAGE_REFERENCE_MAX_SINGLE_BYTES)) {
+          if (gesture) continue;
           return { success: false, error: localizer(context.locale, "tools.generate_image.references_too_large") };
         }
         remaining -= bytes;
         images.push(image);
+        gesture?.targets.push(ref.target);
       } catch {
         context.abortSignal?.throwIfAborted();
+        if (gesture) continue;
         return { success: false, error: localizer(context.locale, "tools.generate_image.invalid_reference") };
       }
     }
     return images;
+  }
+
+  private async resolveGestureAvatar(ref: ReferenceRequest, context: ToolContext): Promise<ImageReference | null> {
+    if (!("guild" in context.channel) || context.channel.guild.id !== context.guildId) return null;
+    if (ref.source === "auto") {
+      const user = await getCachedUserRow(ref.target);
+      if (!user || user.privacy_level === PrivacyLevel.FULL) return null;
+      if (user.char_ref_url) {
+        const sheet = await loadCharRefAsBase64(user.char_ref_url, "users", ref.target).catch(() => null);
+        if (sheet)
+          return {
+            data: sheet,
+            mimeType: "image/png",
+            identityName: user.user_nickname ?? undefined,
+            usedCharacterReference: true,
+          };
+      }
+    }
+    const member = await context.channel.guild.members.fetch(ref.target);
+    const options = { size: 1024, extension: "png", forceStatic: true } as const;
+    const url = member.avatarURL(options) ?? member.user.avatarURL(options);
+    if (!url) return null;
+    return {
+      data: await this.fetchAndConvertImageToBase64(url, context.abortSignal),
+      mimeType: "image/png",
+      identityName: member.user.username,
+      usedCharacterReference: false,
+    };
   }
 
   private async resolveReference(
@@ -413,7 +455,7 @@ export class GenerateImageTool extends BaseTool {
   }
 
   async generate(
-    input: ImageRequest | { build: (model: ImageToolModel) => Omit<ImageRequest, "model"> },
+    input: ImageRequest | GestureImageBuilder,
     context: ToolContext,
     onProviderError?: (detail: RestrictedDetailModal) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
@@ -422,10 +464,11 @@ export class GenerateImageTool extends BaseTool {
     const userDiscId = context.userId || context.message?.author.id;
     if (!userDiscId)
       return { success: false, error: localizer(context.locale, "tools.generate_image.missing_requester") };
+    const playfulInteraction = "build" in input;
     const models = await resolveImageToolModels(
       context.tomoriState.server_id,
       context.internalUserId ?? null,
-      "build" in input ? undefined : context.streamContext?.imageToolState?.selection,
+      playfulInteraction ? undefined : context.streamContext?.imageToolState?.selection,
       context.streamContext?.imageToolState?.hasImages,
     ).catch((error) => {
       log.error("Failed to load usable image models", error, { serverId: context.tomoriState.server_id });
@@ -433,19 +476,17 @@ export class GenerateImageTool extends BaseTool {
     });
     if (!models.length) return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
     const aliases = imageModelAliases(models);
-    const model =
-      "build" in input
-        ? (models.find((choice) => choice.isDefault && choice.textToImage) ??
-          models.find((choice) => choice.textToImage))
-        : models[aliases.indexOf(input.model)];
-    if (!model && "build" in input)
+    const model = playfulInteraction
+      ? (models.find((choice) => choice.isDefault && choice.textToImage) ?? models.find((choice) => choice.textToImage))
+      : models[aliases.indexOf(input.model)];
+    if (!model && playfulInteraction)
       return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
     if (!model)
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_image.select_model", { models: aliases.join(", ") }),
       };
-    const request = "build" in input ? { model: model.name, ...input.build(model) } : input;
+    const request = playfulInteraction ? { model: model.name, ...input.build(model) } : input;
     if (context.abortSignal?.aborted || context.isExecutionCancelled?.()) return { success: false };
     const invalid = unsupportedImageRequest(request, model);
     if (invalid) {
@@ -464,7 +505,7 @@ export class GenerateImageTool extends BaseTool {
       const resolved = await resolveImageStyleSnippet(context.tomoriState.server_id, request.style_snippet);
       if ("errorKey" in resolved) return { success: false, error: localizer(context.locale, resolved.errorKey) };
       style = resolved;
-    } else if ("build" in input) {
+    } else if (playfulInteraction) {
       style = (await configRepository.loadImageStyleSnippets(context.tomoriState.server_id)).find(
         (entry) => entry.isDefault,
       );
@@ -476,7 +517,7 @@ export class GenerateImageTool extends BaseTool {
     }
     const references = imageReferences(request, model.kind === "image-nai");
     const limit = imageReferenceLimit(model);
-    if (request.references && references.length > limit)
+    if (request.references && references.length > limit && !playfulInteraction)
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_image.reference_limit", { count: limit }),
@@ -501,8 +542,6 @@ export class GenerateImageTool extends BaseTool {
         showProviderError,
       );
     }
-    const withoutSheets =
-      "build" in input && references.length ? () => input.build({ ...model, imageToImage: false }).prompt : undefined;
     return this.executeStandard(
       request,
       context,
@@ -510,7 +549,7 @@ export class GenerateImageTool extends BaseTool {
       userDiscId,
       references,
       style,
-      withoutSheets,
+      playfulInteraction ? input : undefined,
       showProviderError,
     );
   }
@@ -522,7 +561,7 @@ export class GenerateImageTool extends BaseTool {
     userDiscId: string,
     references: ReferenceRequest[],
     style?: ImageStyleSnippet,
-    withoutSheets?: () => string,
+    gesture?: GestureImageBuilder,
     onProviderError?: (detail: string) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
     const editMode = args.edit?.mode;
@@ -603,10 +642,18 @@ export class GenerateImageTool extends BaseTool {
       apiKey = creds.apiKey;
       usageContext = creds.usageContext;
       const executionProvider = creds.provider;
-      const resolved = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
-      if (!Array.isArray(resolved) && !withoutSheets) return resolved;
-      const referenceImages = Array.isArray(resolved) ? resolved : [];
-      const prompt = !referenceImages.length && withoutSheets ? withoutSheets() : standardImagePrompt(args, references);
+      const loadedTargets: string[] = [];
+      const referenceImages = await this.resolveReferences(
+        references,
+        context,
+        inpaint ? "edit" : "standard",
+        gesture ? { targets: loadedTargets, limit: imageReferenceLimit(model) } : undefined,
+      );
+      if (!Array.isArray(referenceImages)) return referenceImages;
+      const prompt =
+        gesture && loadedTargets.length !== references.length
+          ? gesture.build(model, loadedTargets).prompt
+          : standardImagePrompt(args, references);
       const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
       const effectivePrompt = buildStyledImagePrompt(
         prompt,

@@ -3,7 +3,7 @@ import { imageReferenceLimit, type ImageRequest } from "@/tools/functionCalls/im
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import type { RestrictedDetailModal, StandardEmbedOptions } from "@/types/discord/embed";
 import type { ToolContext } from "@/types/tool/interfaces";
-import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCache";
+import { getCachedBlacklistStatus, getCachedPrivacyLevel, getCachedUserRow } from "@/utils/cache/userCache";
 import type { ConditioningActionKey } from "@/utils/conditioning/conditioning";
 import type { GeneratedToolImage } from "@/utils/discord/generatedImageMessage";
 import { usesNaiStructuredPromptFormat } from "@/utils/image/naiImageGeneration";
@@ -231,6 +231,14 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
       : user?.char_ref_url
         ? user.user_disc_id
         : undefined;
+  let avatar = !tags && context.guildId ? user?.user_disc_id : undefined;
+  if (
+    !profile &&
+    typeof subject === "string" &&
+    context.guildId &&
+    (await getCachedPrivacyLevel(subject)) !== PrivacyLevel.FULL
+  )
+    avatar = subject;
   let subjectTag = tags?.match(subjectTagPattern)?.[2]?.toLowerCase();
   if (
     !tags &&
@@ -249,6 +257,7 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
   return {
     tags,
     sheet,
+    avatar,
     subjectTag,
     standIn,
     kind: persona ? ("persona" as const) : ("user" as const),
@@ -285,7 +294,8 @@ export async function illustrateInteraction(
     const scene = `Character 1${outfit} ${description}${action === "feed" && food ? ` ${food}` : ""}`;
     const generated = await new GenerateImageTool().generate(
       {
-        build(selected) {
+        build(selected, loadedTargets) {
+          standIns.clear();
           if (action === "feed" && food && characters.every(({ tags }) => !tags)) {
             return { style_snippet, prompt: food, aspect_ratio: "1:1" };
           }
@@ -293,15 +303,22 @@ export async function illustrateInteraction(
           const structured = nai && usesNaiStructuredPromptFormat(selected.name);
           const prompt = nai ? `${gesture.tag}, ${details}, ${scene}` : scene;
           const references: NonNullable<ImageRequest["references"]> = [];
-          const [first, second] = characters.map(({ tags, sheet, standIn, kind, subjectTag }, position) => {
-            let identity = tags;
-            if (!nai && selected.imageToImage && sheet) {
-              let index = references.findIndex(({ target }) => target === sheet);
-              if (index < 0 && references.length < imageReferenceLimit(selected)) {
-                index = references.push({ target: sheet, source: "sheet" }) - 1;
-              }
-              if (index >= 0) identity = [`use image ${index + 1}`, tags].filter(Boolean).join(", ");
+          const limit = imageReferenceLimit(selected);
+          if (!nai && selected.imageToImage && limit > 0 && !loadedTargets) {
+            const candidates = characters.filter(({ sheet, avatar }) => sheet || avatar);
+            if (candidates.length > limit) candidates.sort((a, b) => Number(!!b.sheet) - Number(!!a.sheet));
+            for (const { sheet, avatar } of candidates) {
+              const target = sheet ?? avatar;
+              if (!target || references.some((ref) => ref.target === target)) continue;
+              references.push({ target, source: sheet ? (avatar ? "auto" : "sheet") : "avatar" });
             }
+          }
+          const targets = loadedTargets ?? references.map((ref) => ref.target);
+          const [first, second] = characters.map(({ tags, sheet, avatar, standIn, kind, subjectTag }, position) => {
+            let identity = tags;
+            const target = sheet ?? avatar;
+            const index = target ? targets.indexOf(target) : -1;
+            if (index >= 0) identity = [`use image ${index + 1}`, tags].filter(Boolean).join(", ");
             const uniform = position === 0 ? gesture.actorOutfit : undefined;
             if (!identity) {
               standIns.add(kind);

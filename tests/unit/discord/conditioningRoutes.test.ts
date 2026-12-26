@@ -22,7 +22,7 @@ import {
 } from "@/utils/discord/conditioningPanelCatalog";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { collectTextDisplays } from "../../helpers/panelLimits";
-import { localizedProse } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -142,14 +142,16 @@ describe("conditioning panel routes", () => {
       expect(button.calls.map(({ method }) => method)).toEqual(["showModal"]);
       return collectTextDisplays((button.calls[0].payload as ModalBuilder).toJSON()).join("\n");
     };
-    for (const subject of ["user", "persona", "both"] as const) {
+    const intro = localizedCopy(locale, "commands.conditioning.shared.stand_in_description");
+    const user = `- ${localizedCopy(locale, "commands.conditioning.shared.user_appearance_hint")}`;
+    const persona = `- ${localizedCopy(locale, "commands.conditioning.shared.persona_appearance_hint")}`;
+    for (const [subject, hints] of [
+      ["user", [user]],
+      ["persona", [persona]],
+      ["both", [user, persona]],
+    ] as const) {
       const content = await open({ action: "stand-in", subject, locale });
-      expect(content.includes(localizer(locale, "commands.conditioning.shared.user_appearance_hint"))).toBe(
-        subject !== "persona",
-      );
-      expect(content.includes(localizer(locale, "commands.conditioning.shared.persona_appearance_hint"))).toBe(
-        subject !== "user",
-      );
+      expect(content.split("\n")).toEqual([intro, ...hints]);
     }
     expect(lookup).not.toHaveBeenCalled();
     expect(await open({ action: "reason", locale })).toBe(reason);

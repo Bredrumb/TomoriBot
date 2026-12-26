@@ -215,7 +215,7 @@ export function createConditioningInteractionRoute(
           buildTextDisplayModal({
             customId: "conditioning_stand_in_modal",
             title: localizer(locale, "commands.conditioning.shared.stand_in_button"),
-            content: lines.join("\n\n"),
+            content: lines.join("\n- "),
           }),
         );
         return;

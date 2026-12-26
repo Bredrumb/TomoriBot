@@ -7,8 +7,7 @@ export default {
       reason_button: "Reason",
       reason_unavailable: "The reason for this gesture is no longer available.",
       stand_in_button: "Who's THAT?",
-      stand_in_description:
-        "The grey jacket comes with the job. I draw a faceless stand-in when I don't have an appearance to use.",
+      stand_in_description: "If a character does not have an appearance set, I draw a faceless stand-in.",
       user_appearance_hint: "To change how I draw you, open `/personal config` > **Profile** > **Appearance**.",
       persona_appearance_hint:
         "To change how I draw your character, open `/config` > **Persona** > **Image Generation Details**.",
