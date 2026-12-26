@@ -569,7 +569,6 @@ export class GenerateImageTool extends BaseTool {
     const editMode = args.edit?.mode;
     const inpaint = !!args.edit;
     const outpaint = editMode === "outpaint";
-    let aspectRatio: string = args.aspect_ratio ?? "1:1";
     const maskPrompt = args.edit?.target ?? (outpaint ? "main foreground object" : null);
     const inpaintPreset = args.edit?.preset;
     const inpaintMode = editMode === "inpaint" ? "normal" : editMode;
@@ -652,10 +651,10 @@ export class GenerateImageTool extends BaseTool {
         gesture ? { targets: loadedTargets, limit: imageReferenceLimit(model) } : undefined,
       );
       if (!Array.isArray(referenceImages)) return referenceImages;
-      const prompt =
-        gesture && loadedTargets.length !== references.length
-          ? gesture.build(model, loadedTargets).prompt
-          : standardImagePrompt(args, references);
+      const rebuilt =
+        gesture && loadedTargets.length !== references.length ? gesture.build(model, loadedTargets) : undefined;
+      const prompt = rebuilt?.prompt ?? standardImagePrompt(args, references);
+      let aspectRatio: string = rebuilt?.aspect_ratio ?? args.aspect_ratio ?? "1:1";
       const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
       const effectivePrompt = buildStyledImagePrompt(
         prompt,

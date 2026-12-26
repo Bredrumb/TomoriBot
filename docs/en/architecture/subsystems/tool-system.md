@@ -68,7 +68,9 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   of expressions once per illustration. On compatible models, saved sheets take priority over
   avatars. For a user without tags or a usable sheet, the image tool tries the member's server
   avatar or, if unset, their global avatar. Full privacy excludes both. If a reference fails,
-  the prompt keeps the chosen scene and renumbers the remaining images. NovelAI uses separate
+  the builder renumbers the remaining images. For `feed`, if neither participant has usable
+  tags or a loaded reference, the builder switches both the prompt and the aspect ratio to
+  a square picture of the food. Other gestures keep the chosen scene. NovelAI uses separate
   appearance text without reference images to avoid blending identities. Faceless stand-ins
   get no expression cues.
   Only the gesture builder requests smaller images. Provider adapters choose the size after

@@ -74,7 +74,8 @@ style and size.
 
 TomoriBot draws both participants in a wide image and varies the pose,
 props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.
-If you offer food and neither participant has appearance tags, she draws just the food in a square.
+For `/reward feed` and feeding in chat, she draws just the food in a square only when both
+participants would be faceless stand-ins.
 
 If you have no appearance tags or usable character reference, TomoriBot can send your server
 avatar to a compatible image provider. If you haven't set a server avatar, she uses your global

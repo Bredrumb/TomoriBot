@@ -363,26 +363,29 @@ it("prefers a server avatar for the actor and falls back to the target's global 
   expect(request.prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: use image 2/);
 });
 
-it("prefers a saved user sheet and uses a custom avatar when the sheet cannot load", async () => {
+it("keeps the feeding scene with only a user sheet or its fallback avatar", async () => {
   const { context, generateStandard } = createGenerationFixture();
   const actor = createUserRow({
     user_disc_id: context.userId,
     char_ref_url: "data/charreferences/users/200000000000000002/juno.png",
   });
-  const target = createPersona({ physical_appearance_tags: ["green hair"] });
+  const gesture = { actor, target: createPersona(), action: "feed", food: "a dumpling" } as const;
   const avatar = "https://cdn.discordapp.com/avatars/200000000000000002/c.png";
   const { fetch, download } = mockMemberAvatars(context, { [actor.user_disc_id]: [null, avatar] });
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(actor);
   const loadSheet = spyOn(charRefs, "loadCharRefAsBase64").mockResolvedValue(png.toString("base64"));
-  const gesture = { actor, target, action: "hug" } as const;
-  expect((await illustrateInteraction(context, gesture)).standIn).toBeUndefined();
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("persona");
   expect(loadSheet).toHaveBeenCalledWith(actor.char_ref_url, "users", actor.user_disc_id);
   expect(fetch).not.toHaveBeenCalled();
-  expect(generateStandard.mock.calls[0][0].referenceImages).toHaveLength(1);
   loadSheet.mockResolvedValue(null);
-  expect((await illustrateInteraction(context, gesture)).standIn).toBeUndefined();
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("persona");
   expect(download.mock.calls.map(([url]) => url)).toEqual([avatar]);
-  expect(generateStandard.mock.calls[1][0].referenceImages).toHaveLength(1);
+  for (const [request] of generateStandard.mock.calls) {
+    expect(request.aspectRatio).toBe("3:2");
+    expect(request.referenceImages).toHaveLength(1);
+    expect(request.prompt).toContain(gesture.food);
+    expect(request.prompt).toMatch(/Character 1: use image 1.*\nCharacter 2: faceless/);
+  }
 });
 
 it.each([
@@ -489,10 +492,55 @@ it("still rejects an unavailable explicit avatar in ordinary image requests", as
   expect(generateStandard).not.toHaveBeenCalled();
 });
 
-it("draws food alone only if neither participant has appearance tags", async () => {
+it("draws just the food when the only available reference fails to download", async () => {
   const { context, generateStandard } = createGenerationFixture();
-  const actor = createUserRow();
-  const target = createPersona({ char_ref_url: "https://example.com/target.png" });
+  context.tomoriState.config.image_default_positive_tags = [];
+  const target = createUserRow({ user_disc_id: "200000000000000003" });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(target);
+  const avatar = "https://cdn.discordapp.com/guilds/100000000000000001/users/200000000000000003/avatars/b.png";
+  const { download } = mockMemberAvatars(context, { [target.user_disc_id]: [avatar, null] });
+  const gesture = { actor: createPersona(), target: target.user_disc_id, action: "feed", food: "a plum" } as const;
+  expect((await illustrateInteraction(context, gesture)).standIn).toBe("persona");
+  expect(generateStandard.mock.calls[0][0].aspectRatio).toBe("3:2");
+  expect(generateStandard.mock.calls[0][0].referenceImages).toHaveLength(1);
+  download.mockResolvedValue({ success: false, error: "network_error" });
+  const result = await illustrateInteraction(context, gesture);
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(result.image?.prompt).toBe(gesture.food);
+  expect(result.standIn).toBeUndefined();
+  const [request] = generateStandard.mock.calls[1];
+  expect(request).toMatchObject({ prompt: gesture.food, aspectRatio: "1:1", playfulInteraction: true });
+  expect(request.referenceImages).toBeUndefined();
+});
+
+it("draws only food on NovelAI when participants have sheets but no tags", async () => {
+  const { context, generate, novelai } = createGenerationFixture();
+  novelai.isDefault = true;
+  context.tomoriState.config.image_default_positive_tags = [];
+  const actor = createPersona({ persona_id: 1, char_ref_url: "https://example.com/actor.png" });
+  const target = createPersona({ persona_id: 2, char_ref_url: "https://example.com/target.png" });
+  const food = "a peach";
+  const result = await illustrateInteraction(context, { actor, target, action: "feed", food });
+  expect(result.standIn).toBeUndefined();
+  expect(generate.mock.calls[0][0]).toMatchObject({
+    prompt: food,
+    orientation: "square",
+    references: [],
+    characters: [],
+  });
+});
+
+it("ignores private appearances and keeps a feeding scene if the other participant has tags", async () => {
+  const { context, generateStandard } = createGenerationFixture();
+  const actor = createUserRow({
+    user_disc_id: context.userId,
+    privacy_level: PrivacyLevel.FULL,
+    physical_appearance_tags: ["red hair"],
+    char_ref_url: "data/charreferences/users/200000000000000002/juno.png",
+  });
+  const { fetch } = mockMemberAvatars(context, {});
+  const loadSheet = spyOn(charRefs, "loadCharRefAsBase64").mockResolvedValue(png.toString("base64"));
+  const target = createPersona();
   context.tomoriState.config.image_default_positive_tags = [];
   const food = "a bowl of ramen";
   const options = { actor, target, action: "feed", food } as const;
@@ -504,7 +552,8 @@ it("draws food alone only if neither participant has appearance tags", async () 
     aspectRatio: "1:1",
     playfulInteraction: true,
   });
-  target.char_ref_url = null;
+  expect(fetch).not.toHaveBeenCalled();
+  expect(loadSheet).not.toHaveBeenCalled();
   target.physical_appearance_tags = ["blue hair"];
   const pair = await illustrateInteraction(context, options);
   expect(pair?.standIn).toBe("user");

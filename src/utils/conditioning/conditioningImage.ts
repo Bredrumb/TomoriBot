@@ -296,9 +296,6 @@ export async function illustrateInteraction(
       {
         build(selected, loadedTargets) {
           standIns.clear();
-          if (action === "feed" && food && characters.every(({ tags }) => !tags)) {
-            return { style_snippet, prompt: food, aspect_ratio: "1:1" };
-          }
           const nai = selected.kind === "image-nai";
           const structured = nai && usesNaiStructuredPromptFormat(selected.name);
           const prompt = nai ? `${gesture.tag}, ${details}, ${scene}` : scene;
@@ -314,6 +311,9 @@ export async function illustrateInteraction(
             }
           }
           const targets = loadedTargets ?? references.map((ref) => ref.target);
+          if (action === "feed" && food && !targets.length && characters.every(({ tags }) => !tags)) {
+            return { style_snippet, prompt: food, aspect_ratio: "1:1" };
+          }
           const [first, second] = characters.map(({ tags, sheet, avatar, standIn, kind, subjectTag }, position) => {
             let identity = tags;
             const target = sheet ?? avatar;
