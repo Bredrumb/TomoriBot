@@ -26,6 +26,7 @@ import { getCachedAllPersonas } from "../utils/cache/tomoriStateCache";
 import { isPersonaJailed } from "@/utils/persona/personaAccess";
 import { getCachedBlacklistStatus, getCachedUserRow } from "../utils/cache/userCache";
 import { ensureDiscordUserMention, sendPersonaMention } from "../utils/discord/mentionHelper";
+import { classifyDiscordDeliveryFailure } from "@/utils/discord/webhook/deliveryOutcome";
 import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import { seedTurnAnchor } from "@/utils/discord/turnAnchor";
 import { isMissingChannelAccessError } from "@/utils/discord/resolveSendableChannel";
@@ -235,7 +236,8 @@ export class ReminderProcessor {
         const persona = personas.find((p) => p.persona_id === reminder.persona_id) ?? personas.find((p) => !p.is_alter);
         assertScheduledWorkActive(work);
         if (persona && isPersonaJailed(persona)) {
-          if (await this.sendFallbackReminderEmbed(reminder, undefined, work, "jail")) {
+          const nonce = `jr:${reminder.reminder_id}:${reminder.reminder_time.getTime().toString(36)}`;
+          if (await this.sendFallbackReminderEmbed(reminder, undefined, work, "jail", nonce)) {
             await this.settleDeliveredOccurrence(reminder, work);
           } else {
             await this.deferReminderRetry(reminder, "jail_embed", true, work);
@@ -807,6 +809,7 @@ export class ReminderProcessor {
     cause: keyof typeof FALLBACK_COPY = "generation",
     nonce?: string,
   ): Promise<boolean> {
+    let jailPostStarted = false;
     try {
       assertScheduledWorkActive(work);
       const channel = await this.client.channels.fetch(reminder.channel_disc_id);
@@ -849,14 +852,22 @@ export class ReminderProcessor {
       };
       if (nonce) {
         if (channel.isDMBased() || !channel.isSendable()) return false;
-        await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () =>
-          assertScheduledWorkActive(work),
-        );
+        await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () => {
+          assertScheduledWorkActive(work);
+          jailPostStarted = cause === "jail";
+        });
       } else {
         await (channel as TextChannel).send(payload);
       }
       return true;
     } catch (fallbackError) {
+      if (jailPostStarted && classifyDiscordDeliveryFailure(fallbackError) === "unconfirmed") {
+        log.warn(
+          `Jail notice for reminder ${reminder.reminder_id} unconfirmed. Skipping retries to avoid a duplicate.`,
+          fallbackError,
+        );
+        return true;
+      }
       assertScheduledWorkActive(work);
       const failure = `Failed to send fallback reminder info embed for reminder ${reminder.reminder_id}:`;
       if (

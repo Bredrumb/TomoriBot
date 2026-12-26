@@ -45,6 +45,12 @@ Stores scheduled reminder tasks:
 
 - `persona_id`: Identifies the persona that created the reminder. Delivery runs with that persona's identity, falling back to the main persona if the creating persona was deleted.
 
+If the creator is blacklisted, the scheduler skips the occurrence. If the assigned persona is
+jailed, the bot sends the reminder as an embed with a nonce tied to the occurrence. A definite
+refusal can retry. If Discord loses the acknowledgement after dispatch, the scheduler consumes
+the occurrence to avoid a second ping, even if the persona is pardoned before the next check.
+This can lose a notice if the request never reached Discord.
+
 ## Triggering and routing
 
 ### Direct routing

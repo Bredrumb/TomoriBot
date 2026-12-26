@@ -1,4 +1,4 @@
-import { DiscordAPIError, RESTJSONErrorCodes } from "discord.js";
+import { DiscordAPIError, type MessageCreateOptions, RESTJSONErrorCodes } from "discord.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 // Static imports evaluate before `mock.module`, so spreading them keeps full surfaces across unrelated files in
@@ -8,6 +8,7 @@ import * as realTomoriStateCache from "@/utils/cache/tomoriStateCache";
 import * as realUserCache from "@/utils/cache/userCache";
 import * as realRepositories from "@/utils/db/repositories";
 import * as realMentionHelper from "@/utils/discord/mentionHelper";
+import * as singleAttempt from "@/utils/discord/webhook/singleAttemptMessage";
 import * as realWebhookManager from "@/utils/discord/webhookManager";
 import * as realTomoriChat from "@/events/messageCreate/tomoriChat";
 import * as realLogger from "@/utils/misc/logger";
@@ -152,7 +153,9 @@ function makeClient() {
   const channel = {
     id: "channel_001",
     isTextBased: () => true,
-    send: mock(async (_payload?: unknown) => ({ id: "fallback_001" })),
+    isDMBased: () => false,
+    isSendable: () => true,
+    send: mock(async (_payload?: MessageCreateOptions) => ({ id: "fallback_001" })),
     messages: {
       fetch: mock(async () => ({
         first: () => message,
@@ -724,6 +727,13 @@ describe("ReminderProcessor delivery retry cap", () => {
 
 describe("ReminderProcessor scheduled task text quota", () => {
   beforeAll(initializeLocalizer);
+  const sendOnce = spyOn(singleAttempt, "sendChannelMessageOnce").mockImplementation(
+    async (channel, payload, beforePost) => {
+      await beforePost();
+      return channel.send(payload);
+    },
+  );
+  afterAll(() => sendOnce.mockRestore());
 
   afterEach(() => {
     blacklistedCreators.clear();
@@ -751,11 +761,17 @@ describe("ReminderProcessor scheduled task text quota", () => {
   }
 
   it.each([
-    true,
-    false,
-  ])("delivers a jailed persona's schedule without voice or AI (self-task %p)", async (selfReminder) => {
+    { selfReminder: true, lostAck: false },
+    { selfReminder: false, lostAck: false },
+    { selfReminder: true, lostAck: true },
+    { selfReminder: false, lostAck: true },
+  ])("settles a jail notice once without voice or AI (self-task $selfReminder, lost acknowledgement $lostAck)", async ({
+    selfReminder,
+    lostAck,
+  }) => {
     const client = makeClient();
     const channel = await client.channels.fetch();
+    if (lostAck) channel.send.mockRejectedValueOnce(new Error("socket hang up"));
     const voice = spyOn(voiceReminders, "tryVoiceReminder").mockResolvedValue(false);
     const persona = createPersona({ jailed_until: new Date(Date.now() + 3_600_000) });
     cachedPersonas.mockResolvedValueOnce([persona]);
@@ -772,6 +788,8 @@ describe("ReminderProcessor scheduled task text quota", () => {
       expect(voice).not.toHaveBeenCalled();
       expect(tomoriChatMock).not.toHaveBeenCalled();
       expect(scheduleReminderRetryMock).not.toHaveBeenCalled();
+      expect(channel.send).toHaveBeenCalledTimes(1);
+      expect(channel.send.mock.calls[0][0]).toMatchObject({ nonce: expect.any(String), enforceNonce: true });
       expect(sentNotice(channel).content).toBe(selfReminder ? "<@member_007>" : "<@user_001>");
       expect(sentNotice(channel).title).toContain(
         localizedCopy("en-US", selfReminder ? "reminders.task_jail_title" : "reminders.reminder_jail_title"),
@@ -790,10 +808,58 @@ describe("ReminderProcessor scheduled task text quota", () => {
     }
   });
 
-  it("retries an undelivered jail notice without consuming the reminder", async () => {
+  it.each([
+    false,
+    true,
+  ])("settles an unconfirmed jail notice during drain only while owned (owner lost %p)", async (lostOwner) => {
     const client = makeClient();
     const channel = await client.channels.fetch();
-    channel.send.mockRejectedValueOnce(new Error("channel temporarily unavailable"));
+    const scheduler = new AbortController();
+    const owner = new AbortController();
+    channel.send.mockImplementationOnce(async () => {
+      scheduler.abort();
+      if (lostOwner) owner.abort();
+      throw new Error("socket hang up");
+    });
+    cachedPersonas.mockResolvedValueOnce([createPersona({ jailed_until: new Date(Date.now() + 3_600_000) })]);
+    await new ReminderProcessor(client as never).executeReminder(makeReminder({ server_disc_id: "guild_001" }), {
+      signal: scheduler.signal,
+      ownerSignal: owner.signal,
+      hasOwnership: () => true,
+    });
+    expect(channel.send).toHaveBeenCalledTimes(1);
+    expect(scheduleReminderRetryMock).not.toHaveBeenCalled();
+    expect(deleteReminderByIdMock).toHaveBeenCalledTimes(lostOwner ? 0 : 1);
+  });
+
+  it("reuses the jail notice nonce after a definite refusal and changes it for the next occurrence", async () => {
+    const client = makeClient();
+    const channel = await client.channels.fetch();
+    channel.send.mockRejectedValueOnce(
+      new DiscordAPIError({ code: 50013, message: "Missing Permissions" }, 50013, 403, "POST", "/", {}),
+    );
+    const persona = createPersona({ jailed_until: new Date(Date.now() + 3_600_000) });
+    const reminder = makeReminder({ server_disc_id: "guild_001", repetition_interval_hours: 1 });
+    const processor = new ReminderProcessor(client as never);
+    cachedPersonas.mockResolvedValueOnce([persona]);
+    await processor.executeReminder(reminder);
+    expect(scheduleReminderRetryMock).toHaveBeenCalledTimes(1);
+    expect(rescheduleReminderMock).not.toHaveBeenCalled();
+    expect(deleteReminderByIdMock).not.toHaveBeenCalled();
+    cachedPersonas.mockResolvedValueOnce([persona]);
+    await processor.executeReminder(reminder);
+    cachedPersonas.mockResolvedValueOnce([persona]);
+    await processor.executeReminder({ ...reminder, reminder_time: rescheduleReminderMock.mock.calls[0][1].time });
+    expect(channel.send).toHaveBeenCalledTimes(3);
+    const [first, retry, next] = channel.send.mock.calls.map(([payload]) => payload?.nonce);
+    expect(retry).toBe(first);
+    expect(next).not.toBe(first);
+    expect(tomoriChatMock).not.toHaveBeenCalled();
+  });
+
+  it("retries a jail notice after a channel lookup fails before dispatch", async () => {
+    const client = makeClient();
+    client.channels.fetch.mockRejectedValueOnce(new Error("socket hang up"));
     cachedPersonas.mockResolvedValueOnce([createPersona({ jailed_until: new Date(Date.now() + 3_600_000) })]);
     await new ReminderProcessor(client as never).executeReminder(makeReminder({ server_disc_id: "guild_001" }));
     expect(scheduleReminderRetryMock).toHaveBeenCalledTimes(1);
