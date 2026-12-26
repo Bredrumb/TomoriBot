@@ -18,6 +18,7 @@ import {
 import { charsToTokensText, estimateContextItemsTokens } from "@/utils/text/tokenEstimate";
 import type { LLMProvider, ProviderConfig, StreamResult } from "@/types/provider/interfaces";
 import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
+import { allowsInteractionImage } from "@/tools/availability";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import { getToolSpriteRoster } from "@/tools/spriteSelection";
 import { statRepository } from "@/utils/db/repositories";
@@ -1083,7 +1084,7 @@ async function executeToolCall(
         },
       }
     : await runUnderWatchdog(params.context.channel.id, () => {
-        const illustratesGesture = functionName === "interact_with_target" && executionArgs.generation_model;
+        const illustratesGesture = functionName === "interact_with_target" && allowsInteractionImage(toolContext);
         setChannelActiveToolName(params.context.channel.id, illustratesGesture ? "generate_image" : functionName);
         let finishTool: (() => void) | undefined;
         const execution = spokenTurn

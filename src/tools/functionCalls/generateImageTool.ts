@@ -413,7 +413,7 @@ export class GenerateImageTool extends BaseTool {
   }
 
   async generate(
-    input: ImageRequest | { model?: string; build: (model: ImageToolModel) => Omit<ImageRequest, "model"> },
+    input: ImageRequest | { build: (model: ImageToolModel) => Omit<ImageRequest, "model"> },
     context: ToolContext,
     onProviderError?: (detail: RestrictedDetailModal) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
@@ -425,7 +425,7 @@ export class GenerateImageTool extends BaseTool {
     const models = await resolveImageToolModels(
       context.tomoriState.server_id,
       context.internalUserId ?? null,
-      context.streamContext?.imageToolState?.selection,
+      "build" in input ? undefined : context.streamContext?.imageToolState?.selection,
       context.streamContext?.imageToolState?.hasImages,
     ).catch((error) => {
       log.error("Failed to load usable image models", error, { serverId: context.tomoriState.server_id });
@@ -434,8 +434,13 @@ export class GenerateImageTool extends BaseTool {
     if (!models.length) return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
     const aliases = imageModelAliases(models);
     const model =
-      input.model === undefined ? models.find((choice) => choice.textToImage) : models[aliases.indexOf(input.model)];
-    if (!model || ("build" in input && !model.textToImage))
+      "build" in input
+        ? (models.find((choice) => choice.isDefault && choice.textToImage) ??
+          models.find((choice) => choice.textToImage))
+        : models[aliases.indexOf(input.model)];
+    if (!model && "build" in input)
+      return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
+    if (!model)
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_image.select_model", { models: aliases.join(", ") }),
@@ -459,6 +464,10 @@ export class GenerateImageTool extends BaseTool {
       const resolved = await resolveImageStyleSnippet(context.tomoriState.server_id, request.style_snippet);
       if ("errorKey" in resolved) return { success: false, error: localizer(context.locale, resolved.errorKey) };
       style = resolved;
+    } else if ("build" in input) {
+      style = (await configRepository.loadImageStyleSnippets(context.tomoriState.server_id)).find(
+        (entry) => entry.isDefault,
+      );
     }
     if (request.edit) {
       const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(request.edit.media_id);

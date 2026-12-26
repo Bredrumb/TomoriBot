@@ -69,7 +69,7 @@ function fixture(targetType: "persona" | "user" = "persona") {
     persona_id: ACTOR_ID,
     persona_nickname: "Juno",
     webhook_avatar_url: "https://example.com/juno.png",
-    config: { conditioning_interactions_enabled: true },
+    config: { conditioning_interactions_enabled: true, imagegen_enabled: false },
   });
   const target = {
     ...createPersona({ persona_lineage_id: 102, persona_nickname: "Mirri", is_alter: true }),
@@ -246,6 +246,7 @@ it.each([
   "pardon",
 ])("illustrates %s and keeps the reason in the modal and the queued event", async (action) => {
   const f = fixture();
+  f.actor.config.imagegen_enabled = true;
   const source = { provider: "google", model: "illustrator" };
   const reason = "sharing snacks";
   const generate = track(
@@ -277,10 +278,7 @@ it.each([
     }),
   );
   const record = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
-  const result = await new ConditioningInteractionTool().execute(
-    { target: "Mirri", action, reason, generation_model: source.model },
-    f.context,
-  );
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action, reason }, f.context);
   expect(result.data).toMatchObject({ image_attached: true, ...source });
   expect(generate).toHaveBeenCalledTimes(1);
   expect(f.channel.send).toHaveBeenCalledTimes(1);
@@ -346,17 +344,17 @@ it("keeps a playful pardon from waking a persona serving a real sentence", async
   expect(f.queued).not.toHaveBeenCalled();
 });
 
-it("refuses hidden image options before recording or generating", async () => {
+it("delivers a text gesture when the turn disallows image generation", async () => {
   const f = fixture();
+  f.actor.config.imagegen_enabled = true;
   const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
   const tool = new ConditioningInteractionTool();
-  const gesture = { target: "Mirri", action: "kiss", reason: "sharing snacks" };
-  const illustrated = { ...gesture, generation_model: "illustrator" };
-  expect((await tool.execute({ ...gesture, style_snippet: "Ink" }, f.context)).success).toBe(false);
   f.context.streamContext = { disableYouTubeProcessing: false, deliberateToolAllowedNames: [tool.name] };
-  expect((await tool.execute(illustrated, f.context)).success).toBe(false);
-  expect(f.record).not.toHaveBeenCalled();
+  const result = await tool.execute({ target: "Mirri", action: "kiss", reason: "sharing snacks" }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(f.record).toHaveBeenCalledTimes(1);
   expect(generate).not.toHaveBeenCalled();
+  expect((f.channel.send.mock.calls[0][0] as ConditioningPost).components).toBeUndefined();
 });
 
 it.each([
@@ -365,6 +363,7 @@ it.each([
 ])("posts a text gesture with an image error button on %s failure", async (failure) => {
   const f = fixture();
   const locale = f.context.locale;
+  f.actor.config.imagegen_enabled = true;
   const raw = "private upstream diagnostic";
   const reason = "sharing snacks";
   if (failure === "permission") {
@@ -383,10 +382,7 @@ it.each([
     disableYouTubeProcessing: false,
     deliberateToolAllowedNames: [tool.name, "generate_image"],
   };
-  const result = await tool.execute(
-    { target: "Mirri", action: "kiss", reason, generation_model: "illustrator" },
-    f.context,
-  );
+  const result = await tool.execute({ target: "Mirri", action: "kiss", reason }, f.context);
   expect(generate).toHaveBeenCalledTimes(failure === "permission" ? 0 : 1);
   expect(result).toMatchObject({ success: true, responseDelivered: true, data: { image_attached: false } });
   const post = f.channel.send.mock.calls[0][0] as ConditioningPost;

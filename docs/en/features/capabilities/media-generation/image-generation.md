@@ -57,13 +57,24 @@ both of you in the image.
 - `/config` > `Models` > `Image Generation Defaults`: server-wide positive and negative tags.
   Negative tags depend on provider support.
 
-Turn on `generate_image` in `/reward` or `/punish` to illustrate a gesture using your image quota.
-To choose a saved style, search by name or purpose in `style_snippet`. You can also ask TomoriBot
-to illustrate a gesture in chat. She draws both participants in a wide image and varies the pose,
+TomoriBot tries to illustrate playful gestures in chat and in `/reward` and `/punish` by default.
+Images made with the server's key count toward your image quota. Set `generate_image` to `false`
+on a command to skip the image.
+
+- Open `/providers` or `/personal providers` and choose **Change Default Image Model**.
+  **Automatic** uses the most recently enabled model that can draw from text.
+- In `/config` > **Models** > **Image Generation Defaults**, choose **Change Default Style Snippet**.
+  To override it for one gesture, search by name or purpose in `style_snippet`.
+
+These two defaults apply only to playful gestures. They leave `/generate image` and the
+`generate_image` tool unchanged.
+
+TomoriBot draws both participants in a wide image and varies the pose,
 props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.
 If you offer food and neither participant has appearance tags, she draws just the food in a square.
 
-When an appearance is missing, a faceless stand-in wears a grey jacket. Press **Who's THAT?** under
+When an appearance is missing, a faceless stand-in wears a grey jacket or an officer's uniform
+when making an arrest. Press **Who's THAT?** under
 the picture to find the relevant appearance settings. If the sender gave a reason, anyone who can
 see the post can press **Reason** to read it for up to 30 days.
 

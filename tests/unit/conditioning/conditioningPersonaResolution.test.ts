@@ -134,10 +134,11 @@ describe("conditioning user targets", () => {
     expect(respond).toHaveBeenCalledWith([{ name: "Ink (Sketches)", value: "Ink" }]);
   });
 
-  it("rejects a style without image generation before loading state or posting a gesture", async () => {
+  it("rejects a style when the user explicitly disables image generation before loading state or posting a gesture", async () => {
     const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
     Object.assign(interaction.options, {
       getUser: () => ({ id: "target-1" }),
+      getBoolean: () => false,
       getString: (name: string) => (name === "style_snippet" ? "Ink" : null),
     });
     const load = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
@@ -184,7 +185,7 @@ describe("conditioning user targets", () => {
     }
     failures.expectNoFailures();
   });
-  it("posts user embeds with names, reasons, and food without loading personas, recording events, or triggering chat", async () => {
+  it("posts text-only user gestures without loading personas, recording events, or triggering chat", async () => {
     const loadSpy = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
     const recordSpy = track(spyOn(conditioningMemoryRepository, "recordEvent").mockResolvedValue(null));
     const chatSpy = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));
@@ -220,6 +221,7 @@ describe("conditioning user targets", () => {
       Object.assign(interaction.options, {
         getUser: () => ({ id: "target-1", displayName: "Bau" }),
         getMember: () => testCase.member,
+        getBoolean: () => false,
         getString: (name: string) =>
           name === "reason" && testCase.withReason ? "  being   helpful  " : name === "food" ? "cookies" : null,
       });
@@ -266,6 +268,7 @@ describe("conditioning user targets", () => {
         const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
         Object.assign(interaction.options, {
           getInteger: () => null,
+          getBoolean: () => false,
           getUser: () => ({ id: "target-1", displayName: "Mirri" }),
           getMember: () => null,
           getString: (name: string) => (name === "reason" ? `  ${reason}  ` : name === "food" ? "cookies" : null),
@@ -355,7 +358,7 @@ function createInteraction(personaOption: string | null) {
     },
     options: {
       getString: (name: string) => (name === "persona" ? personaOption : null),
-      getBoolean: () => null,
+      getBoolean: () => false,
     },
     fetchReply: async () => ({
       id: "interaction-reply",
@@ -859,12 +862,12 @@ describe("conditioning delivery as the invoker", () => {
     }
   });
 
-  it("uses the invoker's image credentials for a user target and posts food without stand-in controls", async () => {
+  it("illustrates food by default with the invoker's credentials and chosen style", async () => {
     const actor = createUserRow();
     const target = createUserRow({ user_disc_id: "200000000000000003" });
     const { interaction, webhook, calls } = createWebhookInteraction(async () => ({ id: "illustration" }));
     Object.assign(interaction.options, {
-      getBoolean: (name: string) => name === "generate_image",
+      getBoolean: () => null,
       getString: (name: string) => (name === "food" ? "cookies" : name === "style_snippet" ? "ink" : null),
       getUser: () => ({ id: target.user_disc_id, displayName: "Juno" }),
       getMember: () => null,
@@ -897,7 +900,7 @@ describe("conditioning delivery as the invoker", () => {
     expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
     expect(illustrate.mock.calls[0][1].styleSnippet).toBe("Ink");
     const [request, context] = generate.mock.calls[0];
-    expect(request.model).toBeUndefined();
+    expect(request).not.toHaveProperty("model");
     expect(context.userId).toBe(interaction.user.id);
     expect(context.internalUserId).toBe(actor.user_id);
     const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;

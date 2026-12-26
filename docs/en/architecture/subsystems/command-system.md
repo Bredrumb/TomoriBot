@@ -171,16 +171,23 @@ the generation request, or provider content filters.
 
 `/reward` and `/punish` accept an optional `user` target alongside the existing `persona` option.
 Supplying both is rejected. User targets skip persona access checks, conditioning writes and
-manual chat dispatch. Only an explicit `generate_image` request loads workspace state for a user
-target. Persona targets retain conditioning and manual chat behavior, including fallback persona
+manual chat dispatch. A user target needs workspace state only for an illustration.
+Persona targets retain conditioning and manual chat behavior, including fallback persona
 selection when neither target option is supplied. Both persona targeting and image requests defer
 ephemerally before loading state. A successful webhook post leaves an ephemeral confirmation.
 
 Only managers can set `hours` on `/punish jail` to silence a persona or use `/reward pardon` to release one.
 
-The image switch uses the first available text-to-image model for the invoker. The optional
-`style_snippet` requires `generate_image` and shares the name and purpose search with `/generate image`.
-The commands check the selected style before recording conditioning or sending a gesture.
+Gestures request an image unless the invoker sets `generate_image` to false. An explicit
+`style_snippet` overrides the server's gesture style for one illustration. The commands reject a
+style with images off and check the selected name before recording conditioning or sending a gesture.
+
+The provider and configuration panels share the server and personal image model pickers.
+Each radio page offers **Automatic** and up to nine enabled text-to-image models. Automatic
+follows the most recently enabled eligible model. The server's **Image Generation Defaults**
+page stores a single optional default on the style snippet itself. With ten or more styles,
+a single-select menu fits all styles and the option to clear the default. Neither preference
+changes model or style selection for `/generate image` or the `generate_image` tool.
 
 The commands and `interact_with_target` attach the illustration to the action embed. Plain gestures keep the reason
 inline, including when generation fails. Illustrated gestures with a reason keep the footer and

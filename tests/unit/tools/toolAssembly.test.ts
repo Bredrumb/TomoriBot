@@ -336,7 +336,7 @@ describe("tool schema assembly", () => {
     purpose: "Anime scenes",
     negativePrompt: true,
   };
-  it("offers gesture illustrations only with the turn's usable text-to-image aliases and styles", () => {
+  it("keeps image and style parameters off the gesture schema for every model roster", () => {
     const interaction = new ConditioningInteractionTool();
     const editOnly = { ...standard, textToImage: false, provider: "vertex", modelId: 3 };
     const models = [editOnly, standard, nai];
@@ -362,8 +362,7 @@ describe("tool schema assembly", () => {
     const schema = assemble(models);
     expect(schema.properties.action.enum).toEqual(expect.arrayContaining(["jail", "pardon"]));
     expect(schema.properties.hours).toBeUndefined();
-    expect(schema.properties.generation_model.enum).toEqual(imageModelAliases(models).slice(1));
-    expect(schema.properties.style_snippet.enum).toEqual(["Ink"]);
+    expect(Object.keys(schema.properties).sort()).toEqual(["action", "food", "reason", "sprite", "target"]);
     expect(schema.properties.sprite).toBeDefined();
     expect(schema.required).toEqual(["target", "action"]);
     expect(assemble(models, undefined, false).properties.style_snippet).toBeUndefined();

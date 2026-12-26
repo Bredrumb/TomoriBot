@@ -8,7 +8,6 @@ import type {
   ToolAssemblyState,
   ToolAvailabilityLlmState,
   ToolContext,
-  ToolParameterSchema,
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
@@ -155,11 +154,6 @@ export function applyStreamContextAvailability(params: {
     );
   }
 
-  const image = allowsInteractionImage(declarationContext)
-    ? filteredTools.find((tool) => tool.name === "generate_image")
-    : undefined;
-  const models = image?.interactionImageModels;
-  const styles = image?.parameters.properties.style_snippet?.enum;
   const roster =
     streamContext &&
     streamContext.deliveryMode !== "user_impersonation" &&
@@ -168,32 +162,20 @@ export function applyStreamContextAvailability(params: {
       ? streamContext.personaSprites
       : undefined;
   return filteredTools.map((tool) => {
-    const illustrate = tool.name === "interact_with_target" && models?.length;
-    const sprite = tool.supportsSpriteSelection && roster?.spriteKeys.length;
-    if (!illustrate && !sprite) return tool;
-    const properties: ToolParameterSchema["properties"] = { ...tool.parameters.properties };
-    if (illustrate) {
-      properties.generation_model = {
-        type: "string",
-        enum: models,
-        description: "Choose a generate_image model to illustrate this gesture. Omit for a text-only gesture.",
-      };
-      if (styles?.length) {
-        properties.style_snippet = {
-          type: "string",
-          enum: styles,
-          description: "Optional saved style from generate_image. Requires generation_model.",
-        };
-      }
-    }
-    if (sprite) {
-      properties.sprite = {
-        type: "string",
-        description:
-          "Exact available sprite label. Empty string selects the base appearance. Omit to keep the current appearance.",
-      };
-    }
-    return createToolVariant(tool, { parameters: { ...tool.parameters, properties } });
+    if (!tool.supportsSpriteSelection || !roster?.spriteKeys.length) return tool;
+    return createToolVariant(tool, {
+      parameters: {
+        ...tool.parameters,
+        properties: {
+          ...tool.parameters.properties,
+          sprite: {
+            type: "string",
+            description:
+              "Exact available sprite label. Empty string selects the base appearance. Omit to keep the current appearance.",
+          },
+        },
+      },
+    });
   });
 }
 

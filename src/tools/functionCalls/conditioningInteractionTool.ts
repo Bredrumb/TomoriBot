@@ -3,7 +3,6 @@ import { z } from "zod";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
 import { allowsInteractionImage } from "@/tools/availability";
 import { illustrateInteraction, type InteractionIllustration } from "@/utils/conditioning/conditioningImage";
-import { imageRequest } from "@/tools/functionCalls/imageToolSchema";
 import { tomoriChat, suppressNextSelfReply } from "@/events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
@@ -41,13 +40,8 @@ const interactionArgs = z
       .optional()
       .default(""),
     food: z.string().trim().min(1).max(CONDITIONING_REASON_MAX_LENGTH).optional(),
-    generation_model: imageRequest.shape.model.optional(),
-    style_snippet: imageRequest.shape.style_snippet,
   })
   .superRefine((value, ctx) => {
-    if (value.style_snippet && !value.generation_model) {
-      ctx.addIssue({ code: "custom", path: ["style_snippet"], message: "style_snippet requires generation_model" });
-    }
     if (value.action === "feed" && !value.food) {
       ctx.addIssue({ code: "custom", path: ["food"], message: "food is required when action is feed" });
     }
@@ -106,13 +100,7 @@ export class ConditioningInteractionTool extends BaseTool {
     if (!context.guildId || !("guild" in context.channel) || !("send" in context.channel)) {
       return { success: false, error: "This interaction requires a server channel." };
     }
-    const { target, action, reason, food, generation_model: model, style_snippet } = parsed.data;
-    if (model && !allowsInteractionImage(context)) {
-      return {
-        success: false,
-        error: "Image generation is unavailable this turn. Omit generation_model and style_snippet.",
-      };
-    }
+    const { target, action, reason, food } = parsed.data;
     let conditioningSaved = false;
     let responseDelivered = false;
     const cancelled = () => context.abortSignal?.aborted || context.isExecutionCancelled?.() === true;
@@ -203,15 +191,13 @@ export class ConditioningInteractionTool extends BaseTool {
           ? `<@${resolution.targetId}>`
           : undefined;
       let illustration: InteractionIllustration | undefined;
-      if (model) {
+      if (allowsInteractionImage(context)) {
         illustration = permissions.has(PermissionFlagsBits.AttachFiles)
           ? await illustrateInteraction(context, {
               actor,
               target: resolution.targetType === "persona" ? resolution.persona : resolution.targetId,
               action,
               food,
-              model,
-              styleSnippet: style_snippet,
             })
           : { error: { descriptionKey: "commands.conditioning.shared.image_attach_permission" } };
       }
@@ -307,7 +293,7 @@ export class ConditioningInteractionTool extends BaseTool {
           action,
           target: resolution.displayLabel,
           message_id: message.id,
-          ...(model ? { image_attached: !!illustration?.image, ...illustration?.image?.source } : {}),
+          ...(illustration ? { image_attached: !!illustration?.image, ...illustration?.image?.source } : {}),
         },
       };
     } catch (error) {

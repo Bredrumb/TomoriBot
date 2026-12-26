@@ -268,13 +268,12 @@ export async function illustrateInteraction(
     target: TomoriState | string;
     action: ConditioningActionKey;
     food?: string;
-    model?: string;
     styleSnippet?: string;
   },
 ): Promise<InteractionIllustration> {
   if (!context.tomoriState.config.imagegen_enabled)
     return { error: { descriptionKey: "commands.generate.image.disabled_description" } };
-  const { actor, target, action, food, model, styleSnippet: style_snippet } = options;
+  const { actor, target, action, food, styleSnippet: style_snippet } = options;
   try {
     let restrictedDetail: RestrictedDetailModal | undefined;
     const characters = await Promise.all([appearance(actor, context), appearance(target, context)]);
@@ -286,7 +285,6 @@ export async function illustrateInteraction(
     const scene = `Character 1${outfit} ${description}${action === "feed" && food ? ` ${food}` : ""}`;
     const generated = await new GenerateImageTool().generate(
       {
-        model,
         build(selected) {
           if (action === "feed" && food && characters.every(({ tags }) => !tags)) {
             return { style_snippet, prompt: food, aspect_ratio: "1:1" };

@@ -7,6 +7,7 @@ import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import {
   PrivacyLevel,
   customEndpointSchema,
+  savedProviderConfigSchema,
   userSavedProviderConfigSchema,
   videoGenerationModelSchema,
 } from "@/types/db/schema";
@@ -18,6 +19,7 @@ import * as delivery from "@/utils/discord/webhook/toolMediaDelivery";
 import * as minimalNoticeBodies from "@/utils/discord/minimalNoticeBodies";
 import * as naiModels from "@/utils/image/naiDiffusionModels";
 import * as naiGeneration from "@/utils/image/naiImageGeneration";
+import * as imageQuota from "@/utils/quota/imageQuotaManager";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as extractor from "@/utils/image/imageExtractor";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
@@ -37,7 +39,7 @@ beforeAll(async () => {
 });
 afterEach(() => mock.restore());
 
-function createGenerationFixture() {
+function createGenerationFixture(source: "personal" | "server" = "personal") {
   const context: ToolContext = {
     channel: { id: "fixture-channel" } as ToolContext["channel"],
     client: {} as Client,
@@ -50,8 +52,8 @@ function createGenerationFixture() {
   const endpoint = customEndpointSchema.parse({
     connection_id: 1,
     custom_endpoint_id: 1,
-    server_id: null,
-    user_id: 1,
+    server_id: source === "server" ? context.tomoriState.server_id : null,
+    user_id: source === "personal" ? 1 : null,
     capability: "image",
     api_style: "openai-compatible",
     label: "Fixture endpoint",
@@ -64,13 +66,13 @@ function createGenerationFixture() {
     const provider = capability === "image-nai" ? "novelai" : "custom:1";
     return {
       provider,
-      source: "personal",
+      source,
       apiKey: "synthetic-credential",
       keyVersion: 1,
       modelId: capability === "video" ? 2 : capability === "image-nai" ? 3 : 1,
       ...(capability === "image-nai" ? {} : { customEndpoint: endpoint }),
-      savedConfig: userSavedProviderConfigSchema.parse({
-        user_id: 1,
+      savedConfig: (source === "personal" ? userSavedProviderConfigSchema : savedProviderConfigSchema).parse({
+        ...(source === "personal" ? { user_id: 1 } : { server_id: context.tomoriState.server_id }),
         provider,
         api_key: null,
         llm_id: null,
@@ -84,7 +86,7 @@ function createGenerationFixture() {
   const custom: imageCapabilities.ImageToolModel = {
     name: "fixture/endpoint-model",
     kind: "image",
-    source: "personal",
+    source,
     modelId: 1,
     provider: "custom:1",
     providerLabel: "Fixture endpoint",
@@ -104,6 +106,7 @@ function createGenerationFixture() {
     imageToImage: true,
   };
   spyOn(imageCapabilities, "resolveImageToolModels").mockResolvedValue([custom, novelai]);
+  spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]);
   spyOn(llmModelRepo, "loadVideoGenerationModelById").mockResolvedValue(
     videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "fixture/catalog-model" }),
   );
@@ -143,7 +146,8 @@ it("places the actor and target in order and sends separate NovelAI character pr
   expect(standard.image?.prompt).not.toContain(style.prompt);
   actor.char_ref_url = "https://example.com/actor.png";
   target.char_ref_url = "https://example.com/target.png";
-  const nai = await illustrateInteraction(context, { ...options, model: novelai.name });
+  novelai.isDefault = true;
+  const nai = await illustrateInteraction(context, options);
   expect(nai?.standIn).toBeUndefined();
   const [naiRequest] = generate.mock.calls[0];
   expect(naiRequest.orientation).toBe("landscape");
@@ -167,8 +171,10 @@ it.each([
   const scenes = new Set<string>();
   for (const [index, detail] of details.entries()) {
     random.mockReturnValue((index + 0.5) / details.length);
-    await illustrateInteraction(context, { actor, target, action });
-    await illustrateInteraction(context, { actor, target, action, model: novelai.name });
+    for (const useNovelAI of [false, true]) {
+      novelai.isDefault = useNovelAI;
+      await illustrateInteraction(context, { actor, target, action });
+    }
     const [scene] = generateStandard.mock.calls[index][0].prompt.split("\n");
     scenes.add(scene);
     const [nai] = generate.mock.calls[index];
@@ -215,9 +221,10 @@ it.each([
   const faces = new Set<string>();
   for (const [sceneIndex, [detail, actorTags, targetTags]] of details.entries()) {
     for (const [faceIndex, [first, second]] of expressions.entries()) {
-      for (const model of [undefined, novelai.name]) {
+      for (const useNovelAI of [false, true]) {
+        novelai.isDefault = useNovelAI;
         random.mockReturnValueOnce((sceneIndex + 0.5) / 3).mockReturnValue((faceIndex + 0.5) / 3);
-        await illustrateInteraction(context, { actor, target, action, model });
+        await illustrateInteraction(context, { actor, target, action });
       }
       const index = sceneIndex * 3 + faceIndex;
       const [scene, actorLine, targetLine] = generateStandard.mock.calls[index][0].prompt.split("\n");
@@ -261,7 +268,8 @@ it("keeps a faceless officer in uniform and puts only the target behind bars", a
   expect(scene).toMatch(/^Character 1 .*police uniform/);
   expect(officer).toBe("Character 1: faceless, androgynous");
   expect(prisoner).toBe("Character 2: faceless, androgynous, grey jacket, black pants");
-  await illustrateInteraction(context, { ...options, model: novelai.name });
+  novelai.isDefault = true;
+  await illustrateInteraction(context, options);
   const [first, second] = generate.mock.calls[0][0].characters ?? [];
   expect(first.prompt).toStartWith("faceless, androgynous, police uniform, police hat");
   expect(first.prompt).toEndWith("holding key, locking, source#arrest");
@@ -275,7 +283,8 @@ it("can vary both expressions independently of a squeeze pose", async () => {
   const { context, generate, novelai } = createGenerationFixture();
   const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["girl", "red hair"] });
   const target = createPersona({ persona_id: 2, physical_appearance_tags: ["1girl", "blue hair"] });
-  const options = { actor, target, action: "squeeze", model: novelai.name } as const;
+  novelai.isDefault = true;
+  const options = { actor, target, action: "squeeze" } as const;
   const random = spyOn(Math, "random").mockReturnValue(0);
   await illustrateInteraction(context, options);
   random.mockReturnValueOnce(0).mockReturnValue(0.99);
@@ -342,9 +351,11 @@ it("uses explicit, visible gender for user stand-ins and keeps full-privacy appe
   expect(generateStandard.mock.calls[0][0].prompt).toMatch(
     /faceless female, grey jacket.*\n.*faceless male, grey jacket/,
   );
-  await illustrateInteraction(context, { ...options, model: novelai.name });
+  novelai.isDefault = true;
+  await illustrateInteraction(context, options);
   expect(generate.mock.calls[0][0].prompt).toContain("1girl, 1boy, hug, ");
   expect(generate.mock.calls[0][0].characters?.[1].prompt).toMatch(/^boy, faceless male, .*black pants, target#hug$/);
+  novelai.isDefault = false;
   target.privacy_level = PrivacyLevel.FULL;
   target.char_ref_url = "https://example.com/private.png";
   target.physical_appearance_tags = ["private hairstyle"];
@@ -353,9 +364,63 @@ it("uses explicit, visible gender for user stand-ins and keeps full-privacy appe
   expect(request.prompt).toContain("faceless, androgynous");
   expect(request.prompt).not.toContain("private hairstyle");
   expect(request.referenceImages).toBeUndefined();
-  await illustrateInteraction(context, { ...options, model: novelai.name });
+  novelai.isDefault = true;
+  await illustrateInteraction(context, options);
   expect(generate.mock.calls[1][0].prompt).toContain("2 people, hug, ");
   expect(generate.mock.calls[1][0].characters?.[1].prompt).toStartWith("faceless, androgynous");
+});
+
+it("uses the playful defaults only for gestures and lets a command style take precedence", async () => {
+  const { context, custom, novelai, generateStandard, generate } = createGenerationFixture();
+  novelai.isDefault = true;
+  const style = { name: "Ink", purpose: "Line art", prompt: "blue hatching", isDefault: true } as const;
+  const other = { name: "Paint", purpose: "Portraits", prompt: "thick gouache" };
+  spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([other, style]);
+  const gesture = { actor: createUserRow(), target: createPersona(), action: "hug" } as const;
+  const reserve = spyOn(imageQuota, "reserveImageQuota");
+  const result = await illustrateInteraction(context, gesture);
+  expect(result.image?.source.model).toBe(novelai.name);
+  expect(generate.mock.calls[0][0].prompt.split(style.prompt)).toHaveLength(2);
+  expect(result.image?.prompt).not.toContain(style.prompt);
+  await illustrateInteraction(context, { ...gesture, styleSnippet: other.name });
+  expect(generate.mock.calls[1][0].prompt).toContain(other.prompt);
+  expect(generate.mock.calls[1][0].prompt).not.toContain(style.prompt);
+  const ordinary = await new GenerateImageTool().execute({ model: custom.name, prompt: "a blue lake" }, context);
+  expect(ordinary.success).toBe(true);
+  expect(generateStandard.mock.calls[0][0].prompt).not.toContain(style.prompt);
+  expect(reserve).not.toHaveBeenCalled();
+});
+
+it.each([
+  "image",
+  "image-nai",
+])("counts a server gesture image once and refunds failed generation with %s", async (kind) => {
+  const { context, custom, novelai, generate, generateStandard } = createGenerationFixture("server");
+  const selected = kind === "image" ? custom : novelai;
+  selected.isDefault = true;
+  const reservation = {
+    quotaDate: new Date().toISOString().slice(0, 10),
+    userCounted: true,
+    serverwidePeriodStart: null,
+  };
+  const reserve = spyOn(imageQuota, "reserveImageQuota").mockResolvedValue({ allowed: true, reservation });
+  const release = spyOn(imageQuota, "releaseImageQuota").mockResolvedValue(undefined);
+  const gesture = { actor: createUserRow(), target: createPersona(), action: "hug" } as const;
+  const result = await illustrateInteraction(context, gesture);
+  expect(result.image?.source.model).toBe(selected.name);
+  expect(reserve).toHaveBeenCalledTimes(1);
+  expect(reserve).toHaveBeenCalledWith(context.tomoriState.server_id, context.userId);
+  expect(release).not.toHaveBeenCalled();
+  const provider = kind === "image" ? generateStandard : generate;
+  provider.mockRejectedValueOnce(new Error("provider refused generation"));
+  expect(await illustrateInteraction(context, gesture)).toHaveProperty("error");
+  expect(reserve).toHaveBeenCalledTimes(2);
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledWith(context.tomoriState.server_id, context.userId, reservation);
+  reserve.mockResolvedValue({ allowed: false, reason: "user_quota_exceeded", reservation: null });
+  expect(await illustrateInteraction(context, gesture)).toHaveProperty("error");
+  expect(provider).toHaveBeenCalledTimes(2);
+  expect(release).toHaveBeenCalledTimes(1);
 });
 
 it("expands a style once for each image pipeline and keeps its body out of chat history and tool results", async () => {

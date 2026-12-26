@@ -3,7 +3,7 @@ export default {
     description: `Manage persistent reward and punishment conditioning memories.`,
     shared: {
       target_conflict_description: `Choose either a user or a persona for this interaction.`,
-      style_requires_image: "Turn on `generate_image` to use a saved style, or remove `style_snippet`.",
+      style_requires_image: "Leave `generate_image` on to use a saved style, or remove `style_snippet`.",
       reason_button: "Reason",
       reason_unavailable: "The reason for this gesture is no longer available.",
       stand_in_button: "Who's THAT?",

@@ -201,9 +201,7 @@ export function buildGenerateImageToolVariant(
     }
     if (!modes.includes("extend")) delete fields.preset;
   }
-  return Object.assign(createToolVariant(tool, { parameters: schema }), {
-    interactionImageModels: aliases.filter((_, index) => models[index].textToImage),
-  });
+  return createToolVariant(tool, { parameters: schema });
 }
 
 export function unsupportedImageRequest(request: ImageRequest, model: ImageToolModel): string | null {

@@ -53,10 +53,11 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   `style_snippet`. Dispatch resolves the name against the current server list before reserving quota.
   Both image pipelines expand the snippet in the provider request. History and prompt attachments
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
-- `interact_with_target` offers `generation_model` only when the turn allows `generate_image` and
-  its assembled list includes a text-to-image model. It copies the eligible aliases and optional
-  `style_snippet` names from that list. Choosing a model generates one illustration with the actor
-  first and the target second. The tool shares model checks, quota, generation and delivery records
+- `interact_with_target` attempts one illustration when the turn allows `generate_image`.
+  Its schema has no image options. Dispatch resolves the invoker's eligible personal or server
+  default and the server's optional gesture style. The actor comes first and the target second.
+  Standard and NovelAI images use the same server quota rules as ordinary images. Personal keys
+  bypass server quota. The tool shares model checks, generation and delivery records
   with `generate_image` and uses the [gesture embed](/architecture/subsystems/command-system/)
   for delivery. The tool and slash commands use `illustrateInteraction` to pick a scene and a pair
   of expressions once per illustration. If a reference sheet fails to load, the prompt keeps those

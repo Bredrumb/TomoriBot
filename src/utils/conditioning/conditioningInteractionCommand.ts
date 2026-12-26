@@ -245,7 +245,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       return;
     }
     const personaOptionValue = interaction.options.getString("persona");
-    const generateImage = interaction.options.getBoolean("generate_image");
+    const generateImage = interaction.options.getBoolean("generate_image") ?? true;
     const targetConflict = targetUser && personaOptionValue !== null;
     if (targetConflict || (!generateImage && interaction.options.getString("style_snippet") !== null)) {
       await replyInfoEmbed(interaction, locale, {
