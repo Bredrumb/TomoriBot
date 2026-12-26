@@ -4,6 +4,7 @@ import type { Content, GenerateContentConfig, Part } from "@google/genai";
 import type { z } from "zod";
 import type { ProviderStructuredJsonRequest, StructuredOutputResult } from "@/types/provider/featureInterfaces";
 import { log } from "@/utils/misc/logger";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { omitGeminiSampling } from "@/utils/provider/samplingControl";
 import { buildGoogleThinkingConfig } from "@/utils/provider/thinkingControl";
 import { fetchAndOptimizeImage } from "@/utils/image/imageProcessor";
@@ -14,6 +15,7 @@ export async function callGoogleStructuredJSON<T>(
   responseSchema: Record<string, unknown>,
   zodSchema: z.ZodType<T>,
   client?: GoogleGenAIType,
+  provider: "google" | "vertex" | "vertexexpress" = "google",
 ): Promise<StructuredOutputResult<T>> {
   try {
     const genAI = client ?? new GoogleGenAI({ apiKey: request.apiKey });
@@ -125,13 +127,25 @@ export async function callGoogleStructuredJSON<T>(
         undefined,
         error instanceof ApiError ? error.message : undefined,
       );
-    log.error("Error calling Google structured JSON", error as Error, {
+    const httpStatus = error instanceof ApiError ? error.status : undefined;
+    const detail = redactProviderDetail(error instanceof Error ? error.message : String(error), request.apiKey);
+    await reportProviderFailure({
+      summary: "Error calling Google structured JSON",
       errorType: "GoogleStructuredJSONError",
+      error,
+      detail,
+      expected:
+        request.abortSignal?.aborted === true ||
+        httpStatus === 429 ||
+        (provider !== "vertex" && (httpStatus === 401 || httpStatus === 403)),
+      dimensions: { provider, operation: "structured-json", status: httpStatus ?? "unknown" },
       metadata: { model: request.model },
+      redactValues: [request.apiKey],
     });
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: detail,
+      httpStatus,
     };
   }
 }

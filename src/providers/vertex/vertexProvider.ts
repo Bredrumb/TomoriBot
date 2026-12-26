@@ -268,7 +268,7 @@ export class VertexProvider
     zodSchema: ZodType<T>,
   ): Promise<StructuredOutputResult<T>> {
     const client = this.buildClient(request.apiKey);
-    return await callGoogleStructuredJSON(request, responseSchema, zodSchema, client);
+    return await callGoogleStructuredJSON(request, responseSchema, zodSchema, client, "vertex");
   }
 
   async generatePreset(request: ProviderPresetGenerationRequest): Promise<PresetGenerationResult> {
