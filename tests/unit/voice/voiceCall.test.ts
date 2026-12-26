@@ -2504,6 +2504,7 @@ async function textInCallFixture({
   stream.mockClear();
 
   const general: TextChannel = Object.assign(Object.create(TextChannel.prototype), {
+    client,
     id: fixture.channel.id,
     type: ChannelType.GuildText,
     guild: room.guild,
