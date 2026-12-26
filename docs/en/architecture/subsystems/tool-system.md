@@ -58,7 +58,10 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   `style_snippet` names from that list. Choosing a model generates one illustration with the actor
   first and the target second. The tool shares model checks, quota, generation and delivery records
   with `generate_image` and uses the [gesture embed](/architecture/subsystems/command-system/)
-  for delivery. NovelAI receives appearance text without reference images to keep the subjects separate.
+  for delivery. The tool and slash commands use `illustrateInteraction` to pick a scene and a pair
+  of expressions once per illustration. If a reference sheet fails to load, the prompt keeps those
+  choices. NovelAI receives matching action tags and separate appearance text without reference
+  images. Faceless stand-ins get no expression cues.
 - Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
 - `use_skill` lists names and purposes for skills the server manager has enabled by filling in

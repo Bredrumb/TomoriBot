@@ -24,8 +24,9 @@ The contributor `buildConditioningContextItem` in `src/utils/text/context/templa
 
 ## Constraints and rationale
 
-`interact_with_target` shares the localized embed renderer with `/reward` and `/punish`, including
-random title variants and italic reasons. Its workspace capability, `conditioning_interactions_enabled`,
+`interact_with_target` shares the [gesture embed](/architecture/subsystems/command-system/) with
+`/reward` and `/punish`. Illustrated gestures show the reason through a `Reason` button. Plain gestures
+show it inline. The tool's workspace capability, `conditioning_interactions_enabled`,
 defaults to true and is managed under `/config` > Plugins > Available Tools. This tool remains
 available in Deliberate Tool Mode when enabled, independently of stickers.
 Tool embeds use the invoking persona's shared author resolution, including its committed appearance

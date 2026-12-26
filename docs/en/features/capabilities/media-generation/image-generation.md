@@ -59,7 +59,8 @@ both of you in the image.
 
 Turn on `generate_image` in `/reward` or `/punish` to illustrate a gesture using your image quota.
 To choose a saved style, search by name or purpose in `style_snippet`. You can also ask TomoriBot
-to illustrate a gesture in chat. She draws both participants in a wide image.
+to illustrate a gesture in chat. She draws both participants in a wide image and varies the pose,
+props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.
 If you offer food and neither participant has appearance tags, she draws just the food in a square.
 
 When an appearance is missing, a faceless stand-in wears a grey jacket. Press **Who's THAT?** under

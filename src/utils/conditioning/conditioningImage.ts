@@ -8,18 +8,170 @@ import type { GeneratedToolImage } from "@/utils/discord/generatedImageMessage";
 import { usesNaiStructuredPromptFormat } from "@/utils/image/naiImageGeneration";
 import { log } from "@/utils/misc/logger";
 
-const gestures: Record<ConditioningActionKey, { description: string; tag: string }> = {
-  headpat: { description: "patting Character 2 on the head", tag: "headpat" },
-  hug: { description: "hugging Character 2", tag: "hug" },
-  kiss: { description: "kissing Character 2", tag: "kiss" },
-  tickle: { description: "tickling Character 2", tag: "tickling" },
-  feed: { description: "feeding Character 2", tag: "feeding" },
-  spank: { description: "playfully spanking Character 2", tag: "spanking" },
-  pinch: { description: "pinching Character 2's cheek", tag: "cheek pinching" },
-  bite: { description: "playfully biting Character 2's arm", tag: "biting" },
-  squeeze: { description: "squeezing Character 2 in a tight hug", tag: "squeezing" },
-  bonk: { description: "bonking Character 2 on the head with a toy hammer", tag: "bonk" },
+const expressions = {
+  smile: { text: "smiling warmly", tags: "smile" },
+  content: { text: "smiling with eyes closed", tags: "smile, closed eyes" },
+  grin: { text: "grinning", tags: "grin" },
+  wink: { text: "winking with a grin", tags: "one eye closed, grin" },
+  smug: { text: "looking smug", tags: "smug" },
+  shy: { text: "blushing with a small smile", tags: "blush, smile" },
+  laugh: { text: "laughing with eyes closed", tags: "laughing, closed eyes" },
+  giggle: { text: "giggling with one eye closed", tags: "laughing, one eye closed" },
+  startled: { text: "gasping in surprise", tags: "surprised, open mouth" },
+  pout: { text: "pouting", tags: "pout" },
+  stern: { text: "frowning with one eyebrow raised", tags: "frown, raised eyebrow" },
+  dizzy: { text: "looking dazed", tags: "dizzy, wavy mouth" },
+  expectant: { text: "waiting with mouth open", tags: "open mouth, happy" },
+  eyesClosed: { text: "eyes gently closed", tags: "closed eyes" },
 };
+
+type Expression = keyof typeof expressions;
+type Choices<T> = readonly [T, T, ...T[]];
+
+interface Gesture {
+  tag: string;
+  scenes: Choices<[description: string, tags: string]>;
+  expressions: Choices<[actor: Expression, target: Expression]>;
+}
+
+const gestures: Record<ConditioningActionKey, Gesture> = {
+  headpat: {
+    tag: "headpat",
+    scenes: [
+      ["gently patting Character 2 on the head", "hand on another's head"],
+      ["ruffling Character 2's hair with a playful headpat", "ruffling hair"],
+      ["stretching out one arm to pat Character 2 on the head", "outstretched arm"],
+    ],
+    expressions: [
+      ["smile", "content"],
+      ["grin", "pout"],
+      ["wink", "shy"],
+    ],
+  },
+  hug: {
+    tag: "hug",
+    scenes: [
+      ["hugging Character 2 face to face", "facing another"],
+      ["hugging Character 2 from behind", "hug from behind"],
+      ["hugging Character 2 from the side", "hug from side"],
+    ],
+    expressions: [
+      ["content", "smile"],
+      ["grin", "laugh"],
+      ["smile", "shy"],
+    ],
+  },
+  kiss: {
+    tag: "kiss",
+    scenes: [
+      ["kissing Character 2 on the cheek", "kissing cheek"],
+      ["kissing Character 2 on the forehead", "kissing forehead"],
+      ["kissing Character 2 face to face", "facing another"],
+    ],
+    expressions: [
+      ["eyesClosed", "shy"],
+      ["eyesClosed", "content"],
+      ["shy", "eyesClosed"],
+    ],
+  },
+  tickle: {
+    tag: "tickling",
+    scenes: [
+      ["tickling Character 2's sides with both hands", "motion lines"],
+      ["tickling Character 2 under the chin with a feather", "feathers"],
+      ["tickling Character 2 under the arms", "tickling armpits"],
+    ],
+    expressions: [
+      ["smug", "laugh"],
+      ["grin", "giggle"],
+      ["wink", "laugh"],
+    ],
+  },
+  feed: {
+    tag: "feeding",
+    scenes: [
+      ["leaning forward to feed Character 2", "leaning forward"],
+      ["reaching across the table to feed Character 2", "outstretched arm"],
+      ["sitting beside Character 2 and feeding them", "from side"],
+    ],
+    expressions: [
+      ["smile", "expectant"],
+      ["wink", "shy"],
+      ["grin", "startled"],
+    ],
+  },
+  spank: {
+    tag: "spanking",
+    scenes: [
+      ["giving Character 2 a playful spank over their clothes", "motion lines"],
+      ["playfully spanking Character 2 with a fluffy pillow", "pillow"],
+      ["giving Character 2 a playful spank as Character 2 looks back", "looking back"],
+    ],
+    expressions: [
+      ["stern", "startled"],
+      ["smug", "pout"],
+      ["grin", "giggle"],
+    ],
+  },
+  pinch: {
+    tag: "cheek pinching",
+    scenes: [
+      ["pinching one of Character 2's cheeks as seen from the side", "from side"],
+      ["pinching both of Character 2's cheeks face to face", "facing another"],
+      ["pinching Character 2's cheek and gently tugging it", "cheek pull"],
+    ],
+    expressions: [
+      ["smug", "pout"],
+      ["grin", "startled"],
+      ["stern", "giggle"],
+    ],
+  },
+  bite: {
+    tag: "biting",
+    scenes: [
+      ["playfully biting Character 2's arm", "biting another's arm"],
+      ["playfully nibbling the side of Character 2's neck", "biting neck"],
+      ["playfully biting Character 2's cheek", "biting cheek"],
+    ],
+    expressions: [
+      ["eyesClosed", "startled"],
+      ["smug", "pout"],
+      ["wink", "giggle"],
+    ],
+  },
+  squeeze: {
+    tag: "squeezing",
+    scenes: [
+      ["squeezing Character 2 in a tight hug from behind", "hug, hug from behind"],
+      ["squeezing Character 2 in a bear hug and lifting them off the ground", "hug, lifting person"],
+      ["squeezing Character 2 in a tight one-armed hug", "hug, hugging with one arm"],
+    ],
+    expressions: [
+      ["content", "startled"],
+      ["grin", "laugh"],
+      ["laugh", "pout"],
+    ],
+  },
+  bonk: {
+    tag: "bonk",
+    scenes: [
+      ["playfully bonking Character 2 on the head with a squeaky toy hammer", "toy hammer"],
+      ["giving Character 2 a light cartoon bonk on the head with a steel hammer", "hammer"],
+      ["bonking Character 2 on the head with an oversized wooden mallet in a slapstick gag", "mallet"],
+    ],
+    expressions: [
+      ["stern", "dizzy"],
+      ["smug", "startled"],
+      ["grin", "pout"],
+    ],
+  },
+};
+
+function pick<T>(pool: Choices<T>): T {
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const subjectTagPattern = /(^|, )1?(girl|boy|other)(?=,|$)/i;
 
 async function appearance(subject: TomoriState | UserRow | string, context: ToolContext) {
   const profile = typeof subject === "string" ? await getCachedUserRow(subject) : subject;
@@ -35,7 +187,7 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
       : user?.char_ref_url
         ? user.user_disc_id
         : undefined;
-  let standIn = "faceless, androgynous";
+  let subjectTag = tags?.match(subjectTagPattern)?.[2]?.toLowerCase();
   if (
     !tags &&
     user?.gender_identity &&
@@ -45,12 +197,15 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
     !(await getCachedBlacklistStatus(context.guildId, user.user_disc_id))
   ) {
     const gender = user.gender_identity.trim().toLowerCase();
-    if (["male", "man", "boy"].includes(gender)) standIn = "faceless male";
-    if (["female", "woman", "girl"].includes(gender)) standIn = "faceless female";
+    if (["male", "man", "boy"].includes(gender)) subjectTag = "boy";
+    if (["female", "woman", "girl"].includes(gender)) subjectTag = "girl";
   }
+  const standIn =
+    subjectTag === "boy" ? "faceless male" : subjectTag === "girl" ? "faceless female" : "faceless, androgynous";
   return {
     tags,
     sheet,
+    subjectTag,
     standIn: `${standIn}, grey jacket, black pants`,
     kind: persona ? ("persona" as const) : ("user" as const),
   };
@@ -78,6 +233,9 @@ export async function illustrateInteraction(
     const characters = await Promise.all([appearance(actor, context), appearance(target, context)]);
     const standIns = new Set<"user" | "persona">();
     const gesture = gestures[action];
+    const [description, details] = pick(gesture.scenes);
+    const faces = pick(gesture.expressions);
+    const scene = `Character 1 ${description}${action === "feed" && food ? ` ${food}` : ""}`;
     const generated = await new GenerateImageTool().generate(
       {
         model,
@@ -86,25 +244,37 @@ export async function illustrateInteraction(
             return { style_snippet, prompt: food, aspect_ratio: "1:1" };
           }
           const nai = selected.kind === "image-nai";
-          const scene = `Character 1 ${gesture.description}${action === "feed" && food ? ` ${food}` : ""}`;
+          const structured = nai && usesNaiStructuredPromptFormat(selected.name);
+          const prompt = nai ? `${gesture.tag}, ${details}, ${scene}` : scene;
           const references: NonNullable<ImageRequest["references"]> = [];
-          const descriptions = characters.map(({ tags, sheet, standIn, kind }) => {
+          const [first, second] = characters.map(({ tags, sheet, standIn, kind, subjectTag }, position) => {
+            let identity = tags;
             if (!nai && selected.imageToImage && sheet) {
               let index = references.findIndex(({ target }) => target === sheet);
               if (index < 0 && references.length < imageReferenceLimit(selected)) {
                 index = references.push({ target: sheet, source: "sheet" }) - 1;
               }
-              if (index >= 0) return [`use image ${index + 1}`, tags].filter(Boolean).join(", ");
+              if (index >= 0) identity = [`use image ${index + 1}`, tags].filter(Boolean).join(", ");
             }
-            if (!tags) standIns.add(kind);
-            return tags || standIn;
+            if (!identity) {
+              standIns.add(kind);
+              return structured && subjectTag ? `${subjectTag}, ${standIn}` : standIn;
+            }
+            if (structured) identity = identity.replace(subjectTagPattern, "$1$2");
+            if (/\bfaceless\b/i.test(identity)) return identity;
+            const expression = expressions[faces[position]];
+            return `${identity}, ${nai ? expression.tags : expression.text}`;
           });
-          const [first, second] = descriptions;
-          if (nai && usesNaiStructuredPromptFormat(selected.name)) {
+          if (structured) {
+            const [actorTag, targetTag] = characters.map(({ subjectTag }) => subjectTag);
+            let count = "2 people";
+            if (actorTag && targetTag) {
+              count = actorTag === targetTag ? `2${actorTag}s` : `1${actorTag}, 1${targetTag}`;
+            }
             return {
               style_snippet,
               aspect_ratio: "3:2",
-              prompt: `2 people, ${gesture.tag}, ${scene}`,
+              prompt: `${count}, ${prompt}`,
               characters: [
                 { tags: `${first}, source#${gesture.tag}`, x: "left", y: "middle" },
                 { tags: `${second}, target#${gesture.tag}`, x: "right", y: "middle" },
@@ -114,7 +284,7 @@ export async function illustrateInteraction(
           return {
             style_snippet,
             aspect_ratio: "3:2",
-            prompt: `${scene}\nCharacter 1: ${first}\nCharacter 2: ${second}`,
+            prompt: `${prompt}\nCharacter 1: ${first}\nCharacter 2: ${second}`,
             references: references.length ? references : undefined,
           };
         },

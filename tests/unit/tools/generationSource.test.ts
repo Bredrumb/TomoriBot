@@ -138,7 +138,7 @@ it("places the actor and target in order and sends separate NovelAI character pr
   expect(standard?.standIn).toBeUndefined();
   const [request] = generateStandard.mock.calls[0];
   expect(request.aspectRatio).toBe("3:2");
-  expect(request.prompt).toMatch(/1.*2\n.*1.*red hair\n.*2.*green hair/);
+  expect(request.prompt).toMatch(/Character 1.*Character 2.*\nCharacter 1: red hair, .+\nCharacter 2: green hair, .+/);
   expect(request.prompt.split(style.prompt)).toHaveLength(2);
   expect(standard?.image.prompt).not.toContain(style.prompt);
   actor.char_ref_url = "https://example.com/actor.png";
@@ -148,26 +148,70 @@ it("places the actor and target in order and sends separate NovelAI character pr
   const [naiRequest] = generate.mock.calls[0];
   expect(naiRequest.orientation).toBe("landscape");
   expect(naiRequest.references).toEqual([]);
-  expect(naiRequest.characters?.map(({ prompt }) => prompt)).toEqual([
-    "red hair, source#kiss",
-    "green hair, target#kiss",
-  ]);
+  expect(naiRequest.characters?.[0].prompt).toMatch(/^red hair, .+, source#kiss$/);
+  expect(naiRequest.characters?.[1].prompt).toMatch(/^green hair, .+, target#kiss$/);
   expect(naiRequest.prompt.split(style.prompt)).toHaveLength(2);
   expect(send).not.toHaveBeenCalled();
   expect(record).not.toHaveBeenCalled();
 });
 
-it("falls back to text once when a saved character sheet is unavailable", async () => {
+it.each([
+  ["bonk", ["toy hammer", "hammer", "mallet"]],
+  ["bite", ["biting another's arm", "biting neck", "biting cheek"]],
+] as const)("matches %s variations across the prose and NovelAI prompts", async (action, details) => {
+  const { context, generateStandard, generate, novelai } = createGenerationFixture();
+  context.tomoriState.config.image_default_positive_tags = [];
+  const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["1girl", "red hair"] });
+  const target = createPersona({ persona_id: 2, physical_appearance_tags: ["boy", "green hair"] });
+  const random = spyOn(Math, "random");
+  const scenes = new Set<string>();
+  for (const [index, detail] of details.entries()) {
+    random.mockReturnValue((index + 0.5) / details.length);
+    await illustrateInteraction(context, { actor, target, action });
+    await illustrateInteraction(context, { actor, target, action, model: novelai.name });
+    const [scene] = generateStandard.mock.calls[index][0].prompt.split("\n");
+    scenes.add(scene);
+    const [nai] = generate.mock.calls[index];
+    expect(nai.prompt).toStartWith("1girl, 1boy, ");
+    expect(nai.prompt).toEndWith(`, ${detail}, ${scene}`);
+    expect(nai.characters?.[0].prompt).toStartWith("girl, red hair, ");
+    expect(nai.characters?.[1].prompt).toStartWith("boy, green hair, ");
+  }
+  expect(scenes.size).toBeGreaterThan(1);
+});
+
+it("can vary both expressions independently of a squeeze pose", async () => {
+  const { context, generate, novelai } = createGenerationFixture();
+  const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["girl", "red hair"] });
+  const target = createPersona({ persona_id: 2, physical_appearance_tags: ["1girl", "blue hair"] });
+  const options = { actor, target, action: "squeeze", model: novelai.name } as const;
+  const random = spyOn(Math, "random").mockReturnValue(0);
+  await illustrateInteraction(context, options);
+  random.mockReturnValueOnce(0).mockReturnValue(0.99);
+  await illustrateInteraction(context, options);
+  const [[first], [second]] = generate.mock.calls;
+  expect(first.prompt).toContain("2girls, squeezing, hug, ");
+  expect(second.prompt).toBe(first.prompt);
+  expect(second.characters?.[0].prompt).not.toBe(first.characters?.[0].prompt);
+  expect(second.characters?.[1].prompt).not.toBe(first.characters?.[1].prompt);
+});
+
+it("keeps the chosen scene when a missing sheet forces a faceless stand-in", async () => {
   const { context, generateStandard } = createGenerationFixture();
   const actor = createPersona({ persona_id: 1, char_ref_url: "https://example.com/sheet.png" });
   const target = createPersona({ persona_id: 2, physical_appearance_tags: ["blue hair"] });
-  const avatar = spyOn(avatarResolver, "resolveAvatarByIdentity").mockRejectedValue(new Error("missing sheet"));
-  const illustration = await illustrateInteraction(context, { actor, target, action: "headpat" });
+  const random = spyOn(Math, "random").mockReturnValue(0);
+  const avatar = spyOn(avatarResolver, "resolveAvatarByIdentity").mockImplementation(async () => {
+    random.mockReturnValue(0.99);
+    throw new Error("missing sheet");
+  });
+  const illustration = await illustrateInteraction(context, { actor, target, action: "bonk" });
   expect(avatar).toHaveBeenCalledTimes(1);
   expect(illustration?.standIn).toBe("persona");
   expect(generateStandard).toHaveBeenCalledTimes(1);
   const [request] = generateStandard.mock.calls[0];
-  expect(request.prompt).toContain("faceless");
+  expect(request.prompt).toContain("toy hammer");
+  expect(request.prompt).toMatch(/faceless.*black pants\n/);
   expect(request.prompt).toContain("blue hair");
   expect(request.referenceImages).toBeUndefined();
 });
@@ -195,7 +239,7 @@ it("draws food alone only if neither participant has appearance tags", async () 
 });
 
 it("uses explicit, visible gender for user stand-ins and keeps full-privacy appearances out of the request", async () => {
-  const { context, generateStandard } = createGenerationFixture();
+  const { context, generateStandard, generate, novelai } = createGenerationFixture();
   context.guildId = "100000000000000001";
   context.tomoriState.config.personal_memories_enabled = true;
   const actor = createUserRow({ gender_identity: "female" });
@@ -207,6 +251,9 @@ it("uses explicit, visible gender for user stand-ins and keeps full-privacy appe
   expect(generateStandard.mock.calls[0][0].prompt).toMatch(
     /faceless female, grey jacket.*\n.*faceless male, grey jacket/,
   );
+  await illustrateInteraction(context, { ...options, model: novelai.name });
+  expect(generate.mock.calls[0][0].prompt).toContain("1girl, 1boy, hug, ");
+  expect(generate.mock.calls[0][0].characters?.[1].prompt).toMatch(/^boy, faceless male, .*black pants, target#hug$/);
   target.privacy_level = PrivacyLevel.FULL;
   target.char_ref_url = "https://example.com/private.png";
   target.physical_appearance_tags = ["private hairstyle"];
@@ -215,6 +262,9 @@ it("uses explicit, visible gender for user stand-ins and keeps full-privacy appe
   expect(request.prompt).toContain("faceless, androgynous");
   expect(request.prompt).not.toContain("private hairstyle");
   expect(request.referenceImages).toBeUndefined();
+  await illustrateInteraction(context, { ...options, model: novelai.name });
+  expect(generate.mock.calls[1][0].prompt).toContain("2 people, hug, ");
+  expect(generate.mock.calls[1][0].characters?.[1].prompt).toStartWith("faceless, androgynous");
 });
 
 it("expands a style once for each image pipeline and keeps its body out of chat history and tool results", async () => {
