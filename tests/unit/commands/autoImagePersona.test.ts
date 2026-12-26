@@ -21,7 +21,7 @@ import * as credentials from "@/utils/provider/credentialResolver";
 import * as webhooks from "@/utils/discord/webhook/webhookCore";
 import * as quota from "@/utils/quota/imageQuotaManager";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
-import { llmProviderRepo, personaRepository, userRepository } from "@/utils/db/repositories";
+import { configRepository, llmProviderRepo, personaRepository, userRepository } from "@/utils/db/repositories";
 import type { PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
 import * as interactionCore from "@/utils/discord/ui/interactionCore";
 import * as models from "@/utils/provider/generationModels";
@@ -148,7 +148,7 @@ function spotlightOnly(...personaIds: number[]): void {
   };
 }
 
-async function suggest(option: string, typed = ""): Promise<string[]> {
+async function suggestions(option: string, typed = "") {
   let choices: ApplicationCommandOptionChoiceData[] = [];
   const { interaction } = makeFakeInteraction({
     guildId: GUILD_ID,
@@ -168,10 +168,14 @@ async function suggest(option: string, typed = ""): Promise<string[]> {
     },
   });
   await autocomplete(client, interaction as unknown as AutocompleteInteraction);
-  return choices.map((choice) => String(choice.value));
+  return choices;
 }
 
-async function run(persona?: string, whileOpen?: () => void, mode = "auto", cancel = false) {
+async function run(
+  persona?: string,
+  whileOpen?: () => void,
+  { mode = "auto", cancel = false, styleSnippet }: { mode?: string; cancel?: boolean; styleSnippet?: string } = {},
+) {
   const channel = {
     id: CHANNEL_ID,
     isThread: () => false,
@@ -184,7 +188,12 @@ async function run(persona?: string, whileOpen?: () => void, mode = "auto", canc
     guild: { id: GUILD_ID, members: { me: {} }, channels: { cache: new Map() } },
     channel,
   });
-  const values: Record<string, string | undefined> = { mode, persona, model: models.generationModelValue(MODEL) };
+  const values: Record<string, string | undefined> = {
+    mode,
+    persona,
+    model: models.generationModelValue(MODEL),
+    style_snippet: styleSnippet,
+  };
   Object.assign(command.interaction.options, {
     getString: (key: string) => values[key] ?? null,
     getSubcommand: () => "image",
@@ -213,13 +222,47 @@ function noGeneration() {
   expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).not.toHaveBeenCalled();
 }
 
-describe("image persona", () => {
-  it("offers model and persona suggestions independently", async () => {
+describe("image options", () => {
+  it("offers model, persona and saved style suggestions independently", async () => {
     const { options } = configureSubcommand(new SlashCommandSubcommandBuilder()).toJSON();
-    for (const name of ["model", "persona"])
+    for (const name of ["model", "persona", "style_snippet"])
       expect(options?.find((o) => o.name === name)).toMatchObject({ required: false, autocomplete: true });
-    expect(await suggest("model")).toEqual([models.generationModelValue(MODEL)]);
-    expect(await suggest("persona", "40")).toEqual([generationPersonaOptionValue(40)]);
+    expect(await suggestions("model")).toMatchObject([{ value: models.generationModelValue(MODEL) }]);
+    expect(await suggestions("persona", "40")).toMatchObject([{ value: generationPersonaOptionValue(40) }]);
+    const style = { name: "Café", purpose: "Warm lighting ".repeat(10).trim(), prompt: "sepia" };
+    const load = spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([
+      style,
+      { name: "Ink", purpose: "Portraits", prompt: "monochrome" },
+    ]);
+    restores.push(load);
+    for (const query of [" CAFE\u0301 ", "LIGHTING"]) {
+      const matches = await suggestions("style_snippet", query);
+      expect(matches).toMatchObject([{ value: style.name }]);
+      expect(matches[0].name).toContain("Warm lighting");
+      expect(matches[0].name.length).toBeLessThanOrEqual(100);
+      expect(JSON.stringify(matches)).not.toContain(style.prompt);
+    }
+    expect(await suggestions("style_snippet", style.prompt)).toEqual([]);
+    expect(load).toHaveBeenCalledWith(personas[0].server_id);
+    await run(undefined, undefined, { styleSnippet: "café" });
+    expect(started[0].styleSnippet).toBe(style.name);
+    expect(JSON.stringify(started[0])).not.toContain(style.prompt);
+  });
+  it.each(["manual", "auto"])("rejects an unknown %s style before opening the form", async (mode) => {
+    restores.push(spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]));
+    const { command } = await run(undefined, undefined, { mode, styleSnippet: "Gone" });
+    expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(JSON.stringify(command)).toContain(localizedCopy("en-US", "tools.generate_image.style_unavailable"));
+    expect(forms).toHaveLength(0);
+    noGeneration();
+  });
+  it("skips planning when the selected style disappears while the form is open", async () => {
+    const style = { name: "Ink", purpose: "Portraits", prompt: "monochrome" };
+    const load = spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([style]);
+    restores.push(load);
+    const { submission } = await run(undefined, () => load.mockResolvedValue([]), { styleSnippet: style.name });
+    expect(JSON.stringify(submission)).toContain(localizedCopy("en-US", "tools.generate_image.style_unavailable"));
+    noGeneration();
   });
   it.each([generationPersonaOptionValue(40), " persona 40 "])("plans and sends with %s", async (persona) => {
     await run(persona);
@@ -241,14 +284,14 @@ describe("image persona", () => {
     useRoster(42);
     personas[6].persona_nickname = nickname;
     personas[41].persona_nickname = "Mira";
-    const [mira] = await suggest("persona", "Mira");
+    const [mira] = await suggestions("persona", "Mira");
 
     await run(nickname);
-    await run(mira);
+    await run(String(mira.value));
     expect(started.map((run) => run.personaUsername)).toEqual([nickname, "Mira"]);
 
     whitelistOnly(1, 7);
-    const { command } = await run(mira);
+    const { command } = await run(String(mira.value));
     expect(callMethods(command)).toEqual(["reply"]);
     expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
     expect(JSON.stringify(command)).toContain(
@@ -287,7 +330,7 @@ describe("image persona", () => {
     noGeneration();
   });
   it("does not charge or start cooldown after closing", async () => {
-    await run(generationPersonaOptionValue(40), undefined, "auto", true);
+    await run(generationPersonaOptionValue(40), undefined, { cancel: true });
     expect(forms).toHaveLength(1);
     noGeneration();
   });
@@ -311,8 +354,8 @@ describe("image persona", () => {
         }),
       }),
     );
-    await run(undefined, undefined, "manual", true);
-    await run("Missing", undefined, "manual", true);
+    await run(undefined, undefined, { mode: "manual", cancel: true });
+    await run("Missing", undefined, { mode: "manual", cancel: true });
     expect(forms).toHaveLength(2);
     expect(forms[0]).toEqual(forms[1]);
     expect(personaRepository.loadServerPersonaSummaries).not.toHaveBeenCalled();

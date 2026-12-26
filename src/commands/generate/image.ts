@@ -1,4 +1,9 @@
 import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
+import {
+  resolveImageStyleOption,
+  respondWithImageStyleChoices,
+} from "@/utils/discord/autocomplete/imageStyleAutocomplete";
+import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   addGenerationModelOption,
@@ -69,7 +74,8 @@ import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts"
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { executeAutoImageCommand } from "@/utils/image/autoImageCommand";
-import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { imagePromptWithStyleName, prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { buildStyledImagePrompt } from "@/utils/image/imageStyle";
 import { uploadGeneratedMedia } from "@/utils/discord/generatedMediaDelivery";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerationInput";
@@ -105,6 +111,14 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
           .setRequired(false)
           .setAutocomplete(true),
       )
+      .addStringOption((option) =>
+        option
+          .setName("style_snippet")
+          .setDescription(localizer("en-US", "commands.generate.image.style_snippet_description"))
+          .setRequired(false)
+          .setMaxLength(IMAGE_STYLE_LENGTHS.name)
+          .setAutocomplete(true),
+      )
       .addBooleanOption((option) =>
         option
           .setName("nsfw")
@@ -115,10 +129,12 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
   );
 
 const modelAutocomplete = createGenerationModelAutocomplete("image");
-export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
-  interaction.options.getFocused(true).name === "model"
-    ? modelAutocomplete(client, interaction)
-    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
+export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) => {
+  const focused = interaction.options.getFocused(true).name;
+  if (focused === "model") return modelAutocomplete(client, interaction);
+  if (focused === "style_snippet") return respondWithImageStyleChoices(interaction);
+  return handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
+};
 
 async function getDiffusionModelCodename(diffusionModelId: number): Promise<string> {
   const model = await llmModelRepo.loadDiffusionModelById(diffusionModelId);
@@ -280,6 +296,7 @@ export async function execute(
     "image",
   );
   if (explicitSelection === false) return;
+  if ((await resolveImageStyleOption(interaction, baseTomoriState.server_id, locale)) === false) return;
   const { tomoriState, activeConfigs } = await applyPersonalProviderSelectionsToTomoriState(
     baseTomoriState,
     userData.user_id ?? null,
@@ -571,21 +588,32 @@ export async function execute(
     }
 
     modalSubmitInteraction = modalResult.interaction;
-    const prompt = modalResult.values?.[PROMPT_INPUT_ID];
+    const scene = modalResult.values?.[PROMPT_INPUT_ID];
     const aspectRatio = modalResult.values?.[ASPECT_RATIO_SELECT_ID];
     const imageAttachments = REFERENCE_IMAGE_INPUT_IDS.map((customId) => modalResult.attachments?.[customId]).filter(
       (attachment): attachment is APIAttachment => Boolean(attachment),
     );
 
-    if (!modalSubmitInteraction || !prompt || !aspectRatio) {
+    if (!modalSubmitInteraction || !scene || !aspectRatio) {
       log.error("Modal result unexpectedly missing required values");
       return;
     }
     submittedInput = {
-      prompt,
+      prompt: scene,
       aspectRatio,
       referenceFilenames: imageAttachments.map((attachment) => attachment.filename),
     };
+
+    const style = await resolveImageStyleOption(
+      interaction,
+      tomoriState.server_id,
+      locale,
+      modalSubmitInteraction,
+      recoveryOptions,
+    );
+    if (style === false) return;
+    const displayPrompt = style ? imagePromptWithStyleName(locale, scene, style.name) : scene;
+    const prompt = style ? buildStyledImagePrompt(scene, [], false, style.prompt) : scene;
 
     if (modelSelection) {
       try {
@@ -642,7 +670,7 @@ export async function execute(
       : modelCodename;
 
     log.info(
-      `Generating image with ${executionProvider} via ${displayModelName}: "${prompt.substring(0, 100)}${prompt.length > 100 ? "..." : ""}" (aspect ratio: ${aspectRatio}, references: ${referenceImages.length})`,
+      `Generating image with ${executionProvider} via ${displayModelName}: "${scene.substring(0, 100)}${scene.length > 100 ? "..." : ""}" (aspect ratio: ${aspectRatio}, references: ${referenceImages.length})`,
     );
 
     if (imageCreds.source === "server") {
@@ -802,7 +830,7 @@ export async function execute(
 
     const preparedImage = await prepareGeneratedImage(
       Buffer.from(generatedImageData, "base64"),
-      prompt,
+      displayPrompt,
       locale,
       undefined,
       modalSubmitInteraction.attachmentSizeLimit,
@@ -872,7 +900,7 @@ export async function execute(
     await recordMinimalNoticeRef(sentMessage.id, {
       kind: "generation",
       source: { provider: executionProvider, model: imageCreds.customEndpoint?.model_name?.trim() || modelCodename },
-      prompt,
+      prompt: displayPrompt,
     });
 
     log.success(`Successfully generated and sent image (${generationTimeSeconds}s)`);

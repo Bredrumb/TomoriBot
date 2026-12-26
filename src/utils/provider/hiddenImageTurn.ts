@@ -48,6 +48,7 @@ const SKIPPED_MESSAGE_TYPES = new Set<number>([
 export interface HiddenImageTurnParams {
   spoiler?: boolean;
   imageModelSelection?: GenerationModelSelection;
+  styleSnippet?: string;
   channel: ToolContext["channel"];
   client: Client;
   guild: Guild | null;
@@ -425,7 +426,10 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       log.info(`[Hidden Image Agent] Model called tool: ${funcName}`);
 
       const args = { ...(funcCall.args || {}) };
-      if (params.spoiler !== undefined && funcName === targetToolName) args.nsfw = params.spoiler;
+      if (funcName === targetToolName) {
+        if (params.spoiler !== undefined) args.nsfw = params.spoiler;
+        if (params.styleSnippet !== undefined) args.style_snippet = params.styleSnippet;
+      }
       const toolResult = await ToolRegistry.executeTool(funcName, args, toolContext);
       log.info(
         `[Hidden Image Agent] Tool "${funcName}" ${toolResult.success ? "succeeded" : "failed"}: ${toolResult.message ?? toolResult.error ?? ""}`,

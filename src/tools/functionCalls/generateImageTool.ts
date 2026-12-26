@@ -1,5 +1,6 @@
 import type { NaiImageReference } from "@/utils/image/naiImageGeneration";
-import { imageStyleNameKey, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
+import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
+import { buildStyledImagePrompt, resolveImageStyleSnippet } from "@/utils/image/imageStyle";
 import { imageQuotaFailure } from "@/utils/image/imageQuotaFailure";
 import {
   imageReferenceLimit,
@@ -238,27 +239,6 @@ export class GenerateImageTool extends BaseTool {
     return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 3).trimEnd()}...` : cleaned;
   }
 
-  private buildEffectivePrompt(
-    prompt: string,
-    styleTags: readonly string[],
-    inpaint: boolean,
-    snippet?: string,
-  ): string {
-    const cleanedPrompt = prompt.trim();
-    const cleanedStyleTags = styleTags.map((tag) => tag.trim()).filter((tag) => tag.length > 0);
-    if (snippet) cleanedStyleTags.push(snippet);
-    if (cleanedStyleTags.length === 0) {
-      return cleanedPrompt;
-    }
-
-    const styleGuidance = cleanedStyleTags.join(", ");
-    if (inpaint) {
-      return `Image style guidance to preserve/apply where compatible: ${styleGuidance}\n\nLocal edit request: ${cleanedPrompt}`;
-    }
-
-    return `Image style guidance: ${styleGuidance}\n\nUser request: ${cleanedPrompt}`;
-  }
-
   private buildEffectiveNegativePrompt(tags: readonly string[] | null | undefined): string | undefined {
     const cleanedTags = tags?.map((tag) => tag.trim()).filter((tag) => tag.length > 0) ?? [];
     return cleanedTags.length > 0 ? cleanedTags.join(", ") : undefined;
@@ -438,15 +418,9 @@ export class GenerateImageTool extends BaseTool {
     }
     let style: ImageStyleSnippet | undefined;
     if (request.style_snippet) {
-      const key = imageStyleNameKey(request.style_snippet);
-      const styles = await configRepository.loadImageStyleSnippets(context.tomoriState.server_id).catch((error) => {
-        log.error("Failed to load image style snippets", error, { serverId: context.tomoriState.server_id });
-        return null;
-      });
-      if (!styles)
-        return { success: false, error: localizer(context.locale, "tools.generate_image.style_read_failed") };
-      style = styles.find(({ name }) => imageStyleNameKey(name) === key);
-      if (!style) return { success: false, error: localizer(context.locale, "tools.generate_image.style_unavailable") };
+      const resolved = await resolveImageStyleSnippet(context.tomoriState.server_id, request.style_snippet);
+      if ("errorKey" in resolved) return { success: false, error: localizer(context.locale, resolved.errorKey) };
+      style = resolved;
     }
     if (request.edit) {
       const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(request.edit.media_id);
@@ -495,7 +469,7 @@ export class GenerateImageTool extends BaseTool {
     const inpaintMode = editMode === "inpaint" ? "normal" : editMode;
     const outpaintAmount = args.edit?.amount;
     const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
-    const effectivePrompt = this.buildEffectivePrompt(
+    const effectivePrompt = buildStyledImagePrompt(
       prompt,
       context.tomoriState.config.image_default_positive_tags ?? [],
       inpaint,

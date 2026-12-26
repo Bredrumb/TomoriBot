@@ -155,8 +155,8 @@ flowchart TD
   - `server_welcome_configs`: welcome greeting channels, prompts, and persona assignments.
   - `server_speech_configs`: independent Design and Clone hosted-model or endpoint selections, transcript behavior, and synthesizer parameters.
   - `server_novelai_imagegen_configs` stores NovelAI diffusion parameters, default prompt tags and
-    server-wide style snippets. The image tool and editor load snippets separately to keep their
-    prompt text out of persona snapshots.
+    server-wide style snippets. The image command, tool and editor load snippets separately to keep
+    their prompt text out of persona snapshots.
   - `server_nsfw_configs`: jailbreak toggles and content filters.
   - `server_byok_configs`: bring-your-own-key permissions.
   - `server_memory_configs`: memory retrieval limits and decay parameters.

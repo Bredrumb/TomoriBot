@@ -89,7 +89,7 @@ describe("hidden image planning credentials", () => {
       expect(currentProviderUsageContext()).toBe(usageContext);
       return {
         status: "function_call",
-        data: { name: "generate_image", args: {} },
+        data: { name: "generate_image", args: { style_snippet: "Planner choice" } },
       };
     });
     const execute = spyOn(ToolRegistry, "executeTool").mockResolvedValue({ success: true, endTurn: true });
@@ -172,6 +172,9 @@ describe("hidden image planning credentials", () => {
       expect(resolve).toHaveBeenCalledWith(state.server_id, "text", { userId: 1, textModel: state.llm });
       expect(config.mock.calls[0]?.[1]).toBe("synthetic-member");
       expect(execute.mock.calls[0]?.[2]?.usageContext).toBe(usageContext);
+      expect(execute.mock.calls[0]?.[1]).toMatchObject({ style_snippet: "Planner choice" });
+      await runHiddenImageTurn({ ...params, styleSnippet: "User choice" });
+      expect(execute.mock.lastCall?.[1]).toMatchObject({ style_snippet: "User choice" });
       expect(stream.mock.calls[0]?.[10]?.textCredentialSource).toBe("personal");
       expect(stream.mock.calls[0]?.[10]?.suppressUserErrors).toBe(true);
 

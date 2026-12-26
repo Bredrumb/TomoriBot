@@ -29,7 +29,7 @@ import * as providerUsage from "@/utils/provider/providerUsage";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
 import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
-import { llmModelRepo, personaRepository, statRepository } from "@/utils/db/repositories";
+import { configRepository, llmModelRepo, personaRepository, statRepository } from "@/utils/db/repositories";
 import * as modals from "@/utils/discord/ui/modals";
 import * as textDisplayModal from "@/utils/discord/textDisplayModal";
 import * as credentials from "@/utils/provider/credentialResolver";
@@ -229,13 +229,50 @@ describe("Generation command spoilers", () => {
   });
 });
 
-async function runMediaCommand(command: typeof image | typeof video) {
+async function runMediaCommand(command: typeof image | typeof video, styleSnippet: string | null = null) {
   const { interaction } = makeFakeInteraction({
     channel: {},
-    options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => false },
+    options: {
+      getString: (name) => (name === "mode" ? "manual" : name === "style_snippet" ? styleSnippet : null),
+      getBoolean: () => false,
+    },
   });
   await command({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
 }
+
+describe("Manual image style snippets", () => {
+  const style = { name: "Paper", purpose: "Illustrations", prompt: "visible paper grain" };
+
+  it("expands the current style only in the provider request", async () => {
+    spyOn(configRepository, "loadImageStyleSnippets")
+      .mockResolvedValueOnce([{ ...style, prompt: "old prompt" }])
+      .mockResolvedValue([style]);
+    const generate = spyOn(dispatcher, "generateCustomImageViaEndpoint");
+    const record = spyOn(noticeBodies, "recordMinimalNoticeRef");
+    await runMediaCommand(image, style.name);
+    const request = generate.mock.lastCall?.[0].prompt;
+    expect(request).toContain("fixture prompt");
+    expect(request?.split(style.prompt)).toHaveLength(2);
+    const notice = record.mock.lastCall?.[1];
+    expect(notice).toMatchObject({ kind: "generation", prompt: expect.stringContaining(style.name) });
+    expect(JSON.stringify(notice)).not.toContain(style.prompt);
+    const reply = modal.calls.at(-1)?.args[0] as { files: AttachmentBuilder[] };
+    const output = reply.files[0].attachment;
+    expect(Buffer.isBuffer(output) && output.includes(style.name)).toBe(true);
+    expect(Buffer.isBuffer(output) && output.includes(style.prompt)).toBe(false);
+  });
+
+  it("returns the submitted scene without spending quota if the style was removed while typing", async () => {
+    spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValueOnce([style]).mockResolvedValue([]);
+    await runMediaCommand(image, style.name);
+    expect(imageQuota.reserveImageQuota).not.toHaveBeenCalled();
+    expect(dispatcher.generateCustomImageViaEndpoint).not.toHaveBeenCalled();
+    const reply = modal.calls.at(-1)?.args[0] as { files: AttachmentBuilder[]; embeds: EmbedBuilder[] };
+    expect(reply.embeds[0].data.description).toBe(localizedCopy("en-US", "tools.generate_image.style_unavailable"));
+    expect(String(reply.files[0].attachment)).toContain("fixture prompt");
+    expect(String(reply.files[0].attachment)).not.toContain(style.prompt);
+  });
+});
 
 describe("Media generation failures", () => {
   it("distinguishes rejected and unconfirmed Discord uploads from image or video generation errors", async () => {

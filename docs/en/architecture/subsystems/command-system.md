@@ -139,6 +139,12 @@ overrides separately for NovelAI and other image models. An explicit command cho
 unchecked registration. Without one, manual generation prefers a checked default, then the first
 checked model of the requested kind. An empty selection keeps the previous manual default.
 
+`/generate image` searches saved style names and purposes for the optional `style_snippet` value.
+Manual mode resolves the name again on form submission. Automatic mode overrides the planner's
+choice with the selected name when calling `generate_image`, which resolves it before reserving
+quota. Both modes send the snippet text to the image provider and save the scene and style name
+in the prompt metadata and history.
+
 The optional `nsfw` boolean on `/generate image`, `/generate video`, and `/novelai generate image`
 controls Discord spoilers only.
 Auto image generation passes it to image tool delivery; it does not change the planner's instructions,

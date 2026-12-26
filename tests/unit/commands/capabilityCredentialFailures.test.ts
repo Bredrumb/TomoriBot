@@ -54,7 +54,7 @@ describe("capability command credential failures", () => {
       name: "fixture/image",
     };
     command.interaction.options.getString = (name) =>
-      name === "model" ? generationModels.generationModelValue(selection) : "standard";
+      name === "model" ? generationModels.generationModelValue(selection) : name === "mode" ? "manual" : null;
     Object.assign(command.interaction.options, { getSubcommand: () => "image" });
     const refusal =
       failure === "unavailable"

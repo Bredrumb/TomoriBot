@@ -3,6 +3,7 @@ import {
   replyGenerationModelUnavailable,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import { GenerationModelUnavailableError, validateGenerationModelSelection } from "@/utils/provider/generationModels";
+import { resolveImageStyleOption } from "@/utils/discord/autocomplete/imageStyleAutocomplete";
 import {
   MessageFlags,
   PermissionFlagsBits,
@@ -230,6 +231,7 @@ export async function executeAutoImageCommand(
     "image",
   );
   if (modelSelection === false) return;
+  if ((await resolveImageStyleOption(interaction, baseTomoriState.server_id, locale)) === false) return;
 
   let activeConfigs:
     | Awaited<ReturnType<typeof applyPersonalProviderSelectionsToTomoriState>>["activeConfigs"]
@@ -453,6 +455,13 @@ export async function executeAutoImageCommand(
   const modalSubmitInteraction = modalResult.interaction;
 
   try {
+    const selectedStyle = await resolveImageStyleOption(
+      interaction,
+      tomoriState.server_id,
+      locale,
+      modalSubmitInteraction,
+    );
+    if (selectedStyle === false) return;
     if (modelSelection) {
       try {
         await validateGenerationModelSelection(tomoriState.server_id, userData.user_id ?? null, modelSelection);
@@ -517,6 +526,7 @@ export async function executeAutoImageCommand(
     const agentResult = await runHiddenImageTurn({
       spoiler: interaction.options.getBoolean("nsfw") ?? false,
       imageModelSelection: modelSelection ?? undefined,
+      styleSnippet: selectedStyle?.name,
       channel: interaction.channel as Parameters<typeof runHiddenImageTurn>[0]["channel"],
       client,
       guild: interaction.guild ?? null,

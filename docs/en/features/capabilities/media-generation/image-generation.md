@@ -60,9 +60,13 @@ both of you in the image.
 ## Style snippets
 <!-- anchor: style-snippets -->
 
-Ask for a saved style by name, for example "Draw a quiet station in the Rainy Afternoon style."
-TomoriBot can also pick a style from its description. She uses one snippet per image and adds it
-to the server's positive defaults. This works in chat and in automatic image generation.
+In either mode of `/generate image`, use `style_snippet` to search saved styles by name or purpose.
+Choose one, then describe the scene. With `Write my own prompt`, TomoriBot applies the snippet
+directly to your prompt.
+
+In chat, you can ask "Draw a quiet station in the Rainy Afternoon style." TomoriBot can also pick
+a style from its description in chat or when you leave `style_snippet` blank in automatic mode.
+In both cases she adds the snippet to the server's positive defaults.
 
 Server managers can save up to 24 styles under `/config` > `Models` > `Image Generation Defaults`.
 Anyone on the server can use them. Names keep their capitalization, so `Rainy Afternoon` and
