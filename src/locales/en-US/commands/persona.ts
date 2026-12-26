@@ -139,7 +139,7 @@ export default {
       imported_confirmation: `**{nickname}** was imported. The details are posted in this channel.`,
       post_missing_permission: `Persona imported, but I could not post the public confirmation. Ask a server administrator to grant me {permission} in this channel.`,
       nickname_update_success: `Server nickname has been updated.`,
-      nickname_update_failed: `🟡 Server nickname could not be updated, likely due to Discord rate limits. Please change it manually instead.`,
+      nickname_update_failed: `🟡 I couldn't update my server nickname. Please set it to the main persona's name in Discord.`,
       avatar_update_success: `Server avatar has been updated.`,
       avatar_update_skipped_no_image: `🟡 The imported file did not include an avatar image, so the current main persona avatar was kept.`,
       avatar_update_rate_limited: `🟡 Server avatar was not updated due to Discord rate limits. Please change it manually instead.`,

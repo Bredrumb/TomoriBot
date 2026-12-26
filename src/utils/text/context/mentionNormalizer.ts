@@ -3,6 +3,7 @@ import { PrivacyLevel } from "@/types/db/schema";
 import type { RequestSnapshot } from "@/types/misc/context";
 import { personaRepository } from "@/utils/db/repositories";
 import { userNamingRepository, userPersonaNamingPairKey } from "@/utils/db/repositories/UserNamingRepository";
+import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatus, getCachedPrivacyLevel, getCachedUserRow } from "@/utils/cache/userCache";
 import { fetchParticipantMember, type ParticipantRequestScope } from "@/utils/text/participants/preparation";
 import { formatChannelReferenceLabel } from "@/utils/discord/targetResolver";
@@ -183,9 +184,13 @@ export async function convertMentions(
               try {
                 if (client.user && id === client.user.id && currentTomoriNickname) {
                   const guild = serverId === "DM" ? null : client.guilds.cache.get(serverId);
-                  const member = guild ? await fetchParticipantMember(guild, id, requestScope) : null;
-                  const displayName = member?.displayName?.trim() || currentTomoriNickname;
-                  return `${displayName}`;
+                  if (!guild) return currentTomoriNickname;
+                  const member = await fetchParticipantMember(guild, id, requestScope);
+                  return (
+                    member?.nickname?.trim() ||
+                    (await getCachedMainPersona(serverId))?.persona_nickname ||
+                    currentTomoriNickname
+                  );
                 }
 
                 const isTriggererId = snapshot?.triggererUserRow?.user_disc_id === id;

@@ -21,7 +21,7 @@ import {
   activateProviderSpeechDefaults,
   activateProviderTranscriptionDefault,
 } from "@/utils/provider/providerActivation";
-import { setGuildBotAvatar } from "@/utils/discord/guildIdentity";
+import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
 import {
   claimSetupDraft,
   consumeSetupDraft,
@@ -831,6 +831,7 @@ async function runSetupPostCommitEffects(input: {
   draft: SetupDraftRecord;
   locale: string;
   access: SetupDraftProviderAccess;
+  personaNickname: string;
   presetId: number;
   presetName: string;
   presetRow: TomoriPresetRow | null;
@@ -848,15 +849,15 @@ async function runSetupPostCommitEffects(input: {
     await applySetupVoiceDefaults(access.provider, input.serverInternalId);
   }
 
-  const status = await applySetupPresetAvatar(guild, input.presetRow, input.presetId, input.presetName);
-  const avatarUpdateFailed = status === "failed";
-
-  const footerKey =
-    draft.context === "dm"
-      ? "commands.setup.wizard.receipt_footer_avatar_skipped_dm"
-      : avatarUpdateFailed
-        ? "commands.setup.wizard.receipt_footer_avatar_failed"
-        : undefined;
+  const footerKeys: string[] = [];
+  if (draft.context === "dm") {
+    footerKeys.push("commands.setup.wizard.receipt_footer_avatar_skipped_dm");
+  } else {
+    const nicknameResult = await setGuildBotNickname(draft.workspaceKey, input.personaNickname);
+    if (!nicknameResult.success) footerKeys.push("commands.persona.import.nickname_update_failed");
+    const avatarStatus = await applySetupPresetAvatar(guild, input.presetRow, input.presetId, input.presetName);
+    if (avatarStatus === "failed") footerKeys.push("commands.setup.wizard.receipt_footer_avatar_failed");
+  }
 
   const payload = buildSetupSuccessPayload({
     locale,
@@ -869,7 +870,7 @@ async function runSetupPostCommitEffects(input: {
     learnMore: localizer(locale, "commands.setup.wizard.receipt_learn_more", {
       help: commandRegistry.getCommandMention("help"),
     }),
-    footerKeys: footerKey ? [footerKey] : [],
+    footerKeys,
     optionReceiptDescriptionKey:
       access.mode === "option" ? findProviderOption(access.value)?.setup?.receiptDescriptionKey : undefined,
   });
@@ -1108,6 +1109,7 @@ async function finishSetupWizardDraft(
         draft: claimedDraft,
         locale,
         access,
+        personaNickname: setupConfig.tomoriName,
         presetId: presetRow.persona_preset_id,
         presetName: presetRow.persona_preset_name,
         presetRow,

@@ -27,6 +27,12 @@ When a server adopts an official preset via `/setup` or `/persona default`, the 
 - **Natural Nudges defaults**: Talkativeness, interests, and authored idle nudges resolve live from `persona_presets` until the persona has its own `persona_natural_nudge_configs` row. Editing them on the Nudges page writes that row without forking the pointer, which makes `Resync with Preset` available to delete just that row. The first idle nudge content edit copies the whole preset list into the row; switching an entry on or off only records local availability and copies nothing. `Restore Preset Nudges` returns just the list to live resolution. Materializing copies the preset values into the row, and re-pointing deletes it. See [Natural Nudges](/architecture/subsystems/natural-nudges/#pointer-personas).
 - **Lineage separation**: `preset_lineage_id` identifies the official preset row, while `persona_lineage_id` scopes server memories, personal memories, and conditioning history. Applying a preset stamps `persona_lineage_id` with the preset lineage, but memory updates never fork the pointer.
 
+After saving the main persona, `/setup` and `/persona default type: default` set the bot's server
+nickname to `persona_nickname`, including the localized default. If Discord refuses the change,
+the command warns the user and still attempts the avatar update. A blank nickname makes Discord
+show the account name on direct replies, which can differ from the name on sprite webhooks.
+In that case, `convertMentions()` uses the main persona's name for bot mentions even on an alter's turn.
+
 ## Shared assets and reconciliation
 
 TomoriAssets supplies preset images and voice clips through the release pinned in `assets.manifest.json`.

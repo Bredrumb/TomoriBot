@@ -1257,6 +1257,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
       expect(await roster()).toHaveLength(limit - 1);
       const accepted = await submit(source, "_rt_iris");
       expect(accepted).toContain(localizedCopy(locale, "commands.persona.import.alter_success_title"));
+      expect(guildIdentity.setGuildBotNickname).not.toHaveBeenCalled();
       const full = await roster();
       expect(full).toHaveLength(limit);
       expect(full.filter((row) => row.is_alter)).toHaveLength(limit - 1);
@@ -1278,6 +1279,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
     const replaced = await roster();
     expect(replaced).toHaveLength(50);
     expect(replaced[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, is_pointer: true });
+    expect(replaced[0].persona_nickname).toBe(localizedCopy(locale, "general.defaults.bot_name"));
+    expect(guildIdentity.setGuildBotNickname).toHaveBeenCalledWith(serverDiscId, replaced[0].persona_nickname);
 
     expect(await submit("import", "_rt_mira", "main")).toContain(
       localizedCopy(locale, "commands.persona.import.success_title"),

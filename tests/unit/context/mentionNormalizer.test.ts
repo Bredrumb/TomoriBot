@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import type { Client, GuildMember } from "discord.js";
 import { PrivacyLevel } from "@/types/db/schema";
+import * as stateCache from "@/utils/cache/tomoriStateCache";
 import { clearUserCache } from "@/utils/cache/userCache";
 import { personaRepository, userNamingRepository, userRepository } from "@/utils/db/repositories";
 import { userPersonaNamingPairKey } from "@/utils/db/repositories/UserNamingRepository";
@@ -17,7 +18,7 @@ afterEach(() => {
   clearUserCache();
 });
 
-function createClient() {
+function createClient(botNickname: string | null = "Guild Bot") {
   const guilds = [GUILD_A, GUILD_B].map((id) => ({
     id,
     members: {
@@ -25,9 +26,9 @@ function createClient() {
       fetch: async (userId: string) =>
         ({
           id: userId,
-          displayName: userId === BOT_ID ? "Guild Bot" : "Mirri Guild",
-          nickname: userId === BOT_ID ? "Guild Bot" : "Mirri Guild",
-          user: { username: "mirri_username" },
+          displayName: userId === BOT_ID ? (botNickname ?? "Beacon") : "Mirri Guild",
+          nickname: userId === BOT_ID ? botNickname : "Mirri Guild",
+          user: { username: userId === BOT_ID ? "Beacon" : "mirri_username" },
         }) as GuildMember,
     },
   }));
@@ -50,6 +51,13 @@ function stubUsers(blacklistedGuild?: string, privacyLevel = PrivacyLevel.MINIMA
 }
 
 describe("mention resolution isolation", () => {
+  it("names a bot without a server nickname after the main persona even when an alter is speaking", async () => {
+    const main = createPersona({ persona_nickname: "Juno" });
+    spies.push(spyOn(stateCache, "getCachedMainPersona").mockResolvedValue(main));
+    const text = await convertMentions(`{bot} greets <@${BOT_ID}>`, createClient(null), GUILD_A, "Mirri", "Sage");
+    expect(text).toBe("Sage greets Juno");
+  });
+
   it("resolves roles in the current guild and shares fetches and misses across conversions", async () => {
     const cachedRoleId = "500000000000000001";
     const fetchedRoleId = "500000000000000002";
