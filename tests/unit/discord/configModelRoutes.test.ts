@@ -753,7 +753,7 @@ describe("config models switch page", () => {
       isDefault: index === 0,
     }));
     const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
-    const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(undefined);
+    const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(true);
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
     try {
       const harness = makeHarness();
@@ -802,7 +802,13 @@ describe("config models switch page", () => {
       expect(invalidate).not.toHaveBeenCalled();
       harness.checkboxValues[groups[0].custom_id] = ["1", "2"];
       await submit();
-      expect(save).toHaveBeenCalledWith({ kind: "server", ownerId: 9 }, options.slice(1, 3), options.slice(0, 50));
+      expect(save).toHaveBeenCalledWith(
+        { kind: "server", ownerId: 9 },
+        options.slice(1, 3),
+        options
+          .slice(0, 50)
+          .map(({ provider, modelId, enabled }) => ({ provider, modelId, enabled, isExplicitDefault: false })),
+      );
       expect(invalidate).toHaveBeenCalledWith("guild-1");
     } finally {
       choices.mockRestore();
@@ -826,7 +832,7 @@ describe("config models switch page", () => {
       isExplicitDefault: index === 0,
     }));
     const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
-    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(undefined);
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
     try {
       const harness = makeHarness();
@@ -859,11 +865,20 @@ describe("config models switch page", () => {
       expect(save).not.toHaveBeenCalled();
       expect(invalidate).not.toHaveBeenCalled();
       await submit("1");
-      expect(save).toHaveBeenCalledWith({ kind: "server", ownerId: 9 }, { provider: "openrouter", modelId: 4 });
+      const expected = [
+        { provider: "novelai", modelId: 1, enabled: true, isExplicitDefault: true },
+        { provider: "openrouter", modelId: 3, enabled: false, isExplicitDefault: false },
+        { provider: "openrouter", modelId: 4, enabled: true, isExplicitDefault: false },
+      ];
+      expect(save).toHaveBeenCalledWith(
+        { kind: "server", ownerId: 9 },
+        { provider: "openrouter", modelId: 4 },
+        expected,
+      );
       expect(invalidate).toHaveBeenCalledWith("guild-1");
       expect(harness.telemetry).toContain("server-config.workspace.model.set");
       await submit("auto");
-      expect(save).toHaveBeenLastCalledWith({ kind: "server", ownerId: 9 }, null);
+      expect(save).toHaveBeenLastCalledWith({ kind: "server", ownerId: 9 }, null, expected);
     } finally {
       choices.mockRestore();
       save.mockRestore();

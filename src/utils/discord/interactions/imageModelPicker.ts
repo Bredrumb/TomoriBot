@@ -37,6 +37,16 @@ function staleSelection(locale: string): PanelReceipt {
   };
 }
 
+function modelSnapshot(model: ImageModelOption) {
+  const { provider, modelId, enabled } = model;
+  return {
+    provider,
+    modelId,
+    enabled,
+    isExplicitDefault: isTextToImageModel(model) ? model.isExplicitDefault === true : null,
+  };
+}
+
 async function loadImageModels(
   scope: OpenRouterModelScope,
   { start, mode }: ImageModelPage,
@@ -74,7 +84,8 @@ export async function saveImageModelPicker(
   loaded?: ImageModelOption[],
 ): Promise<PanelReceipt> {
   const { locale, start, fp, nonce, mode } = route;
-  const models = await loadImageModels(scope, route, loaded);
+  const catalog = loaded ?? (await loadImageModelOptions(scope));
+  const models = await loadImageModels(scope, route, catalog);
   const isDefault = mode === "default";
   const page = models.slice(start, start + (isDefault ? IMAGE_DEFAULT_PAGE_SIZE : IMAGE_PAGE_SIZE));
   const currentFp = isDefault
@@ -137,10 +148,14 @@ export async function saveImageModelPicker(
     }
     if (isDefault) {
       const model = enabled[0];
-      await imageModelRepo.setDefault(scope, model ? { provider: model.provider, modelId: model.modelId } : null);
-    } else {
-      await imageModelRepo.setEnabled(scope, enabled, page);
-    }
+      const saved = await imageModelRepo.setDefault(
+        scope,
+        model ? { provider: model.provider, modelId: model.modelId } : null,
+        catalog.filter(isTextToImageModel).map(modelSnapshot),
+      );
+      if (!saved) return staleSelection(locale);
+    } else if (!(await imageModelRepo.setEnabled(scope, enabled, page.map(modelSnapshot))))
+      return staleSelection(locale);
   } catch (error) {
     const denied = findProviderRequestDeniedError(error);
     if (denied) {

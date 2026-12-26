@@ -10,6 +10,11 @@ interface ImageModelRef {
   modelId: number;
 }
 
+interface ImageModelSnapshot extends ImageModelRef {
+  enabled: boolean;
+  isExplicitDefault: boolean | null;
+}
+
 interface ImageModelPreference extends ImageModelRef {
   enabled: boolean;
   purpose: string | null;
@@ -25,12 +30,34 @@ function ownerColumns(scope: OpenRouterModelScope) {
     : { table: "user_saved_provider_configs", configId: "user_saved_config_id", ownerId: "user_id" };
 }
 
-async function lockProviders(tx: TransactionSQL, scope: OpenRouterModelScope): Promise<void> {
+function modelKey({ provider, modelId }: ImageModelRef): string {
+  return `${provider}:${modelId}`;
+}
+
+async function lockAndCheckPreferences(
+  tx: TransactionSQL,
+  scope: OpenRouterModelScope,
+  expected?: readonly ImageModelSnapshot[],
+): Promise<boolean> {
   const { table, configId, ownerId } = ownerColumns(scope);
   await tx`
     SELECT ${tx(configId)} FROM ${tx(table)}
     WHERE ${tx(ownerId)} = ${scope.ownerId} ORDER BY ${tx(configId)} FOR UPDATE
   `;
+  if (!expected) return true;
+  const current = await tx<Array<ImageModelRef & { isExplicitDefault: boolean }>>`
+    SELECT c.provider, p.diffusion_model_id AS "modelId", p.is_default AS "isExplicitDefault"
+    FROM ${tx(table)} c JOIN image_model_preferences p USING (${tx(configId)})
+    WHERE c.${tx(ownerId)} = ${scope.ownerId} AND p.enabled
+  `;
+  const enabled = new Map(current.map((model) => [modelKey(model), model.isExplicitDefault]));
+  return expected.every((model) => {
+    const pinned = enabled.get(modelKey(model));
+    return (
+      (pinned !== undefined) === model.enabled &&
+      (model.isExplicitDefault === null || model.isExplicitDefault === (pinned ?? false))
+    );
+  });
 }
 
 async function savePreferences(
@@ -105,16 +132,20 @@ export const imageModelRepo = {
     await savePreferences(sql, scope, [model], purpose);
   },
 
-  async setDefault(scope: OpenRouterModelScope, model: ImageModelRef | null): Promise<void> {
+  async setDefault(
+    scope: OpenRouterModelScope,
+    model: ImageModelRef | null,
+    expected: readonly ImageModelSnapshot[],
+  ): Promise<boolean> {
     const { table, configId, ownerId } = ownerColumns(scope);
-    await sql.begin(async (tx) => {
-      await lockProviders(tx, scope);
+    return sql.begin(async (tx) => {
+      if (!(await lockAndCheckPreferences(tx, scope, expected))) return false;
       await tx`
         UPDATE image_model_preferences p SET is_default = false
         FROM ${tx(table)} c
         WHERE p.${tx(configId)} = c.${tx(configId)} AND c.${tx(ownerId)} = ${scope.ownerId} AND p.is_default
       `;
-      if (!model) return;
+      if (!model) return true;
       const [saved] = await tx<Array<{ custom_endpoint_id: number | null }>>`
         UPDATE image_model_preferences p SET is_default = true
         FROM ${tx(table)} c, image_diffusion_models m
@@ -134,23 +165,23 @@ export const imageModelRepo = {
         if (!readImageEndpointSupports(endpointModes.parse(endpoint)).txt2img)
           throw new Error("The default image model must support text-to-image generation");
       }
+      return true;
     });
   },
 
   async setEnabled(
     scope: OpenRouterModelScope,
     selections: readonly ImageModelRef[],
-    page?: readonly ImageModelRef[],
-  ): Promise<void> {
-    const key = ({ provider, modelId }: ImageModelRef) => `${provider}:${modelId}`;
-    const selected = new Map(selections.map((model) => [key(model), model]));
-    const visible = page?.map(key);
-    if (visible && selections.some((model) => !visible.includes(key(model)))) {
+    page?: readonly ImageModelSnapshot[],
+  ): Promise<boolean> {
+    const selected = new Map(selections.map((model) => [modelKey(model), model]));
+    const visible = page?.map(modelKey);
+    if (visible && selections.some((model) => !visible.includes(modelKey(model)))) {
       throw new Error("Image selection is outside the displayed page");
     }
     const { table, configId, ownerId } = ownerColumns(scope);
-    await sql.begin(async (tx) => {
-      await lockProviders(tx, scope);
+    return sql.begin(async (tx) => {
+      if (!(await lockAndCheckPreferences(tx, scope, page))) return false;
       await tx`
         UPDATE image_model_preferences p SET enabled = false, is_default = false, enabled_order = NULL
         FROM ${tx(table)} c
@@ -159,6 +190,7 @@ export const imageModelRepo = {
         ${selected.size ? tx`AND (c.provider || ':' || p.diffusion_model_id) <> ALL(${tx.array([...selected.keys()], "text")})` : tx``}
       `;
       if (selected.size) await savePreferences(tx, scope, [...selected.values()], null);
+      return true;
     });
   },
 };

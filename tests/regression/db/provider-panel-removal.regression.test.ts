@@ -170,7 +170,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
       expect(preference).toMatchObject({ provider, enabled: false, purpose: input.imagePurpose });
       if (!preference) throw new Error("Missing registered model");
       await imageModelRepo.setEnabled(owner, [preference]);
-      await imageModelRepo.setDefault(owner, preference);
+      await imageModelRepo.setDefault(owner, preference, await imageModelRepo.list(owner));
       expect((await loadImageModelOptions(owner, true)).find((model) => model.isDefault)).toMatchObject({
         provider,
         modelId: preference.modelId,
@@ -188,7 +188,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
         (await providerPanelOperations.saveProviderModel({ ...edit, imageSupportValues: ["img2img"] })).status,
       ).toBe("success");
       expect((await loadImageModelOptions(owner, true)).some((model) => model.isDefault)).toBe(false);
-      await expect(imageModelRepo.setDefault(owner, preference)).rejects.toThrow();
+      await expect(imageModelRepo.setDefault(owner, preference, await imageModelRepo.list(owner))).rejects.toThrow();
     } finally {
       await llmProviderRepo.deleteUserCustomEndpointConnectionGroup(userId, [connectionId]);
     }

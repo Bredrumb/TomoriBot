@@ -7,6 +7,8 @@ import type { Message } from "discord.js";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import { configRepository, imageModelRepo, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
+import { saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
+import { IMAGE_PAGE_SIZE, imageModelPageFingerprint } from "@/utils/discord/ui/imageModelPicker";
 import { resolveTextCredentialPolicy } from "@/utils/chat/turnPlanner";
 import { CredentialUnavailableError, resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
 import { registerProviderOption, type ProviderOptionDefinition } from "@/utils/provider/providerOptionRegistry";
@@ -18,7 +20,7 @@ import {
   validateGenerationModelSelection,
 } from "@/utils/provider/generationModels";
 import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
-import { loadImageModelOptions, loadUsableImageModels } from "@/utils/provider/usableImageModels";
+import { isTextToImageModel, loadImageModelOptions, loadUsableImageModels } from "@/utils/provider/usableImageModels";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
@@ -111,13 +113,17 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
         isExplicitDefault: false,
         purpose: "Portraits",
       });
-      await imageModelRepo.setEnabled(personal, [google, google], [google]);
+      await imageModelRepo.setEnabled(
+        personal,
+        [google, google],
+        [{ ...google, enabled: false, isExplicitDefault: false }],
+      );
       await imageModelRepo.setPurpose(personal, google, "Landscapes");
       expect(await imageModelRepo.list(personal)).toEqual([
         { ...google, enabled: true, isExplicitDefault: false, purpose: "Landscapes" },
         { ...openrouter, enabled: true, isExplicitDefault: false, purpose: null },
       ]);
-      await imageModelRepo.setEnabled(personal, [], [google]);
+      await imageModelRepo.setEnabled(personal, [], [{ ...google, enabled: true, isExplicitDefault: false }]);
       expect(await imageModelRepo.list(personal)).toContainEqual({
         ...openrouter,
         enabled: true,
@@ -149,7 +155,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
     try {
       await imageModelRepo.setEnabled(server, [google]);
       await imageModelRepo.setEnabled(personal, [google, openrouter]);
-      await imageModelRepo.setDefault(personal, google);
+      await imageModelRepo.setDefault(personal, google, await imageModelRepo.list(personal));
       for (const scope of [server, personal]) {
         const expected = await loadImageModelOptions(scope);
         const catalogs = spyOn(llmModelRepo, "loadAvailableDiffusionModels");
@@ -197,24 +203,31 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
     try {
       await imageModelRepo.setEnabled(server, [google, novelai]);
       expect(await defaults(server)).toEqual([expect.objectContaining({ ...novelai, isExplicitDefault: false })]);
-      await imageModelRepo.setDefault(server, google);
+      await imageModelRepo.setDefault(server, google, await imageModelRepo.list(server));
       await imageModelRepo.setEnabled(personal, [google, openrouter]);
-      await imageModelRepo.setDefault(personal, openrouter);
-      await imageModelRepo.setEnabled(personal, [novelai], [novelai]);
-      await imageModelRepo.setEnabled(personal, [openrouter, google], [openrouter, google]);
+      await imageModelRepo.setDefault(personal, openrouter, await imageModelRepo.list(personal));
+      await imageModelRepo.setEnabled(personal, [novelai], [{ ...novelai, enabled: false, isExplicitDefault: false }]);
+      await imageModelRepo.setEnabled(
+        personal,
+        [openrouter, google],
+        [
+          { ...openrouter, enabled: true, isExplicitDefault: true },
+          { ...google, enabled: true, isExplicitDefault: false },
+        ],
+      );
       await imageModelRepo.setPurpose(personal, google, "Village scenes");
-      await expect(imageModelRepo.setDefault(server, openrouter)).rejects.toThrow();
+      await expect(imageModelRepo.setDefault(server, openrouter, await imageModelRepo.list(server))).rejects.toThrow();
       expect(await defaults(server)).toEqual([expect.objectContaining({ ...google, isExplicitDefault: true })]);
       expect(await defaults(personal)).toEqual([expect.objectContaining({ ...openrouter, isExplicitDefault: true })]);
       const before = (await loadUsableImageModels(refs.serverId, refs.userId)).map(generationModelValue);
-      await imageModelRepo.setDefault(personal, null);
+      await imageModelRepo.setDefault(personal, null, await imageModelRepo.list(personal));
       expect(await defaults(personal)).toEqual([expect.objectContaining({ ...novelai, isExplicitDefault: false })]);
       expect((await loadUsableImageModels(refs.serverId, refs.userId)).map(generationModelValue)).toEqual(before);
-      await imageModelRepo.setDefault(personal, google);
-      await imageModelRepo.setEnabled(personal, [], [google]);
-      await expect(imageModelRepo.setDefault(personal, google)).rejects.toThrow();
+      await imageModelRepo.setDefault(personal, google, await imageModelRepo.list(personal));
+      await imageModelRepo.setEnabled(personal, [], [{ ...google, enabled: true, isExplicitDefault: true }]);
+      await expect(imageModelRepo.setDefault(personal, google, await imageModelRepo.list(personal))).rejects.toThrow();
       expect(await defaults(personal)).toEqual([expect.objectContaining({ ...novelai, isExplicitDefault: false })]);
-      await imageModelRepo.setEnabled(personal, [google], [google]);
+      await imageModelRepo.setEnabled(personal, [google], [{ ...google, enabled: false, isExplicitDefault: false }]);
       expect(await defaults(personal)).toEqual([expect.objectContaining({ ...google, isExplicitDefault: false })]);
     } finally {
       await imageModelRepo.setEnabled(personal, []);
@@ -228,12 +241,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
     const openrouter = { modelId: personalImageId, provider: "openrouter" };
     try {
       await imageModelRepo.setEnabled(personal, [google, openrouter]);
-      await imageModelRepo.setDefault(personal, openrouter);
+      await imageModelRepo.setDefault(personal, openrouter, await imageModelRepo.list(personal));
       await testSql`UPDATE image_diffusion_models SET supports_txt2img = false, supports_img2img = true WHERE diffusion_model_id = ${personalImageId}`;
       const available = await loadUsableImageModels(refs.serverId, refs.userId);
       expect(available.filter((model) => model.isDefault)).toEqual([expect.objectContaining(google)]);
       expect(available).toContainEqual(expect.objectContaining(openrouter));
-      await expect(imageModelRepo.setDefault(personal, openrouter)).rejects.toThrow();
+      await expect(
+        imageModelRepo.setDefault(personal, openrouter, await imageModelRepo.list(personal)),
+      ).rejects.toThrow();
       await testSql`DELETE FROM scoped_model_registrations WHERE user_id = ${refs.userId} AND diffusion_model_id = ${personalImageId}`;
       expect(await loadUsableImageModels(refs.serverId, refs.userId)).toEqual([
         expect.objectContaining({ ...google, isDefault: true, isExplicitDefault: false }),
@@ -242,6 +257,60 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
       await testSql`UPDATE image_diffusion_models SET supports_txt2img = NULL, supports_img2img = NULL WHERE diffusion_model_id = ${personalImageId}`;
       await testSql`INSERT INTO scoped_model_registrations (user_id, diffusion_model_id) VALUES (${refs.userId}, ${personalImageId}) ON CONFLICT DO NOTHING`;
       await imageModelRepo.setEnabled(personal, []);
+    }
+  });
+
+  it("rejects a checkbox or default change if another submission pinned a model after the picker read", async () => {
+    const scope = { kind: "personal", ownerId: refs.userId } as const;
+    const google = { modelId: imageId, provider: "google" };
+    const openrouter = { modelId: personalImageId, provider: "openrouter" };
+    try {
+      await imageModelRepo.setEnabled(scope, [google, openrouter]);
+      let choices = await loadImageModelOptions(scope);
+      const submit = (selection?: "google" | "auto") => {
+        const checked = choices.filter((model) => model.enabled && isTextToImageModel(model));
+        const value =
+          selection === "google" ? String(checked.findIndex((model) => model.modelId === imageId)) : selection;
+        return saveImageModelPicker(
+          "interaction",
+          {
+            action: "image-models-submit",
+            locale: "en-US",
+            nonce: "model-picker",
+            start: 0,
+            mode: value ? "default" : undefined,
+            fp: value
+              ? imageModelPageFingerprint(scope, checked, 0)
+              : imageModelPageFingerprint(scope, choices.slice(0, IMAGE_PAGE_SIZE)),
+          },
+          scope,
+          FIXTURE_IDS.userDiscId,
+          () => [],
+          () => value,
+          choices,
+        );
+      };
+      await imageModelRepo.setDefault(scope, openrouter, await imageModelRepo.list(scope));
+      const before = await imageModelRepo.list(scope);
+      expect((await submit()).tone).toBe("warning");
+      expect((await submit("auto")).tone).toBe("warning");
+      expect((await submit("google")).tone).toBe("warning");
+      expect(await imageModelRepo.list(scope)).toEqual(before);
+      await testSql`UPDATE image_diffusion_models SET supports_txt2img = false, supports_img2img = true WHERE diffusion_model_id = ${personalImageId}`;
+      choices = await loadImageModelOptions(scope);
+      expect((await submit("google")).tone).toBe("success");
+      expect(await imageModelRepo.list(scope)).toContainEqual(
+        expect.objectContaining({ ...google, isExplicitDefault: true }),
+      );
+      choices = await loadImageModelOptions(scope);
+      await imageModelRepo.setEnabled(scope, [google]);
+      expect((await submit()).tone).toBe("warning");
+      choices = await loadImageModelOptions(scope);
+      expect((await submit()).tone).toBe("success");
+      expect((await imageModelRepo.list(scope)).some((row) => row.enabled)).toBe(false);
+    } finally {
+      await testSql`UPDATE image_diffusion_models SET supports_txt2img = NULL, supports_img2img = NULL WHERE diffusion_model_id = ${personalImageId}`;
+      await imageModelRepo.setEnabled(scope, []);
     }
   });
 
@@ -499,12 +568,26 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
       const managed = { provider: "test-option", modelId: personalImageId };
       const direct = { provider: "openrouter", modelId: personalImageId };
       await imageModelRepo.setPurpose(owner, direct, "Portraits");
-      await imageModelRepo.setEnabled(owner, [managed], [direct, managed]);
+      await imageModelRepo.setEnabled(
+        owner,
+        [managed],
+        [
+          { ...direct, enabled: false, isExplicitDefault: false },
+          { ...managed, enabled: false, isExplicitDefault: false },
+        ],
+      );
       const preferences = await imageModelRepo.list(owner);
       expect(preferences).toContainEqual({ ...managed, enabled: true, isExplicitDefault: false, purpose: null });
       expect(preferences).toContainEqual({ ...direct, enabled: false, isExplicitDefault: false, purpose: "Portraits" });
-      await imageModelRepo.setEnabled(owner, [managed, direct], [direct, managed]);
-      await imageModelRepo.setDefault(owner, managed);
+      await imageModelRepo.setEnabled(
+        owner,
+        [managed, direct],
+        [
+          { ...direct, enabled: false, isExplicitDefault: false },
+          { ...managed, enabled: true, isExplicitDefault: false },
+        ],
+      );
+      await imageModelRepo.setDefault(owner, managed, await imageModelRepo.list(owner));
       expect((await loadImageModelOptions(owner)).filter((model) => model.isDefault)).toEqual([
         expect.objectContaining({ ...managed, isExplicitDefault: true }),
       ]);

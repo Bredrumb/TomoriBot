@@ -688,7 +688,7 @@ describe("providers routes", () => {
       data: { ...scope.data, imageModels },
     };
     const modals: RawModalPayload[] = [];
-    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(undefined);
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
     const invalidate = spyOn(userCache, "invalidateUserCache").mockImplementation(() => undefined);
     const route = createProvidersInteractionRoute(
       {
@@ -731,7 +731,11 @@ describe("providers routes", () => {
       imageModels[0].isExplicitDefault = false;
       const submit = await dispatch(modal.custom_id, "modal");
       expect(submit.calls[0].method).toBe("deferUpdate");
-      expect(save).toHaveBeenCalledWith({ kind: "personal", ownerId: 77 }, { provider: "openrouter", modelId: 91 });
+      expect(save).toHaveBeenCalledWith(
+        { kind: "personal", ownerId: 77 },
+        { provider: "openrouter", modelId: 91 },
+        expect.arrayContaining([{ provider: "openrouter", modelId: 1, enabled: true, isExplicitDefault: false }]),
+      );
       expect(invalidate).toHaveBeenCalledWith(submit.user.id);
       expect(JSON.stringify(submit.edits)).toContain("personal-providers:v1:image-page:en-US:1:default");
     } finally {
@@ -751,7 +755,7 @@ describe("providers routes", () => {
       },
       takeImageModel: () => "1",
     });
-    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(undefined);
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
     const dispatch = async (customId: string, kind: "button" | "modal", isManager: boolean) => {
       const interaction = createRouteInteraction({ customId, kind, isManager });
       await route.execute({} as Client, interaction as never, parsed(customId));
