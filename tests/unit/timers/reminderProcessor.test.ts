@@ -832,6 +832,27 @@ describe("ReminderProcessor scheduled task text quota", () => {
     expect(deleteReminderByIdMock).toHaveBeenCalledTimes(lostOwner ? 0 : 1);
   });
 
+  it("leaves the jail notice due if shutdown interrupts a rate-limit wait", async () => {
+    const client = makeClient();
+    const scheduler = new AbortController();
+    sendOnce.mockImplementationOnce(async (channel, payload, beforePost) => {
+      await beforePost();
+      scheduler.abort();
+      await beforePost();
+      return channel.send(payload);
+    });
+    cachedPersonas.mockResolvedValueOnce([createPersona({ jailed_until: new Date(Date.now() + 3_600_000) })]);
+    await new ReminderProcessor(client as never).executeReminder(makeReminder({ server_disc_id: "guild_001" }), {
+      signal: scheduler.signal,
+      ownerSignal: new AbortController().signal,
+      hasOwnership: () => true,
+    });
+    expect((await client.channels.fetch()).send).not.toHaveBeenCalled();
+    expect(deleteReminderByIdMock).not.toHaveBeenCalled();
+    expect(rescheduleReminderMock).not.toHaveBeenCalled();
+    expect(scheduleReminderRetryMock).not.toHaveBeenCalled();
+  });
+
   it("reuses the jail notice nonce after a definite refusal and changes it for the next occurrence", async () => {
     const client = makeClient();
     const channel = await client.channels.fetch();

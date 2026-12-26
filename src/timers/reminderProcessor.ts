@@ -853,6 +853,7 @@ export class ReminderProcessor {
       if (nonce) {
         if (channel.isDMBased() || !channel.isSendable()) return false;
         await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () => {
+          jailPostStarted = false;
           assertScheduledWorkActive(work);
           jailPostStarted = cause === "jail";
         });
