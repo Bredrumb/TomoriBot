@@ -713,8 +713,9 @@ it("localizes a missing gesture image, reports it once and refunds the server qu
     target: createPersona(),
     action: "hug",
   });
-  expect(result.error?.description).toBe(localizedCopy(context.locale, "commands.generate.image.error_no_image"));
-  expect(result.error?.restrictedDetail).toBeUndefined();
+  if (!("error" in result)) throw new Error("Expected an error for the missing gesture image");
+  expect(result.error.description).toBe(localizedCopy(context.locale, "commands.generate.image.error_no_image"));
+  expect(result.error.restrictedDetail).toBeUndefined();
   expect(report).toHaveBeenCalledTimes(1);
   expect(report.mock.calls[0][0]).toMatchObject({
     errorType: "ImageGenerationFailed",
