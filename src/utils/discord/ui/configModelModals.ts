@@ -17,6 +17,7 @@ import {
   type ConfigModelChoice,
 } from "@/utils/discord/interactions/configModelOperations";
 import { CONFIG_MODEL_CAPABILITY_LOCALE_KEYS } from "@/utils/discord/ui/configModelsPanel";
+import { DISCORD_RADIO_GROUP_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { buildModelSelectOption } from "@/utils/discord/ui/modelSelectOption";
 import {
@@ -44,6 +45,7 @@ export const CONFIG_LOGIT_VALUE_FIELD = "logit_value";
 export const CONFIG_LOGIT_FILE_FIELD = "logit_file";
 const CONFIG_LOGIT_GROUP_PREFIX = "logit_group";
 export const CONFIG_IMAGE_TAGS_FIELD = "image_default_tags";
+export const CONFIG_IMAGE_STYLE_DEFAULT_FIELD = "image_style_default";
 export const CONFIG_NAI_SAMPLER_FIELD = "nai_sampler";
 export const CONFIG_NAI_STEPS_FIELD = "nai_steps";
 export const CONFIG_NAI_SCALE_FIELD = "nai_scale";
@@ -495,6 +497,44 @@ export function buildConfigFallbackModal(
   };
 }
 
+export function buildDefaultImageStyleModal(
+  locale: string,
+  nonce: string,
+  fp: string,
+  styles: readonly ImageStyleSnippet[],
+): RawModalPayload {
+  const options = [
+    {
+      label: localizer(locale, "commands.config.panel.none_label"),
+      value: "none",
+      default: !styles.some((style) => style.isDefault),
+    },
+    ...styles.map(({ name, purpose, isDefault }, index) => ({
+      label: name,
+      description: safeSelectOptionText(purpose),
+      value: String(index),
+      default: isDefault,
+    })),
+  ];
+  return {
+    custom_id: buildConfigRouteId({ action: "image-style-default-submit", locale, fp, nonce }),
+    title: modalTitle(locale, "commands.config.panel.image_style_default_button"),
+    components: [
+      {
+        type: 18,
+        label: modalLabel(locale, "commands.config.panel.image_style_default_label"),
+        description: modalDescription(locale, "commands.config.panel.image_style_default_description"),
+        component: {
+          type: options.length <= DISCORD_RADIO_GROUP_OPTIONS_MAX ? 21 : 3,
+          custom_id: buildConfigModalFieldId(CONFIG_IMAGE_STYLE_DEFAULT_FIELD, nonce),
+          required: true,
+          options,
+        },
+      },
+    ],
+  };
+}
+
 export function buildImageStyleModal(
   locale: string,
   nonce: string,
@@ -503,7 +543,7 @@ export function buildImageStyleModal(
   style?: ImageStyleSnippet,
 ): RawModalPayload {
   const field = (
-    key: keyof ImageStyleSnippet,
+    key: keyof typeof IMAGE_STYLE_LENGTHS,
     label: string,
     description: string,
     placeholder: string,

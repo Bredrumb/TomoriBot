@@ -249,7 +249,7 @@ function makeModelDisplayInfo(
 ): PersonalConfigModelDisplayInfo {
   const { routingRows, eligibleProvidersForCapability, ...rest } = overrides;
   return {
-    imageModels: { total: 0, enabled: 0 },
+    imageModels: { total: 0, enabled: 0, eligible: 0 },
     routingRows: { ...EMPTY_ROUTING_ROWS, ...routingRows },
     availableCapabilities: [],
     eligibleProvidersForCapability: { ...EMPTY_CAPABILITY_PROVIDERS, ...eligibleProvidersForCapability },
@@ -451,7 +451,7 @@ function makeDependencies(
     ],
     loadPersonalFallbackSettings: async () => fallbackSettings,
     loadPersonalModelDisplayInfo: async () => ({
-      imageModels: { total: 2, enabled: 2 },
+      imageModels: { total: 2, enabled: 2, eligible: 2 },
       routingRows: {
         speech_design: {
           capability: "speech_design",
@@ -2161,7 +2161,7 @@ describe("Models panel rendering", () => {
           stmCount: 0,
           readStatus: "fresh",
           modelDisplayInfo: makeModelDisplayInfo({
-            imageModels: { total: 1, enabled: 1 },
+            imageModels: { total: 1, enabled: 1, eligible: 1 },
             routingRows: {
               text: {
                 capability: "text",
@@ -2195,7 +2195,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
-        imageModels: { total: 2, enabled: 2 },
+        imageModels: { total: 2, enabled: 2, eligible: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -2270,6 +2270,9 @@ describe("Models panel rendering", () => {
           component.customId === buildPersonalConfigRouteId({ action: "image-models-open", locale: "en-US", start: 0 }),
       ),
     ).toBe(true);
+    expect(
+      components.find((component) => component.customId === "personal-config:v2:image-open:en-US:0:default"),
+    ).toMatchObject({ label: localizedCopy("en-US", "commands.config.panel.image_default_button"), disabled: false });
     expect(routingControls.map((component) => component.customId?.split(":").at(-1))).toEqual([
       "text",
       "vision",
@@ -2405,7 +2408,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
-        imageModels: { total: 2, enabled: 2 },
+        imageModels: { total: 2, enabled: 2, eligible: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -2634,7 +2637,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
-        imageModels: { total: 2, enabled: 2 },
+        imageModels: { total: 2, enabled: 2, eligible: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -4674,7 +4677,7 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
-        imageModels: { total: 2, enabled: 2 },
+        imageModels: { total: 2, enabled: 2, eligible: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",

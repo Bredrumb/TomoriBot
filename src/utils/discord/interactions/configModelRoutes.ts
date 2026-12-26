@@ -54,6 +54,7 @@ import {
   buildConfigFallbackSlotId,
   buildConfigGenerationModal,
   buildConfigImageTagsModal,
+  buildDefaultImageStyleModal,
   buildImageStyleModal,
   buildConfigLogitBiasAddModal,
   buildConfigLogitBiasGroupId,
@@ -65,6 +66,7 @@ import {
   buildConfigStopStringGroupId,
   buildConfigStopStringManageModal,
   CONFIG_IMAGE_TAGS_FIELD,
+  CONFIG_IMAGE_STYLE_DEFAULT_FIELD,
   CONFIG_LOGIT_FILE_FIELD,
   CONFIG_LOGIT_TERMS_FIELD,
   CONFIG_LOGIT_VALUE_FIELD,
@@ -103,6 +105,7 @@ export const CONFIG_MODEL_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"
   "fallback-provider-select",
   "model-provider-select",
   "image-tags-default-open",
+  "image-style-default-open",
   "image-style-select",
   "nai-parameters-open",
 ]);
@@ -129,6 +132,7 @@ export const CONFIG_MODEL_MODAL_SUBMIT_ACTIONS = new Set<ConfigPanelRoute["actio
   "fallback-submit",
   "model-modal-submit",
   "image-tags-default-submit",
+  "image-style-default-submit",
   "image-style-submit",
   "nai-parameters-submit",
 ]);
@@ -249,6 +253,10 @@ export async function handleConfigModelModalOpen(
 
   if (route.action === "image-models-open") {
     if (!interaction.isButton()) throw new Error("Image model selection requires a button");
+    if (scope.readStatus !== "fresh") {
+      await replyPanelReceipt(interaction, staleReceipt(locale));
+      return true;
+    }
     await openImageModelPicker(
       interaction,
       route,
@@ -310,6 +318,16 @@ export async function handleConfigModelModalOpen(
         state.config.llm_stop_speaker_pattern_enabled ?? false,
       ),
     );
+    return true;
+  }
+
+  if (route.action === "image-style-default-open") {
+    const { styles, styleFingerprint } = await dependencies.loadImageGenerationView(state, locale);
+    if (scope.readStatus !== "fresh" || route.fp !== styleFingerprint || !styles.length) {
+      await replyPanelReceipt(interaction, staleReceipt(locale));
+      return true;
+    }
+    await dependencies.showModal(interaction, buildDefaultImageStyleModal(locale, nonce, route.fp, styles));
     return true;
   }
 
@@ -615,6 +633,10 @@ async function handleSwitchModels(context: ConfigModelRouteContext): Promise<boo
   const state = serverStateFromScope(context.scope);
   if (!state) return false;
   if (route.action === "image-models-page" || route.action === "image-models-submit") {
+    if (context.scope.readStatus !== "fresh") {
+      await baseRepaint(context, "switch", { receipt: staleReceipt(locale) });
+      return true;
+    }
     const result =
       route.action === "image-models-submit"
         ? await saveImageModelPicker(
@@ -623,12 +645,13 @@ async function handleSwitchModels(context: ConfigModelRouteContext): Promise<boo
             { kind: "server", ownerId: state.server_id },
             context.scope.serverDiscId,
             dependencies.takeCheckboxValues,
+            dependencies.takeSelectValue,
           )
         : undefined;
     if (result?.tone === "success") recordModelAction(context, "server-config.workspace.model.set");
     await baseRepaint(context, "switch", {
       receipt: result,
-      imageModelStart: route.action === "image-models-page" ? route.start : undefined,
+      imageModelPage: route.action === "image-models-page" ? route : undefined,
     });
     return true;
   }
@@ -1311,6 +1334,7 @@ async function handleImageGeneration(context: ConfigModelRouteContext): Promise<
 
   if (
     route.action === "image-style-submit" ||
+    route.action === "image-style-default-submit" ||
     route.action === "image-style-delete" ||
     route.action === "image-style-delete-select" ||
     route.action === "image-style-delete-confirm"
@@ -1336,6 +1360,34 @@ async function handleImageGeneration(context: ConfigModelRouteContext): Promise<
       return true;
     }
 
+    const list = { serverId: state.server_id, serverDiscId: context.scope.serverDiscId, styles };
+    if (route.action === "image-style-default-submit") {
+      const result = await dependencies.modelOperations.setDefaultImageStyle({
+        ...list,
+        value: readSelectValue(context, buildConfigModalFieldId(CONFIG_IMAGE_STYLE_DEFAULT_FIELD, route.nonce)),
+      });
+      if (result.status === "success") recordModelAction(context, "server-config.workspace.image-style-default.set");
+      await baseRepaint(context, "image", {
+        receipt:
+          result.status === "success"
+            ? receipt(
+                locale,
+                "success",
+                "commands.config.panel.state_updated_heading",
+                result.name
+                  ? "commands.config.panel.image_style_default_saved"
+                  : "commands.config.panel.image_style_default_cleared",
+                { name: escapeMarkdown(result.name ?? "") },
+              )
+            : result.status === "no-changes"
+              ? noChangesReceipt(locale, "commands.config.panel.state_no_changes_detail")
+              : result.status === "stale"
+                ? staleReceipt(locale)
+                : writeFailedReceipt(locale),
+      });
+      return true;
+    }
+
     const modal = context.interaction as ModalSubmitInteraction;
     const snippet =
       route.action === "image-style-submit"
@@ -1346,9 +1398,7 @@ async function handleImageGeneration(context: ConfigModelRouteContext): Promise<
           }
         : null;
     const result = await dependencies.modelOperations.changeImageStyle({
-      serverId: state.server_id,
-      serverDiscId: context.scope.serverDiscId,
-      styles,
+      ...list,
       index: route.index,
       snippet,
     });

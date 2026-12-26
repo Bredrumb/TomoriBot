@@ -293,6 +293,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
   it("preserves style snippets through media transfer and refuses stale replacements", async () => {
     const styles = [
       { name: "Rainy Afternoon", purpose: "Nostalgic scenes", prompt: "soft, {muted colors}\nWatercolor." },
+      { name: "Dusk", purpose: "Twilight", prompt: "soft light", isDefault: true as const },
     ];
     const serverId = refs.serverId;
     expect(await configRepository.loadImageStyleSnippets(serverId)).toEqual([]);
@@ -305,6 +306,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     expect(exported.data.data.media?.image_style_snippets).toEqual(styles);
     for (const invalid of [
       [...styles, { ...styles[0], name: "rainy afternoon" }],
+      styles.map((style) => ({ ...style, isDefault: true })),
       [{ ...styles[0], purpose: `sk-${"x".repeat(32)}` }],
     ]) {
       const result = await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, {

@@ -1,3 +1,10 @@
+import type { ImageModelPage } from "@/utils/discord/panelRouteCodec";
+import {
+  buildImageModelControls,
+  buildImageModelRanges,
+  summarizeImageModels,
+} from "@/utils/discord/ui/imageModelPicker";
+import type { ImageModelOption } from "@/utils/provider/usableImageModels";
 import { TEXT_REQUEST_FORMATS, type TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { readApiKeyInactivityDays } from "@/utils/security/apiKeyRetention";
 import {
@@ -627,7 +634,7 @@ export function buildEditEndpointModal(
 }
 
 export type ProvidersPanelPage =
-  | { kind: "entry"; entryId?: string; modelRangeIndex?: number }
+  | { kind: "entry"; entryId?: string; modelRangeIndex?: number; imageModelPage?: ImageModelPage }
   | { kind: "add-provider" }
   | { kind: "remove"; entryId: string };
 
@@ -1167,6 +1174,7 @@ export interface ProvidersPanelRenderInput {
   routeNamespace?: ProvidersRouteNamespace;
   footerCommand?: { root: string; subcommandGroup?: string; subcommand?: string };
   optionActions?: ProviderPanelOptionAction[];
+  imageModels?: ImageModelOption[];
   optionOwnerId?: number;
   viewerId?: string;
   canManageServer?: boolean;
@@ -1653,6 +1661,15 @@ export function buildProvidersPanelPayload(input: ProvidersPanelRenderInput): Pr
       )}`,
     },
   ];
+  if (input.page.kind === "entry") {
+    const summary = summarizeImageModels(input.imageModels ?? []);
+    const ranges = buildImageModelRanges(routeNamespace, locale, readStatus !== "fresh", {
+      ...summary,
+      page: input.page.imageModelPage,
+    });
+    if (ranges) return buildPayload([...components, { type: ComponentType.Separator }, ...ranges], input.receipt);
+    footerComponents.unshift(...buildImageModelControls(routeNamespace, locale, readStatus !== "fresh", summary));
+  }
   if (readStatus === "stale") {
     footerComponents.push(buildRetryRow(locale, routeNamespace), {
       type: ComponentType.TextDisplay,

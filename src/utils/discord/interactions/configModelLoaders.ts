@@ -1,3 +1,4 @@
+import { summarizeImageModels } from "@/utils/discord/ui/imageModelPicker";
 import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import type { FallbackEntry, FallbackModelRef, NaiPresetRow, TomoriState } from "@/types/db/schema";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
@@ -180,7 +181,7 @@ export async function loadConfigSwitchModelsView(
           ]
         : [],
     ),
-    imageModels: { total: imageModels.length, enabled: imageModels.filter((model) => model.enabled).length },
+    imageModels: summarizeImageModels(imageModels),
     imageGenerationEnabled: state.config.imagegen_enabled,
     videoGenerationEnabled: state.config.videogen_enabled,
     speechCapabilityEnabled: state.config.voice_message_enabled ?? true,

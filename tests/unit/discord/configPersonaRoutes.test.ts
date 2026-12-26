@@ -745,6 +745,14 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:img-style-save:en-US:2:abcd1234:nonce1234567",
     { action: "image-style-submit", locale: "en-US", index: 2, fp: "abcd1234", nonce: "nonce1234567" },
   ],
+  [
+    "config:v2:img-style-default:en-US:abcd1234",
+    { action: "image-style-default-open", locale: "en-US", fp: "abcd1234" },
+  ],
+  [
+    "config:v2:img-style-default-sub:en-US:abcd1234:nonce1234567",
+    { action: "image-style-default-submit", locale: "en-US", fp: "abcd1234", nonce: "nonce1234567" },
+  ],
   ["config:v2:img-style-delete:en-US", { action: "image-style-delete", locale: "en-US" }],
   ["config:v2:img-style-pick:en-US:abcd1234", { action: "image-style-delete-select", locale: "en-US", fp: "abcd1234" }],
   [

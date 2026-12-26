@@ -1,4 +1,9 @@
-import { IMAGE_PAGE_SIZE, buildImageModelControls, type ImageModelSummary } from "@/utils/discord/ui/imageModelPicker";
+import type { ImageModelPage } from "@/utils/discord/panelRouteCodec";
+import {
+  buildImageModelRanges,
+  buildImageModelControls,
+  type ImageModelSummary,
+} from "@/utils/discord/ui/imageModelPicker";
 import {
   ButtonStyle,
   ComponentType,
@@ -169,7 +174,7 @@ export interface PersonalConfigPanelRenderInput {
   selectedModelProvider?: string;
   providerStart?: number;
   modelTotalCount?: number;
-  imageModelStart?: number;
+  imageModelPage?: ImageModelPage;
   fallbackEntryStart?: number;
   fallbackOptionCount?: number;
   modelDisplayInfo?: PersonalConfigModelDisplayInfo;
@@ -1200,18 +1205,15 @@ ${localizer(locale, "commands.personal.config.stm_count_label", { count: stmCoun
       },
     );
   } else if (category === "models") {
-    if (
+    const ranges =
       page === "switch" &&
-      input.imageModelStart &&
       input.modelDisplayInfo &&
-      input.modelDisplayInfo.imageModels.total > IMAGE_PAGE_SIZE
-    ) {
-      components.push(
-        ...buildImageModelControls("personal", locale, writesDisabled, {
-          ...input.modelDisplayInfo.imageModels,
-          start: input.imageModelStart,
-        }),
-      );
+      buildImageModelRanges("personal", locale, writesDisabled, {
+        ...input.modelDisplayInfo.imageModels,
+        page: input.imageModelPage,
+      });
+    if (ranges) {
+      components.push(...ranges);
     } else if (page === "switch") {
       const info = input.modelDisplayInfo;
       const routing = info?.routingRows;
@@ -1277,13 +1279,7 @@ ${localizer(locale, "commands.personal.config.models_description")}`,
         );
       }
 
-      if (info)
-        components.push(
-          ...buildImageModelControls("personal", locale, writesDisabled, {
-            ...info.imageModels,
-            start: input.imageModelStart,
-          }),
-        );
+      if (info) components.push(...buildImageModelControls("personal", locale, writesDisabled, info.imageModels));
       components.push(
         {
           type: ComponentType.TextDisplay,

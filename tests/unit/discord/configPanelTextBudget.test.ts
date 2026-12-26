@@ -323,6 +323,11 @@ const SWITCH_MODEL_SLOT_STATES: ReadonlyArray<{
   { name: "video slot usable", isUsable: (capability) => capability === "video" },
 ];
 
+function switchImageSummary(slotState: (capability: ConfigModelCapability) => boolean) {
+  const enabled = Number(slotState("image") || slotState("nai-image"));
+  return { total: 51, enabled, eligible: enabled };
+}
+
 function makeSwitchModelsView(
   imageGenerationEnabled: boolean,
   videoGenerationEnabled: boolean,
@@ -344,7 +349,7 @@ function makeSwitchModelsView(
     }),
     channelOverrides: [],
     personaOverrides: [],
-    imageModels: { total: 51, enabled: Number(slotState("image") || slotState("nai-image")) },
+    imageModels: switchImageSummary(slotState),
     imageGenerationEnabled,
     videoGenerationEnabled,
     speechCapabilityEnabled: true,
@@ -398,7 +403,7 @@ function makeExplicitSlotView(
     ),
     channelOverrides: [],
     personaOverrides: [],
-    imageModels: { total: 51, enabled: Number(slotState("image") || slotState("nai-image")) },
+    imageModels: switchImageSummary(slotState),
     imageGenerationEnabled,
     videoGenerationEnabled,
     speechCapabilityEnabled,
@@ -819,7 +824,8 @@ describe("config page text budgeting at stored maxima", () => {
           readStatus: "fresh",
           imageGenerationView: {
             styles: Array.from({ length: IMAGE_STYLE_LIMIT }, (_, i) => ({
-              name: String(i).padStart(IMAGE_STYLE_LENGTHS.name, "a"),
+              name: String(i).padStart(IMAGE_STYLE_LENGTHS.name, "_"),
+              isDefault: i === 0 ? true : undefined,
               purpose: "p".repeat(IMAGE_STYLE_LENGTHS.purpose),
               prompt: "x".repeat(IMAGE_STYLE_LENGTHS.prompt),
             })),
@@ -1529,7 +1535,9 @@ describe("Switch Models capability notice budgeting", () => {
       readStatus: "fresh",
       switchModelsView: makeExplicitSlotView(true, true, () => false, 1, true, 0),
     });
-    expect(getTextDisplays(sttPayload)).toContain("-# Use `/providers` to add more model choices.");
+    expect(getTextDisplays(sttPayload).join("\n")).toMatch(
+      localizedProse("en-US", "commands.config.panel.manage_providers_hint"),
+    );
     const sttMenus = getStringSelectMenus(sttPayload).filter((menu) => {
       const customId = menu.customId;
       return typeof customId === "string" && customId.endsWith(":stt");

@@ -31,7 +31,7 @@ TomoriBot handles these components through raw REST transmission and WebSocket i
 - **Top-level components:** 1 to 5 components (`DISCORD_MODAL_COMPONENTS_MIN` and `DISCORD_MODAL_COMPONENTS_MAX`).
 - **Field labels:** At most 45 characters on Type 18 Label wrappers (`DISCORD_MODAL_FIELD_LABEL_MAX`).
 - **Field descriptions:** At most 100 characters on Type 18 Label wrappers (`DISCORD_MODAL_FIELD_DESCRIPTION_MAX`).
-- **Radio and checkbox groups:** Discord requires 2-10 radio options and 1-10 checkbox options. The local validator currently permits a one-option radio group; callers must still satisfy the [upstream component limits](https://docs.discord.com/developers/components/reference).
+- The validator enforces Discord's [component limits](https://docs.discord.com/developers/components/reference) of 2 to 10 radio options and 1 to 10 checkbox options.
 - **Text inputs:** At most 4,000 characters per field (`DISCORD_TEXT_INPUT_MAX`).
 
 Discord clients cache checked states and selections by component `custom_id`. Re-opening a modal or opening paginated slices that share custom IDs causes the client to restore stale user selections instead of displaying truthful defaults. Modal builders generate a unique timestamp nonce (`modalNonce = Date.now().toString(36)`) appended to both modal and component custom IDs (`${customId}_${modalNonce}`).

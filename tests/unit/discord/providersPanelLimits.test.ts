@@ -1,3 +1,5 @@
+import { buildImageModelPicker } from "@/utils/discord/ui/imageModelPicker";
+import type { ImageModelOption } from "@/utils/provider/usableImageModels";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { ComponentType } from "discord.js";
 import type { PanelReadStatus, PanelReceipt } from "@/types/discord/panel";
@@ -187,6 +189,47 @@ describe("Providers panel Components V2 limits", () => {
         }
       }
     }
+  });
+
+  it("keeps a full default image picker and its range chooser within Discord limits", () => {
+    const imageModels: ImageModelOption[] = Array.from({ length: 91 }, (_, index) => ({
+      source: "personal",
+      kind: "image",
+      provider: "openrouter",
+      providerLabel: "OpenRouter",
+      name: `image-${index}-${"🎨".repeat(100)}`,
+      purpose: "Landscape ".repeat(10),
+      modelId: index + 1,
+      imageSupports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: false },
+      enabled: true,
+      isDefault: index === 0,
+    }));
+    expectForEveryLocale((locale) => {
+      const modal = buildImageModelPicker(
+        PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
+        { kind: "personal", ownerId: 42 },
+        { action: "image-models-open", locale, start: 0, mode: "default" },
+        "nonce1234567",
+        imageModels,
+      );
+      expect(validateRawModalLimits(modal).violations).toEqual([]);
+      expect(modal.components[0].component?.options).toHaveLength(10);
+      const entries = Array.from({ length: 26 }, (_, index) => providerEntry(`provider-${index + 1}`));
+      for (const start of [0, 1, 2]) {
+        const payload = buildProvidersPanelPayload({
+          locale,
+          entries,
+          imageModels,
+          initialEntryId: entries[0].id,
+          readStatus: "fresh",
+          page: { kind: "entry", imageModelPage: { start, mode: "default" } },
+          receipt: REALISTIC_RECEIPT,
+          enabledActions: ALL_ACTIONS,
+          routeNamespace: PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
+        });
+        expectSafePanelPayload(payload, `image-default-${start}`);
+      }
+    });
   });
 
   it("sweeps the custom-model selector at its page-size boundaries", () => {

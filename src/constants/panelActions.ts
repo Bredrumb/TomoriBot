@@ -192,6 +192,7 @@ export const PANEL_ACTIONS = [
   "server-config.workspace.randomizer.set",
   "server-config.workspace.image-tags.set",
   "server-config.workspace.image-style.set",
+  "server-config.workspace.image-style-default.set",
   "server-config.workspace.image-style.delete",
   "server-config.workspace.nai-parameters.set",
   "server-config.workspace.system-prompt.set",

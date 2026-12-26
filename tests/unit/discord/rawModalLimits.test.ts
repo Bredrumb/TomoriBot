@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { TomoriState } from "@/types/db/schema";
+import { IMAGE_STYLE_LENGTHS, IMAGE_STYLE_LIMIT } from "@/types/imageStyleSnippet";
+import { buildDefaultImageStyleModal } from "@/utils/discord/ui/configModelModals";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { buildConfigAutoTriggerConfigureModal, buildConfigWelcomeModal } from "@/utils/discord/ui/configChannelModals";
 import {
@@ -23,7 +25,7 @@ import type { RawDiscordComponent } from "@/types/discord/rawApiTypes";
 import { PERSONA_NICKNAME_MAX_LENGTH } from "@/types/personaNaming";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import type { ToolNoticeDefinition, ToolNoticeKey } from "@/constants/toolNotices";
-import { RUNTIME_LOCALES } from "../../helpers/localeCases";
+import { expectForEveryLocale, RUNTIME_LOCALES } from "../../helpers/localeCases";
 import { createPersona } from "../../helpers/fixtures";
 import { assertWithinDiscordLimits, eachComponent } from "../../helpers/rawModalLimits";
 
@@ -64,6 +66,24 @@ describe("raw config modal limits", () => {
     expect(RUNTIME_LOCALES.length).toBeGreaterThanOrEqual(2);
     expect(RUNTIME_LOCALES).toContain("en-US");
     expect(RUNTIME_LOCALES).toContain("ja");
+  });
+
+  it("keeps None and every style available when the default picker outgrows a radio group", () => {
+    const styles = Array.from({ length: IMAGE_STYLE_LIMIT }, (_, i) => ({
+      name: String(i).padStart(IMAGE_STYLE_LENGTHS.name, "a"),
+      purpose: "p".repeat(IMAGE_STYLE_LENGTHS.purpose),
+      prompt: "watercolor",
+    }));
+    expectForEveryLocale((locale) => {
+      for (const size of [1, 9, 10, IMAGE_STYLE_LIMIT]) {
+        const modal = buildDefaultImageStyleModal(locale, "nonce", "abcd1234", styles.slice(0, size));
+        assertWithinDiscordLimits(modal, `default-style/${locale}/${size}`);
+        const field = modal.components[0].component;
+        expect(field?.type).toBe(size < 10 ? RADIO_GROUP : STRING_SELECT);
+        expect(field?.options).toHaveLength(size + 1);
+        expect(field?.options?.[0]).toMatchObject({ value: "none", default: true });
+      }
+    });
   });
 
   it("keeps the Welcome modal within Discord limits across all runtime locales and roster sizes", () => {

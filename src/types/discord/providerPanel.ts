@@ -1,3 +1,4 @@
+import type { ImageModelOption } from "@/utils/provider/usableImageModels";
 import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import type { CustomEndpointApiStyle, CustomEndpointCapability, VramHandoffBackend } from "@/types/db/schema";
 import type { PanelReadStatus } from "@/types/discord/panel";
@@ -89,4 +90,5 @@ export interface ProviderPanelScopeData {
   entries: ProviderPanelEntry[];
   initialEntryId: string | null;
   optionActions?: ProviderPanelOptionAction[];
+  imageModels?: ImageModelOption[];
 }

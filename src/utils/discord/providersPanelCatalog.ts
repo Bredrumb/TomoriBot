@@ -4,6 +4,8 @@ import {
   buildRouteSegments,
   decodeRouteSegments,
   indexCodecsByWireToken,
+  imageModelRouteCodecs,
+  type ImageModelRoute,
   parseNonNegativeInt,
   parseNonce,
   parsePositiveId,
@@ -19,6 +21,7 @@ export const PROVIDERS_ROUTE_VERSION = "v1";
 export type ProvidersRouteNamespace = typeof PROVIDERS_ROUTE_NAMESPACE | typeof PERSONAL_PROVIDERS_ROUTE_NAMESPACE;
 
 export type ProvidersPanelRoute =
+  | ImageModelRoute
   | { action: "select" | "retry" | "range-open" | "range-cancel"; locale: string }
   | { action: "range" | "range-page"; locale: string; rangeIndex: number }
   | {
@@ -151,6 +154,7 @@ const nonceField: RouteFieldCodec<"nonce", string> = {
 };
 
 export const PROVIDERS_ROUTE_CODECS: ProvidersRouteCodecs = {
+  ...imageModelRouteCodecs,
   "add-submit": {
     wireToken: "add-submit",
     fields: [nonceField],

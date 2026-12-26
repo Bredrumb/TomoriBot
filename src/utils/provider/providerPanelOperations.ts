@@ -1,3 +1,4 @@
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import { readTextRequestFormat, textRequestFormatSchema } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
@@ -825,8 +826,9 @@ async function applyImagePreferences(entries: ProviderPanelEntry[], scope: Panel
     if (!provider) return [];
     return [{ provider: typeof provider === "number" ? buildCustomProviderName(provider) : provider, models }];
   });
-  if (!groups.length) return;
-  const preferences = new Map((await imageModelRepo.list(scope)).map((row) => [`${row.provider}:${row.modelId}`, row]));
+  if (!groups.length) return [];
+  const rows = await imageModelRepo.list(scope);
+  const preferences = new Map(rows.map((row) => [`${row.provider}:${row.modelId}`, row]));
   for (const { provider, models } of groups) {
     for (const model of models) {
       const preference = preferences.get(`${provider}:${model.id}`);
@@ -834,6 +836,7 @@ async function applyImagePreferences(entries: ProviderPanelEntry[], scope: Panel
       model.imagePurpose = preference?.purpose ?? undefined;
     }
   }
+  return loadImageModelOptions(scope, false, rows);
 }
 
 function resolveInitialEntryId(
@@ -960,7 +963,7 @@ export async function loadServerProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries, ...braveEntry].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  await applyImagePreferences(entries, modelContext.scope);
+  const imageModels = await applyImagePreferences(entries, modelContext.scope);
 
   return {
     state,
@@ -971,6 +974,7 @@ export async function loadServerProviderPanelScope(
       entries,
       initialEntryId: resolveInitialEntryId(entries, state, optionEntries.textOwner),
       optionActions: optionEntries.optionActions,
+      imageModels,
     },
   };
 }
@@ -1047,7 +1051,7 @@ async function loadPersonalProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  await applyImagePreferences(entries, modelContext.scope);
+  const imageModels = await applyImagePreferences(entries, modelContext.scope);
   return {
     state,
     scopeKind: "personal",
@@ -1059,6 +1063,7 @@ async function loadPersonalProviderPanelScope(
       entries,
       initialEntryId: resolvePersonalInitialEntryId(entries, savedResult.configs),
       optionActions: optionEntries.optionActions,
+      imageModels,
     },
   };
 }

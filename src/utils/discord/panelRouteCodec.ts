@@ -23,6 +23,40 @@ export const personaPageFields = [
   { key: "fp", optional: true, encode: String, decode: (value) => (/^[A-Za-z0-9_-]{8}$/.test(value) ? value : null) },
 ] as const satisfies readonly RouteFieldCodec<keyof PersonaPageTarget>[];
 
+export type ImageModelPage = {
+  start: number;
+  mode?: "default";
+};
+
+export type ImageModelRoute = ImageModelPage &
+  (
+    | { action: "image-models-open"; locale: string }
+    | { action: "image-models-page"; locale: string }
+    | { action: "image-models-submit"; locale: string; fp: string; nonce: string }
+  );
+
+const imageStart = { key: "start", encode: String, decode: parseNonNegativeInt } as const;
+const imageMode = {
+  key: "mode",
+  optional: true,
+  encode: String,
+  decode: (value: string) => (value === "default" ? value : null),
+} as const;
+
+export const imageModelRouteCodecs = {
+  "image-models-open": { wireToken: "image-open", fields: [imageStart, imageMode] },
+  "image-models-page": { wireToken: "image-page", fields: [imageStart, imageMode] },
+  "image-models-submit": {
+    wireToken: "image-submit",
+    fields: [
+      imageStart,
+      { key: "fp", encode: String, decode: (value: string) => (/^[A-Za-z0-9_-]{8}$/.test(value) ? value : null) },
+      { key: "nonce", encode: String, decode: parseNonce },
+      imageMode,
+    ],
+  },
+} as const;
+
 export function parsePositiveId(value: string | undefined): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
   const parsed = Number(value);
