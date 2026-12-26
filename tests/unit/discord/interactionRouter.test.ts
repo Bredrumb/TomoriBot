@@ -1,5 +1,11 @@
-import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { MessageFlags, type Client, type Interaction } from "discord.js";
+import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  ComponentType,
+  MessageFlags,
+  type Client,
+  type Interaction,
+  type StringSelectMenuInteraction,
+} from "discord.js";
 import { dispatchGlobalInteraction, isGlobalRoutableInteraction } from "@/utils/discord/interactions/router";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
@@ -7,6 +13,9 @@ import { log } from "@/utils/misc/logger";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as interactionLocale from "@/utils/discord/interactionLocale";
 import * as panel from "@/utils/discord/ui/panel";
+import { buildHelpDashboardPayload } from "@/utils/discord/ui/helpDashboard";
+import { hasRawModalAcknowledgement } from "@/utils/discord/ui/interactionCore";
+import { buildProvidersPanelPayload, PROVIDERS_ADD_PROVIDER_VALUE } from "@/utils/discord/ui/providersPanel";
 import { buildConfigRouteId, computeImageStyleFingerprint } from "@/utils/discord/configPanelCatalog";
 import { buildPersonalConfigRouteId } from "@/utils/discord/personalConfigPanelCatalog";
 import {
@@ -15,6 +24,7 @@ import {
   PROVIDERS_ROUTE_NAMESPACE,
 } from "@/utils/discord/providersPanelCatalog";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { localizedCopy } from "../../helpers/localeCases";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 
@@ -37,6 +47,110 @@ describe("global interaction router predicate", () => {
     expect(isGlobalRoutableInteraction(makeInteraction("mentionable"))).toBe(true);
     expect(isGlobalRoutableInteraction(makeInteraction("modal"))).toBe(true);
     expect(isGlobalRoutableInteraction(makeInteraction("other"))).toBe(false);
+  });
+});
+
+describe("panel dropdown retries", () => {
+  beforeAll(initializeLocalizer);
+
+  const providerSelect = buildProvidersRouteId(PROVIDERS_ROUTE_NAMESPACE, { action: "select", locale: "en-US" });
+
+  function select(customId = providerSelect, value = PROVIDERS_ADD_PROVIDER_VALUE) {
+    const interaction = createRouteInteraction({ customId, kind: "string-select", values: [value] });
+    const { components } =
+      customId === providerSelect
+        ? buildProvidersPanelPayload({
+            locale: "en-US",
+            entries: [{ kind: "brave", id: "brave", displayName: "Brave Search", savedAt: null }],
+            initialEntryId: "brave",
+            readStatus: "fresh",
+            page: { kind: "entry" },
+          })
+        : buildHelpDashboardPayload("en-US", "setup", "getting-started", "get-api-key");
+    const editMessage = mock(async (_id: string, _payload: unknown) => {});
+    Object.assign(interaction, { componentType: ComponentType.StringSelect });
+    Object.assign(interaction.message, { id: "panel-1", components: structuredClone(components) });
+    Object.assign(interaction.webhook, { editMessage });
+    const opener = interaction as unknown as StringSelectMenuInteraction;
+    return {
+      interaction,
+      opener,
+      components,
+      editMessage,
+      dispatch: () => dispatchGlobalInteraction({} as Client, opener),
+    };
+  }
+
+  it("restores the saved provider as soon as Discord accepts Add Provider, without waiting for a submission", async () => {
+    const { interaction, opener, components, editMessage, dispatch } = select();
+    let acknowledgedAtEdit = false;
+    editMessage.mockImplementation(async () => {
+      acknowledgedAtEdit = hasRawModalAcknowledgement(opener);
+    });
+    const callback = stubGlobalFetch(() => new Response(null, { status: 204 }));
+    try {
+      await dispatch();
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(interaction.calls).toEqual([]);
+      expect(editMessage).toHaveBeenCalledTimes(1);
+      expect(acknowledgedAtEdit).toBe(true);
+      expect(editMessage).toHaveBeenCalledWith("panel-1", { components, allowedMentions: { parse: [] } });
+    } finally {
+      callback.mockRestore();
+    }
+  });
+
+  it("resets the help provider picker after its native modal, even if the user closes it", async () => {
+    const { interaction, editMessage, dispatch } = select("help:v2:provider:en-US:text", "openrouter");
+    await dispatch();
+    expect(interaction.calls.map(({ method }) => method)).toEqual(["showModal"]);
+    expect(editMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets the source panel after a modal fails to open without replacing the private error", async () => {
+    const { interaction, editMessage, dispatch } = select();
+    const callback = stubGlobalFetch(() => Response.json({ code: 50035 }, { status: 400 }));
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    const locale = spyOn(interactionLocale, "resolveUserLocale").mockResolvedValue("en-US");
+    try {
+      await dispatch();
+      expect(interaction.calls.map(({ method }) => method)).toEqual(["reply"]);
+      expect(editMessage).toHaveBeenCalledWith("panel-1", expect.anything());
+    } finally {
+      locale.mockRestore();
+      errors.mockRestore();
+      callback.mockRestore();
+    }
+  });
+
+  it("keeps the modal acknowledgement if the panel refresh fails", async () => {
+    const { interaction, opener, editMessage, dispatch } = select();
+    const callback = stubGlobalFetch(() => new Response(null, { status: 204 }));
+    const warning = spyOn(log, "warn").mockImplementation(() => {});
+    editMessage.mockRejectedValueOnce(new Error("PRIVATE_WEBHOOK_URL"));
+    try {
+      await dispatch();
+      expect(editMessage).toHaveBeenCalledTimes(1);
+      expect(hasRawModalAcknowledgement(opener)).toBe(true);
+      expect(interaction.calls).toEqual([]);
+      expect(warning).toHaveBeenCalledWith(expect.any(String), undefined, {
+        metadata: expect.objectContaining({ interactionId: interaction.id, messageId: "panel-1" }),
+      });
+      expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE_WEBHOOK_URL");
+    } finally {
+      warning.mockRestore();
+      callback.mockRestore();
+    }
+  });
+
+  it("leaves a navigation update in place", async () => {
+    const { interaction, editMessage, dispatch } = select(
+      "help:v2:variant:en-US:setup:getting-started",
+      "create-first-persona",
+    );
+    await dispatch();
+    expect(interaction.calls.map(({ method }) => method)).toEqual(["update"]);
+    expect(editMessage).not.toHaveBeenCalled();
   });
 });
 

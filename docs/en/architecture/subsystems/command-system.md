@@ -233,6 +233,11 @@ two-second budget across their reads, including personal and provider panels. If
 long, the router replies privately so the user can try again. Only race the data load against the
 timer. A late result must never open a modal or save a change.
 
+Discord sends no event when someone closes a modal. After a dropdown opens a modal or gets
+a private refusal, `restorePanelSelect()` uses the interaction webhook to send the original
+panel components again. This restores the panel's defaults so the same action can open the
+form again. A failed refresh leaves the first response in place.
+
 A modal submission starts a new interaction. Recheck permission and the displayed selection
 against current data before saving. `promptWithRawModal()` can defer the submission when passed
 `MessageFlags.Ephemeral`, or its caller can defer it before asynchronous work.

@@ -16,6 +16,7 @@ import { formatPanelComponentTree } from "@/utils/discord/ui/panelProse";
 import { logPanelErrorReceipt } from "@/utils/discord/ui/errorNotice";
 import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { DISCORD_BUTTON_LABEL_MAX } from "@/utils/discord/ui/componentsV2Limits";
+import { log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
 const PANEL_ACCENT_BY_TONE = {
@@ -99,6 +100,22 @@ export async function editPanelReceipt(interaction: RepliableInteraction, receip
   logPanelErrorReceipt(interaction, receipt, interaction.locale);
 }
 
+export async function restorePanelSelect(interaction: RepliableInteraction): Promise<void> {
+  if (!("componentType" in interaction) || interaction.componentType === ComponentType.Button) return;
+  const { message } = interaction;
+  try {
+    await interaction.webhook.editMessage(message.id, {
+      components: message.components,
+      allowedMentions: { parse: [] },
+    });
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    log.warn("Failed to restore panel dropdown", undefined, {
+      metadata: { interactionId: interaction.id, messageId: message.id, code },
+    });
+  }
+}
+
 // After deferUpdate(), editReply replaces the pressed panel, so refused presses must reply with a new ephemeral
 // message.
 export async function replyPanelReceipt(interaction: RepliableInteraction, receipt: PanelReceipt): Promise<void> {
@@ -106,8 +123,12 @@ export async function replyPanelReceipt(interaction: RepliableInteraction, recei
     components: [buildPanelReceiptContainer(receipt)],
     flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
   } as const;
-  if (interaction.replied || interaction.deferred) await interaction.followUp(payload);
-  else await interaction.reply(payload);
+  if (interaction.replied || interaction.deferred) {
+    await interaction.followUp(payload);
+  } else {
+    await interaction.reply(payload);
+    await restorePanelSelect(interaction);
+  }
   logPanelErrorReceipt(interaction, receipt, interaction.locale);
 }
 

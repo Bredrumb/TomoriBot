@@ -53,7 +53,7 @@ import {
   type ComponentsV2MessagePayload,
 } from "./componentsV2Limits";
 export { ComponentsV2LimitError, validateComponentsV2MessageLimits, type ComponentsV2MessagePayload };
-import { buildPanelContainer } from "./panel";
+import { buildPanelContainer, restorePanelSelect } from "./panel";
 import { withStatusCircle, resolveAccentColor, type AccentColorInput } from "./statusTitle";
 import { resolveFooterLines } from "./noticeFooter";
 
@@ -461,6 +461,7 @@ export async function showRoutedRawModal(
   }
   rawModalAcknowledged.set(interaction, true);
   log.info(`Marked interaction ${interaction.id} as raw-modal-acknowledged`);
+  await restorePanelSelect(interaction);
 }
 
 export function takeRawModalSelectValue(interactionId: string, customId: string): string | undefined {
