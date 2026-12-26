@@ -83,6 +83,20 @@ function imageModelRoutes(panel: ImageModelPanel): {
   };
 }
 
+export function formatImageModelDefault(locale: string, summary: ImageModelSummary): string {
+  return localizer(
+    locale,
+    summary.current && !summary.current.isExplicitDefault
+      ? "commands.config.panel.image_default_auto_summary"
+      : "commands.config.panel.image_default_summary",
+    {
+      model: summary.current
+        ? escapeMarkdown(imageLabel(summary.current))
+        : localizer(locale, "commands.config.panel.none_label"),
+    },
+  );
+}
+
 export function buildImageModelControls(
   panel: ImageModelPanel,
   locale: string,
@@ -94,17 +108,7 @@ export function buildImageModelControls(
     enabled: summary.enabled,
     total: summary.total,
   });
-  const current = localizer(
-    locale,
-    summary.current && !summary.current.isExplicitDefault
-      ? "commands.config.panel.image_default_auto_summary"
-      : "commands.config.panel.image_default_summary",
-    {
-      model: summary.current
-        ? escapeMarkdown(imageLabel(summary.current))
-        : localizer(locale, "commands.config.panel.none_label"),
-    },
-  );
+  const current = formatImageModelDefault(locale, summary);
   return [
     { type: ComponentType.Separator },
     { type: ComponentType.TextDisplay, content: [info, current].join("\n") },

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
-import { ComponentType, type Client } from "discord.js";
+import { ComponentType, escapeMarkdown, type Client } from "discord.js";
 import {
   CooldownType,
   type ChannelPersonaWhitelistRow,
@@ -34,6 +34,7 @@ import {
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import * as realDbClient from "@/utils/db/client";
 import * as realRepositories from "@/utils/db/repositories";
+import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
 import * as realToolRepository from "@/utils/db/repositories/ToolRepository";
 import * as realPresetRepository from "@/utils/db/repositories/PresetRepository";
 import * as realWhitelistRepository from "@/utils/db/repositories/WhitelistRepository";
@@ -42,12 +43,13 @@ import * as realImageQuotaManager from "@/utils/quota/imageQuotaManager";
 import * as realTextQuotaManager from "@/utils/quota/textQuotaManager";
 import * as realVideoQuotaManager from "@/utils/quota/videoQuotaManager";
 import * as realSpeechEndpointResolver from "@/utils/provider/speechEndpointResolver";
+import * as realImageModels from "@/utils/provider/usableImageModels";
 import { speechModelSchema } from "@/types/db/schema";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import * as realCustomEndpointService from "@/utils/provider/customEndpointService";
 import * as realDbStats from "@/utils/metrics/dbStats";
 import { createScopedModuleMocker, overrideMembers, stubLogMembers } from "../../helpers/mockSurface";
-import { createLlmRow, createPersona, createServerConfig } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, createServerConfig, createUserRow } from "../../helpers/fixtures";
 import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 
 const emptyRows = async () => [];
@@ -91,6 +93,7 @@ const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/quota/textQuotaManager": realTextQuotaManager,
   "@/utils/quota/videoQuotaManager": realVideoQuotaManager,
   "@/utils/provider/speechEndpointResolver": realSpeechEndpointResolver,
+  "@/utils/provider/usableImageModels": realImageModels,
   "@/utils/provider/customEndpointService": realCustomEndpointService,
   "@/utils/metrics/dbStats": realDbStats,
 });
@@ -98,8 +101,12 @@ const scopedMock = createScopedModuleMocker(mock, {
 stubLogMembers({ warn: () => undefined });
 
 scopedMock.module("@/utils/db/client", () => ({ ...realDbClient, sql: emptyRows }));
+const defaultStyle = { name: "*Twilight*", purpose: "Style purpose", prompt: "Private style prompt", isDefault: true };
 scopedMock.module("@/utils/db/repositories", () => ({
   ...realRepositories,
+  configRepository: overrideMembers(realRepositories.configRepository, {
+    loadImageStyleSnippets: async (serverId: number) => (serverId === 1 ? [defaultStyle] : []),
+  }),
   llmProviderRepo: overrideMembers(realRepositories.llmProviderRepo, {
     loadSavedProviderConfigs: emptyRows,
     loadCustomEndpointsForServer: emptyRows,
@@ -168,6 +175,29 @@ scopedMock.module("@/utils/provider/speechEndpointResolver", () => ({
   resolveSpeechTargets: async () => speechTargets,
   resolveConfiguredServerTranscriptionTarget: async () => null,
 }));
+scopedMock.module("@/utils/provider/usableImageModels", () => ({
+  ...realImageModels,
+  loadImageModelOptions: async ({
+    kind,
+    ownerId,
+  }: OpenRouterModelScope): Promise<realImageModels.ImageModelOption[]> => {
+    if (ownerId !== (kind === "server" ? 1 : 2)) return [];
+    return [
+      {
+        kind: "image-nai",
+        source: kind,
+        provider: "novelai",
+        providerLabel: "NovelAI",
+        modelId: ownerId,
+        name: kind === "server" ? "nai-diffusion-4-full" : "nai-diffusion-4-curated",
+        enabled: true,
+        purpose: "Private model purpose",
+        isDefault: true,
+        isExplicitDefault: kind === "server",
+      },
+    ];
+  },
+}));
 scopedMock.module("@/utils/provider/customEndpointService", () => ({
   ...realCustomEndpointService,
   resolveCustomEndpointForProvider: async () => null,
@@ -193,7 +223,7 @@ function emptyConfig(overrides: Partial<TomoriState["config"]> = {}): TomoriStat
 const client = { channels: { cache: new Map() } } as unknown as Client;
 const interaction = { user: { id: "status-user" } };
 const state = createPersona({ server_id: 1, config: emptyConfig() });
-const user = { user_id: 1, user_disc_id: "status-user", language_pref: "en-US" } as UserRow;
+const user = createUserRow({ user_id: 2, user_disc_id: interaction.user.id });
 const populatedState = {
   ...state,
   config: emptyConfig({
@@ -221,6 +251,26 @@ beforeAll(async () => {
 });
 
 describe("actual status page builders", () => {
+  it("shows each scope's gesture model and only the server's escaped style name", async () => {
+    const { buildServerModelPages } = await import("@/utils/metrics/status/serverModelPages");
+    const { buildPersonalStatusPages } = await import("@/utils/metrics/status/personalPages");
+    const key = "commands.config.panel.image_style_default_label";
+    for (const locale of RUNTIME_LOCALES) {
+      const [server] = await buildServerModelPages(client, "status-server", state, locale);
+      const [, personal] = await buildPersonalStatusPages(interaction, user, locale);
+      const model = localizedCopy(locale, "commands.config.panel.image_default_summary", {
+        model: "NovelAI V4 Full (NovelAI)",
+      });
+      const style = localizedCopy(locale, "tools.image.style_snippet", { name: escapeMarkdown(defaultStyle.name) });
+      expect(server.fields.find((field) => field.nameKey === key)?.value).toBe(`${model}\n> ${style}`);
+      expect(personal.fields.find((field) => field.nameKey === key)?.value).toBe(
+        localizedCopy(locale, "commands.config.panel.image_default_auto_summary", {
+          model: "NovelAI V4 Curated (NovelAI)",
+        }),
+      );
+    }
+  });
+
   it("keeps status and the usable speech mode visible when the other mode is denied", async () => {
     const { buildServerModelPages } = await import("@/utils/metrics/status/serverModelPages");
     const denied = new ProviderRequestDeniedError(undefined, () => ({
