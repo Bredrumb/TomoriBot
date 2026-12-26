@@ -85,6 +85,7 @@ export interface BuildContextParams {
   channelDesc: string | null;
   channelName: string;
   channelId: string;
+  missingHistoryPermission?: boolean;
   // Thread parent channel ID only (never a category ID), because channelScopeCandidates uses it for private and RP
   // channel inheritance.
   parentChannelId?: string | null;

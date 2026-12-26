@@ -13,7 +13,7 @@ import { isHistoryWindowMessageDeleted, readChannelHistory } from "@/utils/chat/
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { getTextLookupResults } from "@/utils/chat/recentLookupResults";
 import { verifyMessageWebhook, isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
-import { getChannelReadPermissions } from "@/utils/discord/channelReadAccess";
+import { botLacksMessageHistory, getChannelReadPermissions } from "@/utils/discord/channelReadAccess";
 import { isSpokenChannelTarget, normalizeSpokenChannelName } from "@/utils/discord/targetResolver";
 import type { Message } from "discord.js";
 import { ChannelType, PermissionFlagsBits } from "discord.js";
@@ -102,6 +102,8 @@ import {
 } from "@/utils/chat/turnLatency";
 
 const participantRequestScopes = new WeakMap<LockedChatTurn, ParticipantRequestScope>();
+const HISTORY_WARNING_INTERVAL_MS = 15 * 60_000;
+const nextHistoryWarning = new WeakMap<Message["channel"], number>();
 
 // Speaker-facing context uses the synthetic proxy identity instead of the host account, because resolveReunionNote
 // clocks each member's timeline on it.
@@ -527,6 +529,18 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     };
   }
 
+  const missingHistoryPermission = !spokenTurn && botLacksMessageHistory(channel);
+  if (missingHistoryPermission && Date.now() >= (nextHistoryWarning.get(channel) ?? 0)) {
+    nextHistoryWarning.set(channel, Date.now() + HISTORY_WARNING_INTERVAL_MS);
+    log.warn(
+      "Missing Read Message History permission. Chat context may be incomplete.",
+      undefined,
+      { errorType: "MissingReadMessageHistory", metadata: { channelId: channel.id, guildId: message.guildId } },
+      { retain: true },
+    );
+    log.metric("chat_history_permission_missing", { count: 1 });
+  }
+
   const contextBuild = await measureChatTurnStage("native_ms", () =>
     buildContext({
       guildId: turn.serverDiscId,
@@ -540,6 +554,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       channelDesc: turn.channelDescription,
       channelName: turn.channelName,
       channelId: channel.id,
+      missingHistoryPermission,
       parentChannelId: channel.isThread() ? channel.parentId : null,
       client,
       triggererName: turn.triggererName,
