@@ -321,7 +321,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
           }).catch((error: unknown) => {
             if (firstByteElapsed) {
               throw new Error(
-                `${this.options.adapterName}: Endpoint did not begin responding within ${FIRST_BYTE_TIMEOUT_MS}ms`,
+                `${this.options.adapterName}: Timed out waiting ${FIRST_BYTE_TIMEOUT_MS}ms for response headers`,
                 { cause: error },
               );
             }

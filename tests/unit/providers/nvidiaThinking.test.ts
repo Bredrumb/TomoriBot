@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, jest } from "bun:test";
 import { NvidiaStreamAdapter, type NvidiaStreamConfig } from "@/providers/nvidia/nvidiaStreamAdapter";
 import type { StreamContext } from "@/types/stream/interfaces";
 import { buildNvidiaThinkingRequest } from "@/utils/provider/thinkingControl";
-import { stubGlobalFetch } from "../../helpers/fetchStub";
+import { stallUntilAborted, stubGlobalFetch } from "../../helpers/fetchStub";
 
 const originalFetch = globalThis.fetch;
 
@@ -72,6 +72,30 @@ async function captureRequestBodies(
   }
   return bodies;
 }
+
+it("classifies a first-byte deadline as a retryable timeout", async () => {
+  const adapter = new NvidiaStreamAdapter();
+  const stream = adapter.startStream(makeStreamConfig(), makeStreamContext("auto"));
+  const request = stubGlobalFetch((_url, init) => {
+    const pending = stallUntilAborted(init?.signal);
+    jest.advanceTimersByTime(121_000);
+    return pending;
+  });
+  jest.useFakeTimers();
+  try {
+    const chunk = await stream.next();
+    if (chunk.done) throw new Error("Expected a timeout chunk");
+    expect(adapter.processChunk(chunk.value)).toMatchObject({
+      type: "error",
+      error: { type: "timeout", retryable: true },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    await stream.return();
+    jest.useRealTimers();
+    request.mockRestore();
+  }
+});
 
 it("lets a streaming response outlive the first-byte timeout and still forwards cancellation", async () => {
   const controller = new AbortController();

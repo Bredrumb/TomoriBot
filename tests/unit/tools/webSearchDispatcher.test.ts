@@ -149,6 +149,32 @@ describe("web search dispatch failures", () => {
 });
 
 describe("failed search notices", () => {
+  it.each(["submitted", "server", "host"] as const)("reports a rejected %s Brave key to its owner", async (owner) => {
+    const key = "fixture-brave-key";
+    configureBackends(owner === "server", false);
+    if (owner === "host") process.env.BRAVE_API_KEY = key;
+    stubFetch(() => Response.json({ error: { code: "SUBSCRIPTION_TOKEN_INVALID", detail: key } }, { status: 422 }));
+    using errors = spyOn(log, "error").mockResolvedValue(undefined);
+    using warnings = spyOn(log, "warn").mockImplementation(() => {});
+    using metrics = spyOn(log, "metric").mockImplementation(() => {});
+    const result = await braveService.braveWebSearch(
+      { q: "test" },
+      owner === "submitted" ? { apiKey: key } : { serverId: 1 },
+    );
+    expect(result).toMatchObject({ success: false, statusCode: 401 });
+    if (owner === "host") {
+      expect(errors).toHaveBeenCalledTimes(1);
+    } else {
+      expect(errors).not.toHaveBeenCalled();
+      expect(metrics).toHaveBeenCalledWith("provider_failure", expect.objectContaining({ status: 422 }));
+    }
+    const reports = owner === "host" ? errors.mock.calls : warnings.mock.calls;
+    const report = reports.find(([, , context]) => context?.errorType === "BraveSearchRequestFailed")?.[0];
+    expect(report).toContain("SUBSCRIPTION_TOKEN_INVALID");
+    expect(report).not.toContain(key);
+    expect(JSON.stringify(result)).not.toContain(key);
+  });
+
   const wrongBraveKey = () =>
     Response.json(
       { type: "ErrorResponse", error: { status: 422, code: "SUBSCRIPTION_TOKEN_INVALID" } },

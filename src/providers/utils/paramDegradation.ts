@@ -300,6 +300,16 @@ export function createParameterRecovery(body: RequestBody, scope: ParameterScope
     const { statusCode, message } = detail;
     if (statusCode !== null && statusCode !== 400 && statusCode !== 422 && statusCode !== 502) return null;
     const { names, explicit, field } = rejectedFields(detail, current);
+    if (
+      allowHeuristics &&
+      scope.provider === "custom" &&
+      (statusCode === 400 || statusCode === 422) &&
+      hasParameter(current, "reasoning_effort") &&
+      !mandatoryKeys.has("reasoning_effort") &&
+      /\breasoning_effort['"`]?\s+must be one of\b/i.test(message)
+    ) {
+      return buildTargetedAttempt(current, ["reasoning_effort"]);
+    }
     if (allowHeuristics && hasTools(current) && !mandatoryKeys.has("tools")) {
       if (
         scope.provider === "custom" &&

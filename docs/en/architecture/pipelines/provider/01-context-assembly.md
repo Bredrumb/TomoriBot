@@ -62,10 +62,10 @@ Adapters enforce strict structural constraints required by downstream model endp
   become omission notices while text and images remain. This conservative cap accommodates routes
   that accept one video per request until model-specific limits are available. Streaming, cost
   probes, and prompt inspection use the same serializer.
-- **Expression rate limits:** `/expressions initialize` stops and reports the number saved when a
-  structured output adapter returns HTTP 429 in `httpStatus`. Custom and OpenRouter pass that
-  status through. A 429 while downloading an image belongs to image preparation and does not
-  trigger this stop.
+- **Expression requests:** Custom, OpenRouter and the Google SDK adapters report HTTP failures
+  and pass `httpStatus` to `/expressions initialize`. The command stops on 429 and reports the
+  number saved. If retries end on 503 with no expressions saved, it reports provider overload.
+  Image download failures have separate diagnostics and do not trigger either notice.
 - **Anthropic structured images:** Remote and inline images pass through the bounded image downloader
   and header validation before becoming base64 blocks. Unreadable, unsupported, or oversized images
   are skipped with retained warnings. Image labels preserve the original positions, and omission

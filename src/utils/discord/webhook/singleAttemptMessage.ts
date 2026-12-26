@@ -5,6 +5,7 @@ import {
   type MessageCreateOptions,
   MessagePayload,
   makeURLSearchParams,
+  PermissionFlagsBits,
   RateLimitError,
   REST,
   type RequestData,
@@ -142,6 +143,15 @@ export async function sendChannelMessageOnce(
     "guildId" in channel ? channel.guildId : channel.id,
     !("guildId" in channel),
   );
+  if (
+    payload.reply?.failIfNotExists === false &&
+    "permissionsFor" in channel &&
+    channel.client.user &&
+    channel.permissionsFor(channel.client.user)?.has(PermissionFlagsBits.ReadMessageHistory) === false
+  ) {
+    const { reply: _reply, ...standalone } = payload;
+    payload = standalone;
+  }
   const posted = await withPostRest<SendableChannel, Message>(
     channel,
     () => {

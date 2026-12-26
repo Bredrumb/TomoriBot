@@ -23,6 +23,21 @@ const body = {
 const rejection = { statusCode: 400, message: "Unknown parameter: 'top_k'. Did you mean 'top_p'?" };
 
 describe("shared degradation retry planning", () => {
+  it("retries a rejected custom effort value without disabling other levels", () => {
+    const request = { ...body, reasoning_effort: "none" };
+    const { attempts, planRetry, commit } = createDegradationQueue(request, scope);
+    const error = {
+      statusCode: 400,
+      message: JSON.stringify({ error: { message: "`reasoning_effort` must be one of `low`, `medium`, or `high`" } }),
+    };
+    expect(planRetry(0, error)).not.toBeNull();
+    expect(attempts[1].body).toEqual(body);
+    expect(planRetry(1, error)).toBeNull();
+    commit(attempts[1].body);
+    const supported = { ...body, reasoning_effort: "medium" };
+    expect(createDegradationQueue(supported, scope).attempts[0].body).toEqual(supported);
+  });
+
   it("drops only the rejected context option from an array-wrapped endpoint error", () => {
     const request = { ...body, options: { num_ctx: 8192 }, max_context_length: 8192 };
     const { attempts, planRetry } = createDegradationQueue(request, scope);

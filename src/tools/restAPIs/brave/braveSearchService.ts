@@ -1,5 +1,6 @@
 import { log } from "../../../utils/misc/logger";
 import { getOptApiKeyCredentials } from "@/utils/security/crypto";
+import { readProviderErrorBody, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { withProviderUsageContext, type ProviderUsageContext } from "@/utils/provider/providerUsage";
 import type {
   WebSearchParams,
@@ -183,14 +184,29 @@ async function makeBraveApiRequest<T>(
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => "Unknown error");
-      log.error(`Brave API request failed with status ${response.status}: ${errorText}`);
+      const detail = await readProviderErrorBody(response, apiKey);
+      const keyRejected = response.status === 422 && /"code"\s*:\s*"SUBSCRIPTION_TOKEN_INVALID"/.test(detail);
+      const statusCode = keyRejected ? 401 : response.status;
+      const userKey = Boolean(config.apiKey || credential?.usageContext);
+      await reportProviderFailure({
+        summary: `Brave API request failed with status ${response.status}`,
+        errorType: "BraveSearchRequestFailed",
+        error: undefined,
+        expected: userKey && [401, 403, 429].includes(statusCode),
+        detail,
+        serverId,
+        dimensions: {
+          provider: "brave",
+          operation: config.apiKey ? "key-validation" : "search",
+          status: response.status,
+        },
+      });
 
       return {
         success: false,
-        error: `API request failed: ${response.statusText}`,
+        error: `API request failed: HTTP ${response.status}`,
         // Brave answers both a wrong key and a bad parameter with 422, so only the error code tells them apart.
-        statusCode: errorText.includes("SUBSCRIPTION_TOKEN_INVALID") ? 401 : response.status,
+        statusCode,
       };
     }
 

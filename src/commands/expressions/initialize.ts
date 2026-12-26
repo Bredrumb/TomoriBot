@@ -320,6 +320,7 @@ export async function execute(
     let batchNumber = 0;
     let chunkRetries = 0;
     let previousRemaining = -1;
+    let lastBatchOverloaded = false;
 
     while (true) {
       const { pendingEmojis, pendingStickers } = await loadPending();
@@ -431,8 +432,13 @@ export async function execute(
         return;
       }
 
+      const providerStatus =
+        !result.success && !(result.diagnostics && "failureStage" in result.diagnostics)
+          ? result.httpStatus
+          : undefined;
+      lastBatchOverloaded = providerStatus === 503;
       if (!result.success) {
-        if (result.httpStatus === 429 && !(result.diagnostics && "failureStage" in result.diagnostics)) {
+        if (providerStatus === 429) {
           await editError(
             "genai.stream.rate_limit_title",
             localizer(locale, "commands.expressions.initialize.rate_limited_description", {
@@ -442,6 +448,7 @@ export async function execute(
           );
           return;
         }
+        if (providerStatus !== undefined) continue;
         log.error("LLM structured output failed", new Error(result.error), {
           errorType: "LLMStructuredOutputError",
           metadata: {
@@ -495,6 +502,13 @@ export async function execute(
     const totalProcessed = classifiedEmojiIds.size + classifiedStickerIds.size;
 
     if (totalProcessed === 0) {
+      if (lastBatchOverloaded) {
+        await editError(
+          "genai.stream.provider_overloaded_title",
+          localizer(locale, "genai.stream.provider_overloaded_description"),
+        );
+        return;
+      }
       await interaction.editReply({
         embeds: [
           {

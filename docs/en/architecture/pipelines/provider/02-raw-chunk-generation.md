@@ -95,7 +95,8 @@ can use for unsupported input. The classifier and adapter options own the exact 
 When a custom Chat Completions endpoint rejects reasoning with function tools, the adapter retries with
 `reasoning_effort: "none"`. If that request succeeds with tools still present, later requests
 that include tools send the same override, even on `Auto`. Tool-free requests keep the configured
-thinking level.
+thinking level. If the endpoint lists the effort values it accepts, the adapter retries without
+`reasoning_effort` for that request. Other levels can still work, so the cache keeps no exclusion.
 
 ## Stream commitment and failures
 <!-- anchor: stream-commitment-and-failures -->

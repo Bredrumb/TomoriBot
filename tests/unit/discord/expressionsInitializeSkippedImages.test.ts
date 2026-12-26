@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, expect, it, spyOn } from "bun:test";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import { type ChatInputCommandInteraction, type Client, REST, StickerFormatType } from "discord.js";
 import { execute } from "@/commands/expressions/initialize";
 import {
@@ -9,6 +10,7 @@ import {
   serverStickerSchema,
 } from "@/types/db/schema";
 import * as custom from "@/providers/custom/customOpenAICompatibleUtils";
+import * as google from "@/providers/google/googleStructuredOutput";
 import * as imageProcessor from "@/utils/image/imageProcessor";
 import { localizedCopy } from "../../helpers/localeCases";
 import * as featureExecutors from "@/providers/utils/providerFeatureExecutors";
@@ -133,6 +135,46 @@ it("stops a rate-limited custom batch after one request and reports progress ins
       },
     ],
   });
+});
+
+it.each([429, 503])("reports Google HTTP %i once per failed expression request", async (status) => {
+  const state = createPersona({
+    llm: createLlmRow({ llm_provider: "google", llm_codename: "gemini-3.5-flash-lite", supports_structoutput: true }),
+  });
+  const emoji = serverEmojiSchema.parse({
+    server_id: state.server_id,
+    emoji_disc_id: "123456789012345678",
+    emoji_name: "Juno",
+  });
+  mockInitializationEnvironment([emoji], [], state);
+  using _image = spyOn(imageProcessor, "fetchAndOptimizeImage").mockResolvedValue({
+    mimeType: "image/png",
+    data: "Zml4dHVyZQ==",
+  });
+  const client = new GoogleGenAI({ apiKey: "fixture-key" });
+  const call = google.callGoogleStructuredJSON;
+  using _google = spyOn(google, "callGoogleStructuredJSON").mockImplementation((request, schema, validator) =>
+    call(request, schema, validator, client),
+  );
+  using generate = spyOn(client.models, "generateContent").mockRejectedValue(
+    new ApiError({ status, message: "upstream detail fixture-key" }),
+  );
+  using write = spyOn(serverRepository, "initializeExpressions");
+  using metric = spyOn(log, "metric").mockImplementation(() => {});
+  const calls = await runInitialization();
+
+  expect(write).not.toHaveBeenCalled();
+  expect(JSON.stringify(calls)).not.toContain("upstream detail");
+  if (status === 429) {
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(log.error).not.toHaveBeenCalled();
+    expect(metric).toHaveBeenCalledWith("provider_failure", expect.objectContaining({ status }));
+  } else {
+    expect(generate.mock.calls.length).toBeGreaterThan(1);
+    expect(log.error).toHaveBeenCalledTimes(generate.mock.calls.length);
+  }
+  const titleKey = status === 429 ? "genai.stream.rate_limit_title" : "genai.stream.provider_overloaded_title";
+  expect(calls.at(-1)?.args[0]).toMatchObject({ embeds: [{ title: localizedCopy("en-US", titleKey) }] });
 });
 
 it("initializes available expressions without allowing model results to write skipped images", async () => {
