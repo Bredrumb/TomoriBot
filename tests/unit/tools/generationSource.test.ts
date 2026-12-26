@@ -184,7 +184,11 @@ it.each([
   [
     "jail",
     "arrest",
-    ["police badge, hands up", "police hat, pointing, prison cell", "holding key, behind bars"],
+    [
+      ["outdoors, sidewalk", "holding badge", "hands up, open hands"],
+      ["police car, facing another", "holding another's wrist", "handcuffs, cuffed"],
+      ["prison cell, from side", "holding key, locking", "in cell, behind bars, holding bars"],
+    ],
     [
       ["frown, raised eyebrow", "pout"],
       ["smug", "surprised, open mouth"],
@@ -194,7 +198,7 @@ it.each([
   [
     "pardon",
     "unlocking",
-    ["prison cell, opening door", "holding key, handcuffs", "padlock, cage, confetti"],
+    [["prison cell, opening door"], ["holding key, handcuffs"], ["padlock, cage, confetti"]],
     [
       ["smile", "smile, closed eyes"],
       ["one eye closed, grin", "laughing, closed eyes"],
@@ -209,7 +213,7 @@ it.each([
   const random = spyOn(Math, "random");
   const scenes = new Set<string>();
   const faces = new Set<string>();
-  for (const [sceneIndex, detail] of details.entries()) {
+  for (const [sceneIndex, [detail, actorTags, targetTags]] of details.entries()) {
     for (const [faceIndex, [first, second]] of expressions.entries()) {
       for (const model of [undefined, novelai.name]) {
         random.mockReturnValueOnce((sceneIndex + 0.5) / 3).mockReturnValue((faceIndex + 0.5) / 3);
@@ -218,18 +222,53 @@ it.each([
       const index = sceneIndex * 3 + faceIndex;
       const [scene, actorLine, targetLine] = generateStandard.mock.calls[index][0].prompt.split("\n");
       expect(scene).toMatch(/^Character 1 .*Character 2/);
+      if (action === "jail") {
+        expect(scene).toMatch(/^Character 1 .*police uniform.*Character 2/);
+        if (sceneIndex === 2) expect(scene).toMatch(/outside.*Character 2.*inside/);
+        else expect(scene).not.toMatch(/cell|bars|jail|prison/);
+      }
       expect(actorLine).toStartWith("Character 1: 1girl, red hair, ");
       expect(targetLine).toStartWith("Character 2: 1boy, green hair, ");
       scenes.add(scene);
       faces.add(`${actorLine}\n${targetLine}`);
       const [nai] = generate.mock.calls[index];
       expect(nai.prompt).toContain(`1girl, 1boy, ${tag}, ${detail}, ${scene}`);
-      expect(nai.characters?.[0].prompt).toBe(`girl, red hair, ${first}, source#${tag}`);
-      expect(nai.characters?.[1].prompt).toBe(`boy, green hair, ${second}, target#${tag}`);
+      const uniform =
+        action === "jail"
+          ? "police uniform, police hat, police badge, blue shirt, collared shirt, black necktie, shoulder boards"
+          : undefined;
+      expect(nai.characters?.[0].prompt).toBe(
+        ["girl, red hair", uniform, actorTags, first, `source#${tag}`].filter(Boolean).join(", "),
+      );
+      expect(nai.characters?.[1].prompt).toBe(
+        ["boy, green hair", targetTags, second, `target#${tag}`].filter(Boolean).join(", "),
+      );
     }
   }
   expect(scenes.size).toBe(3);
   expect(faces.size).toBe(3);
+});
+
+it("keeps a faceless officer in uniform and puts only the target behind bars", async () => {
+  const { context, generateStandard, generate, novelai } = createGenerationFixture();
+  context.tomoriState.config.image_default_positive_tags = [];
+  const actor = createUserRow({ privacy_level: PrivacyLevel.FULL, physical_appearance_tags: ["red hair"] });
+  const target = createPersona({ persona_id: 2 });
+  const options = { actor, target, action: "jail" } as const;
+  spyOn(Math, "random").mockReturnValue(0.95);
+  expect((await illustrateInteraction(context, options))?.standIn).toBe("both");
+  const [scene, officer, prisoner] = generateStandard.mock.calls[0][0].prompt.split("\n");
+  expect(scene).toMatch(/^Character 1 .*police uniform/);
+  expect(officer).toBe("Character 1: faceless, androgynous");
+  expect(prisoner).toBe("Character 2: faceless, androgynous, grey jacket, black pants");
+  await illustrateInteraction(context, { ...options, model: novelai.name });
+  const [first, second] = generate.mock.calls[0][0].characters ?? [];
+  expect(first.prompt).toStartWith("faceless, androgynous, police uniform, police hat");
+  expect(first.prompt).toEndWith("holding key, locking, source#arrest");
+  expect(first.prompt).not.toMatch(/red hair|grey jacket|behind bars|one eye closed/);
+  expect(second.prompt).toBe(
+    "faceless, androgynous, grey jacket, black pants, in cell, behind bars, holding bars, target#arrest",
+  );
 });
 
 it("can vary both expressions independently of a squeeze pose", async () => {

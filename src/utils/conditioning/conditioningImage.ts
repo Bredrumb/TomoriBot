@@ -31,17 +31,34 @@ type Choices<T> = readonly [T, T, ...T[]];
 
 interface Gesture {
   tag: string;
-  scenes: Choices<[description: string, tags: string]>;
+  actorOutfit?: { text: string; tags: string };
+  scenes: Choices<[description: string, tags: string, characterTags?: [actor: string, target: string]]>;
   expressions: Choices<[actor: Expression, target: Expression]>;
 }
 
 const gestures: Record<ConditioningActionKey, Gesture> = {
   jail: {
     tag: "arrest",
+    actorOutfit: {
+      text: "in a police uniform with a peaked cap, blue collared shirt and black tie",
+      tags: "police uniform, police hat, police badge, blue shirt, collared shirt, black necktie, shoulder boards",
+    },
     scenes: [
-      ["flashing a police badge as Character 2 puts both hands up in a mock arrest", "police badge, hands up"],
-      ["wearing a police hat and pointing Character 2 into a cartoon jail cell", "police hat, pointing, prison cell"],
-      ["turning a key to lock Character 2 behind the bars of a toy jail", "holding key, behind bars"],
+      [
+        "flashes a badge on a sunny sidewalk. Character 2 raises both hands in mock surrender",
+        "outdoors, sidewalk",
+        ["holding badge", "hands up, open hands"],
+      ],
+      [
+        "holds Character 2's wrist beside a parked police car. A single pair of toy handcuffs joins Character 2's wrists in front",
+        "police car, facing another",
+        ["holding another's wrist", "handcuffs, cuffed"],
+      ],
+      [
+        "stands outside the cell on the left, turning a key in the lock. Character 2 is alone inside the cell on the right, gripping the bars",
+        "prison cell, from side",
+        ["holding key, locking", "in cell, behind bars, holding bars"],
+      ],
     ],
     expressions: [
       ["stern", "pout"],
@@ -233,7 +250,7 @@ async function appearance(subject: TomoriState | UserRow | string, context: Tool
     tags,
     sheet,
     subjectTag,
-    standIn: `${standIn}, grey jacket, black pants`,
+    standIn,
     kind: persona ? ("persona" as const) : ("user" as const),
   };
 }
@@ -263,9 +280,10 @@ export async function illustrateInteraction(
     const characters = await Promise.all([appearance(actor, context), appearance(target, context)]);
     const standIns = new Set<"user" | "persona">();
     const gesture = gestures[action];
-    const [description, details] = pick(gesture.scenes);
+    const [description, details, characterTags] = pick(gesture.scenes);
     const faces = pick(gesture.expressions);
-    const scene = `Character 1 ${description}${action === "feed" && food ? ` ${food}` : ""}`;
+    const outfit = gesture.actorOutfit ? ` ${gesture.actorOutfit.text}` : "";
+    const scene = `Character 1${outfit} ${description}${action === "feed" && food ? ` ${food}` : ""}`;
     const generated = await new GenerateImageTool().generate(
       {
         model,
@@ -286,14 +304,23 @@ export async function illustrateInteraction(
               }
               if (index >= 0) identity = [`use image ${index + 1}`, tags].filter(Boolean).join(", ");
             }
+            const uniform = position === 0 ? gesture.actorOutfit : undefined;
             if (!identity) {
               standIns.add(kind);
-              return structured && subjectTag ? `${subjectTag}, ${standIn}` : standIn;
+              identity = [structured && subjectTag, standIn, !uniform && "grey jacket, black pants"]
+                .filter(Boolean)
+                .join(", ");
             }
             if (structured) identity = identity.replace(subjectTagPattern, "$1$2");
-            if (/\bfaceless\b/i.test(identity)) return identity;
-            const expression = expressions[faces[position]];
-            return `${identity}, ${nai ? expression.tags : expression.text}`;
+            const expression = /\bfaceless\b/i.test(identity) ? undefined : expressions[faces[position]];
+            return [
+              identity,
+              nai && uniform?.tags,
+              nai && characterTags?.[position],
+              nai ? expression?.tags : expression?.text,
+            ]
+              .filter(Boolean)
+              .join(", ");
           });
           if (structured) {
             const [actorTag, targetTag] = characters.map(({ subjectTag }) => subjectTag);
