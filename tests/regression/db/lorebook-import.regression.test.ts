@@ -15,6 +15,7 @@ import {
   serverMemoryRepository,
 } from "@/utils/db/repositories";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
+import { signLineageProof } from "@/utils/persona/lineageProof";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
 import { buildMemoryImportMappings } from "@/utils/discord/interactions/transferRoutes";
 import { cleanupFixtures, FIXTURE_IDS, insertFixtures, type FixtureRefs } from "./setup/fixtures";
@@ -301,6 +302,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("lorebook migration and transfer", () => {
         tomori_nickname: "Juno",
         trigger_words: ["juno"],
         persona_lineage_id: refs.personaLineageId + 99,
+        lineage_proof: signLineageProof(refs.personaLineageId + 99),
         lorebook_entries: [lore()],
       }),
       identityMode: "preserve" as const,

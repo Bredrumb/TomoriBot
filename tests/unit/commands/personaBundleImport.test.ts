@@ -57,12 +57,13 @@ describe("persona bundle import command", () => {
       customExpressions: [],
     });
     const response = spyOn(download, "safeDownload").mockResolvedValue({ success: true, buffer: zip });
-    const load = spyOn(personaRepository, "loadAllForServer").mockResolvedValue([main, alter]);
+    const load = spyOn(personaRepository, "loadAllForServer");
     const list = spyOn(personaSpriteRepository, "listForPersona").mockResolvedValue([]);
     const match = spyOn(presetRepository, "findMatchingOfficialPresetForImport").mockResolvedValue(null);
     const mainImport = spyOn(presetRepository, "importPresetData").mockResolvedValue({
       success: true,
       mainPersonaIsPointer: false,
+      lineageOutcome: "not_carried",
       itemsImported: { nickname: "Juno", attributeCount: 0, dialogueCount: 0 },
     });
     const alterPreset = spyOn(alterImport, "importAlterPreset").mockResolvedValue({
@@ -71,7 +72,7 @@ describe("persona bundle import command", () => {
       nickname: "Juno",
       triggers: ["juno"],
       skippedTriggers: [],
-      reusedLineage: true,
+      lineageOutcome: "kept",
       usedMainAvatarFallback: false,
       mainPersonaNickname: "Mirri",
       fallbackAvatarDisplayUrl: null,
@@ -107,6 +108,7 @@ describe("persona bundle import command", () => {
       Object.assign(interaction.options, {
         getAttachment: () => ({ name: "persona.zip", url: "https://cdn.example.com/persona.zip", size: zip.length }),
       });
+      load.mockResolvedValue(type === "alter" ? [main, alter] : [main]);
       restore.mockClear();
       mainImport.mockClear();
       alterPreset.mockClear();
@@ -128,6 +130,11 @@ describe("persona bundle import command", () => {
         expect(restore.mock.calls[0]?.[0].persona.persona_id).toBe(type.startsWith("main") ? 7 : 8);
         expect(restore.mock.calls[0]?.[0].bundle.avatar).toBeInstanceOf(Buffer);
         if (type.startsWith("main")) {
+          if (type === "main") {
+            expect(posted[0]?.embeds[0]?.data.description).toContain(
+              localizedCopy("en-US", "commands.persona.import.summary_memories_not_carried"),
+            );
+          }
           expect(mainImport.mock.calls[0]?.[3]).toBe("bundle");
           expect(mainImport.mock.calls[0]?.[1].char_ref_url).toBe(main.char_ref_url);
           expect(restore.mock.calls[0]?.[0].previousCharRef).toBe(main.char_ref_url);

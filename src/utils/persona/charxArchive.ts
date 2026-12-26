@@ -1,6 +1,7 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { z } from "zod";
 import { log } from "@/utils/misc/logger";
+import { loadBoundedZip, readBoundedZipFile, zipRecordAllowance, ZipRecordLimitError } from "@/utils/zip/boundedZip";
 import { getDeclaredUncompressedSize, resolveZipEntryFile } from "@/utils/zip/zipEntryGuards";
 
 const CHARX_CARD_NAME = "card.json";
@@ -57,10 +58,10 @@ const charxAssetSchema = z
 export async function readCharxCard(charxBuffer: Buffer, limits: CharxReadLimits): Promise<CharxReadResult> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(charxBuffer);
+    zip = await loadBoundedZip(charxBuffer, zipRecordAllowance(limits.maxAssets));
   } catch (error) {
     log.warn("Failed to load .charx archive zip", error);
-    return { ok: false, reason: "invalid_zip" };
+    return { ok: false, reason: error instanceof ZipRecordLimitError ? "assets_too_large" : "invalid_zip" };
   }
 
   // Resolved by exact path first, so a `card.json` buried in the asset tree
@@ -76,11 +77,9 @@ export async function readCharxCard(charxBuffer: Buffer, limits: CharxReadLimits
     return { ok: false, reason: "card_too_large" };
   }
 
-  let cardText: string;
   let cardJson: unknown;
   try {
-    cardText = await cardFile.async("string");
-    cardJson = JSON.parse(cardText);
+    cardJson = JSON.parse((await readBoundedZipFile(cardFile, limits.maxCardBytes)).toString("utf8"));
   } catch (error) {
     log.warn("Failed to parse .charx card.json", error);
     return { ok: false, reason: "invalid_card" };
@@ -94,11 +93,6 @@ export async function readCharxCard(charxBuffer: Buffer, limits: CharxReadLimits
   const declaredSpec = envelope.data.spec;
   if (declaredSpec !== undefined && !declaredSpec.toLowerCase().startsWith(CHARX_SPEC_PREFIX)) {
     return { ok: false, reason: "not_character_card" };
-  }
-
-  // Measure raw decompressed bytes because JSON re-serialization drops whitespace and jszip ignores missing sizes.
-  if (Buffer.byteLength(cardText, "utf8") > limits.maxCardBytes) {
-    return { ok: false, reason: "card_too_large" };
   }
 
   const assets = inspectDeclaredAssets(zip, cardJson, limits);

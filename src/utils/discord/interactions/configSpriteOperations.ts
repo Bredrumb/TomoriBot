@@ -33,6 +33,7 @@ import {
 
 const ARCHIVE_DOWNLOAD_TIMEOUT_MS = 30_000;
 const MAX_ARCHIVE_BYTES = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
+const MAX_EXPANDED_ARCHIVE_BYTES = 5 * MAX_ARCHIVE_BYTES;
 const MAX_IMAGE_BYTES = PERSONA_LIMITS.MAX_AVATAR_SIZE_MB * 1024 * 1024;
 
 type SpriteNameFailure = { status: "invalid-name"; reason: "empty" | "too_long" | "invalid_chars" };
@@ -320,7 +321,7 @@ export const configSpriteOperations: ConfigSpriteOperations = {
     const archive = await readSpriteArchive(download.buffer, {
       maxEntries: PERSONA_SPRITE_LIMITS.MAX_PER_PERSONA,
       maxFileBytes: MAX_IMAGE_BYTES,
-      maxTotalBytes: PERSONA_SPRITE_LIMITS.MAX_PER_PERSONA * MAX_IMAGE_BYTES,
+      maxTotalBytes: MAX_EXPANDED_ARCHIVE_BYTES,
     });
     if (!archive.ok) return { status: "invalid-archive", reason: archive.reason };
 
