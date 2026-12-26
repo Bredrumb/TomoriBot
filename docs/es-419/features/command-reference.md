@@ -11,7 +11,7 @@ sidebar:
 
 Todos los comandos de barra que TomoriBot tiene registrados actualmente, generados a partir de los mismos constructores de comandos y descripciones en español que se usan para el registro en Discord (las descripciones sin traducir aparecen en inglés).
 
-Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **97**.
+Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **99**.
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Castígame con interacciones juguetonas.
 |---|---|
 | `/punish bite` | ¡Dame una mordida juguetona! |
 | `/punish bonk` | ¡Dame un golpecito en la cabeza! |
+| `/punish jail` | Simula un arresto. Con el permiso Gestionar servidor puedes silenciar a una persona por horas. |
 | `/punish pinch` | ¡Dame un pellizco! |
 | `/punish spank` | ¡Dame una nalgada juguetona! |
 | `/punish squeeze` | ¡Dame un apachurrón! |
@@ -330,6 +331,7 @@ Recompénsame con interacciones divertidas.
 | `/reward headpat` | ¡Dame unas caricias en la cabeza! |
 | `/reward hug` | ¡Dame un abrazo! |
 | `/reward kiss` | ¡Dame un beso! |
+| `/reward pardon` | Indulta en broma a un miembro. Con Gestionar servidor puedes liberar a una persona antes de tiempo. |
 | `/reward tickle` | ¡Hazme cosquillas! |
 
 ## `/roll`

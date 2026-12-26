@@ -87,7 +87,7 @@ import {
   type VoiceBackendKey,
 } from "@/utils/speech/voiceMessageSynthesis";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
-import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { filterPersonasForTrigger, isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
 import { localizer } from "@/utils/text/localizer";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
@@ -193,7 +193,10 @@ function resolvePersonaForInvocation(input: {
     };
   }
 
-  if (!isPersonaAllowedForTrigger(input.whitelistStatus, input.personalSpotlightStatus, mainPersona.persona_id)) {
+  if (
+    isPersonaJailed(mainPersona) ||
+    !isPersonaAllowedForTrigger(input.whitelistStatus, input.personalSpotlightStatus, mainPersona.persona_id)
+  ) {
     return { ok: false, failure: unavailable };
   }
 
@@ -397,7 +400,7 @@ export async function execute(
     ? await getCachedPersonalSpotlightStatus(mainPersona.server_id, userData.user_id, parentChannelId ?? channel.id)
     : null;
   const availablePersonas = filterPersonasForTrigger(allPersonas, whitelistStatus, personalSpotlightStatus).filter(
-    (persona) => typeof persona.persona_id === "number",
+    (persona) => typeof persona.persona_id === "number" && !isPersonaJailed(persona),
   );
 
   const personaResolution = resolvePersonaForInvocation({
@@ -632,7 +635,7 @@ export async function execute(
 
   const selectedSourceId = modalResult.values?.[VOICE_MESSAGE_SOURCE_INPUT_ID] ?? defaultSource?.id;
   const freshPersona = (await personaRepository.loadAllForServer(serverDiscId)).find(
-    (entry) => entry.persona_id === persona.persona_id,
+    (entry) => entry.persona_id === persona.persona_id && !isPersonaJailed(entry),
   );
   let freshTargets: Awaited<ReturnType<typeof resolveSpeechTargets>>;
   try {

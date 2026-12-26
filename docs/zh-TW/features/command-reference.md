@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使用的同一批指令建構器與繁體中文說明產生的（尚未翻譯的說明會以英文顯示）。
 
-頂層指令群組：**47**。可執行的斜線指令：**97**。
+頂層指令群組：**47**。可執行的斜線指令：**99**。
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Find and remove channel and persona overrides for this server.
 |---|---|
 | `/punish bite` | 咬我一口！ |
 | `/punish bonk` | 敲我的頭一下！ |
+| `/punish jail` | 來玩逮捕遊戲！伺服器管理員可以指定時數，暫時禁止人格發言。 |
 | `/punish pinch` | 捏我一下！ |
 | `/punish spank` | 打我一下屁股！ |
 | `/punish squeeze` | 緊抱我一下！ |
@@ -330,6 +331,7 @@ Find and remove channel and persona overrides for this server.
 | `/reward headpat` | 摸摸我的頭！ |
 | `/reward hug` | 給我一個擁抱！ |
 | `/reward kiss` | 親我一下！ |
+| `/reward pardon` | 假裝特赦一位成員。伺服器管理員可以提前釋放正在坐牢的人格。 |
 | `/reward tickle` | 搔我癢！ |
 
 ## `/roll`

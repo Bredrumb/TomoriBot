@@ -1,6 +1,26 @@
 export default {
   reward: {
     description: `Recompénsame con interacciones divertidas.`,
+    pardon: {
+      description:
+        "Indulta en broma a un miembro. Con Gestionar servidor puedes liberar a una persona antes de tiempo.",
+      persona_description: "Elige a la persona que quieres sacar de la cárcel.",
+      user_description: "Indulta en broma a un miembro sin cambiar sus permisos.",
+      generate_image_description:
+        "Ilustra la interacción con un modelo disponible y tu cuota de generación de imágenes.",
+      style_snippet_description: "Elige un estilo guardado por nombre o propósito. Requiere generate_image.",
+      reason_description: "¿Qué hice para merecer el indulto?",
+      embed_title: "🔓 ¡Por fin libre!",
+      embed_title_playful: "🗝️ ¡En libertad por buena conducta!",
+      embed_title_extra: "📜 ¡Indulto concedido!",
+      embed_description: "{user} sacó a {bot} de la cárcel.",
+      embed_description_with_reason: "{user} sacó a {bot} de la cárcel: *{reason}*",
+      ignored_description: "{bot} ignora la llave y vuelve a contar los barrotes.",
+      history_label: "Indulto",
+      history_label_plural: "Indultos",
+      free_title: "Ya está en libertad",
+      free_description: "{bot} no está en la cárcel.",
+    },
     headpat: {
       description: `¡Dame unas caricias en la cabeza!`,
       persona_description: `Selecciona la persona objetivo.`,

@@ -1692,6 +1692,7 @@ export type RandomTriggerRow = z.infer<typeof randomTriggerSchema>;
 
 export type TomoriState = TomoriRow &
   PersonaScopedConfigState & {
+    jailed_until?: Date | null;
     config: AssembledServerConfig;
     llm: LlmRow;
     trigger_words: string[];
@@ -1715,6 +1716,7 @@ export type TomoriState = TomoriRow &
   };
 
 export const tomoriStateSchema = tomoriSchema.merge(personaScopedConfigStateSchema).extend({
+  jailed_until: z.date().nullish(),
   config: assembledServerConfigSchema,
   llm: llmSchema,
   trigger_words: z.array(z.string()).default([]),

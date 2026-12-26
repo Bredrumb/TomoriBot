@@ -77,12 +77,12 @@ and preset-art seeding check that predicate before shared side effects. These ch
 durable exactly-once execution across a crash or primary handover.
 
 Every process still loads local tools, locales, models, command routes, and monitors. Reminders,
-random triggers, Natural Nudges, presence history, development MCP eager-connect, and preset avatar
+persona releases, random triggers, Natural Nudges, presence history, development MCP eager-connect, and preset avatar
 fan-out select owned guilds. Scheduled continuations carry cancellation through awaited work and
 check again before dispatch or consuming a schedule. Delivered reminders, random triggers, and Natural Nudges can settle during graceful drain while their captured owner epoch remains valid. A process-local wake signal accelerates local
 changes; periodic reconciliation discovers changes written by a peer.
 
-A coordinator cycle only dispatches. Due reminders and random triggers go into one lane per server
+A coordinator cycle only dispatches. Due reminders, persona releases and random triggers go into one lane per server
 (`src/timers/scheduledWorkLanes.ts`), which runs that server's items one at a time in due order, and
 at most `MAX_SCHEDULED_WORK_LANES` lanes run at once. The cycle returns without waiting, so one
 server's slow turn never delays another server's scheduled work. Next-wake reads skip servers with a

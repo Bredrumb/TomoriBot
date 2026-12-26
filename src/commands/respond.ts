@@ -21,7 +21,7 @@ import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotligh
 import { getCachedActiveBlocksForUser } from "@/utils/cache/personaUserBlockCache";
 import { normalizeMessageFetchLimit } from "@/utils/discord/messageFetchLimit";
 import { resolveFallbackPersona } from "@/utils/discord/personaTurnDetectionResolver";
-import { filterPersonasForTrigger } from "@/utils/persona/personaAccess";
+import { filterPersonasForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
 import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
 import { CooldownType } from "@/types/db/schema";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
@@ -321,6 +321,19 @@ export async function executeManualResponse(
       descriptionKey: "general.errors.unknown_error_description",
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  if (selectedPersona.jailed_until && isPersonaJailed(selectedPersona)) {
+    await replyInfoEmbed(interaction, locale, {
+      titleKey: "commands.respond.jailed_title",
+      descriptionKey: "commands.respond.jailed_description",
+      descriptionVars: {
+        bot: selectedPersona.persona_nickname,
+        time: `<t:${Math.floor(selectedPersona.jailed_until.getTime() / 1000)}:R>`,
+      },
+      color: ColorCode.WARN,
     });
     return;
   }

@@ -180,6 +180,58 @@ it.each([
   expect(scenes.size).toBeGreaterThan(1);
 });
 
+it.each([
+  [
+    "jail",
+    "arrest",
+    ["police badge, hands up", "police hat, pointing, prison cell", "holding key, behind bars"],
+    [
+      ["frown, raised eyebrow", "pout"],
+      ["smug", "surprised, open mouth"],
+      ["one eye closed, grin", "laughing, one eye closed"],
+    ],
+  ],
+  [
+    "pardon",
+    "unlocking",
+    ["prison cell, opening door", "holding key, handcuffs", "padlock, cage, confetti"],
+    [
+      ["smile", "smile, closed eyes"],
+      ["one eye closed, grin", "laughing, closed eyes"],
+      ["grin", "surprised, open mouth"],
+    ],
+  ],
+] as const)("keeps the actor and target in order across all nine %s combinations", async (action, tag, details, expressions) => {
+  const { context, generateStandard, generate, novelai } = createGenerationFixture();
+  context.tomoriState.config.image_default_positive_tags = [];
+  const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["1girl", "red hair"] });
+  const target = createPersona({ persona_id: 2, physical_appearance_tags: ["1boy", "green hair"] });
+  const random = spyOn(Math, "random");
+  const scenes = new Set<string>();
+  const faces = new Set<string>();
+  for (const [sceneIndex, detail] of details.entries()) {
+    for (const [faceIndex, [first, second]] of expressions.entries()) {
+      for (const model of [undefined, novelai.name]) {
+        random.mockReturnValueOnce((sceneIndex + 0.5) / 3).mockReturnValue((faceIndex + 0.5) / 3);
+        await illustrateInteraction(context, { actor, target, action, model });
+      }
+      const index = sceneIndex * 3 + faceIndex;
+      const [scene, actorLine, targetLine] = generateStandard.mock.calls[index][0].prompt.split("\n");
+      expect(scene).toMatch(/^Character 1 .*Character 2/);
+      expect(actorLine).toStartWith("Character 1: 1girl, red hair, ");
+      expect(targetLine).toStartWith("Character 2: 1boy, green hair, ");
+      scenes.add(scene);
+      faces.add(`${actorLine}\n${targetLine}`);
+      const [nai] = generate.mock.calls[index];
+      expect(nai.prompt).toContain(`1girl, 1boy, ${tag}, ${detail}, ${scene}`);
+      expect(nai.characters?.[0].prompt).toBe(`girl, red hair, ${first}, source#${tag}`);
+      expect(nai.characters?.[1].prompt).toBe(`boy, green hair, ${second}, target#${tag}`);
+    }
+  }
+  expect(scenes.size).toBe(3);
+  expect(faces.size).toBe(3);
+});
+
 it("can vary both expressions independently of a squeeze pose", async () => {
   const { context, generate, novelai } = createGenerationFixture();
   const actor = createPersona({ persona_id: 1, physical_appearance_tags: ["girl", "red hair"] });

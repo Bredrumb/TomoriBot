@@ -72,8 +72,9 @@ She then can't create, change, or delete schedules in chat. Existing schedules k
 
 Each time a schedule you created runs on the server's AI model, it uses one of your text replies
 from the server's [quota](/features/setup-administration/server-moderation/#cost-control-quotas).
-When your quota is used up, a reminder still arrives as a plain message without AI, and a task
-posts a notice that pings you instead of running. Its next occurrence keeps its usual time.
+When your quota is used up or the scheduled persona is in jail, a reminder still arrives as a
+plain message without AI, and a task posts a notice that pings you instead of running.
+Its next occurrence keeps its usual time.
 
 If a moderator blacklists you, your schedules pause silently: recurring ones skip their runs and
 resume if the blacklist is lifted, and one-time ones that come due are dropped.

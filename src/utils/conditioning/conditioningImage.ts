@@ -35,6 +35,32 @@ interface Gesture {
 }
 
 const gestures: Record<ConditioningActionKey, Gesture> = {
+  jail: {
+    tag: "arrest",
+    scenes: [
+      ["flashing a police badge as Character 2 puts both hands up in a mock arrest", "police badge, hands up"],
+      ["wearing a police hat and pointing Character 2 into a cartoon jail cell", "police hat, pointing, prison cell"],
+      ["turning a key to lock Character 2 behind the bars of a toy jail", "holding key, behind bars"],
+    ],
+    expressions: [
+      ["stern", "pout"],
+      ["smug", "startled"],
+      ["wink", "giggle"],
+    ],
+  },
+  pardon: {
+    tag: "unlocking",
+    scenes: [
+      ["unlocking Character 2's cell and swinging the door wide", "prison cell, opening door"],
+      ["using a tiny key to unlock the toy handcuffs on Character 2's wrists", "holding key, handcuffs"],
+      ["unlocking the padlock on Character 2's oversized birdcage in a shower of confetti", "padlock, cage, confetti"],
+    ],
+    expressions: [
+      ["smile", "content"],
+      ["wink", "laugh"],
+      ["grin", "startled"],
+    ],
+  },
   headpat: {
     tag: "headpat",
     scenes: [

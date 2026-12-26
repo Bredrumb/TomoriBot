@@ -6,6 +6,7 @@ import {
   getOrCreateChannelLockEntry,
   queueFollowUpForLockedTurn,
   setActiveChannelTurnState,
+  stopPersonaTurns,
 } from "@/utils/chat/channelQueue";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
@@ -18,6 +19,26 @@ const USER_ID = "follow-up-author";
 afterEach(() => {
   channelLocks.delete(CHANNEL_ID);
   StreamOrchestrator.clearStopRequest(CHANNEL_ID);
+});
+
+it("stops the jailed speaker's active turn while leaving other identities alone", () => {
+  const entry = getOrCreateChannelLockEntry(CHANNEL_ID, "follow-up-guild");
+  acquireChannelLockForTurn(entry, {
+    messageId: "reply",
+    userDiscId: USER_ID,
+    isPersonaJob: false,
+    selectedPersonaId: 1,
+    isCommandTriggered: false,
+  });
+  const signal = entry.activeTurnAbortController?.signal;
+  stopPersonaTurns("other-guild", 1);
+  stopPersonaTurns("follow-up-guild", 2);
+  setActiveChannelTurnState(entry, { activePersonaId: 1, isUserImpersonation: true, followUpEligible: false });
+  stopPersonaTurns("follow-up-guild", 1);
+  expect(signal?.aborted).toBe(false);
+  setActiveChannelTurnState(entry, { activePersonaId: 1, followUpEligible: false });
+  stopPersonaTurns("follow-up-guild", 1);
+  expect(signal?.aborted).toBe(true);
 });
 
 describe("follow-up identity", () => {

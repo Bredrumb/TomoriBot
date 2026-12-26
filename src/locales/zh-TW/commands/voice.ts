@@ -58,6 +58,7 @@ export default {
       caller_privacy:
         "你的隱私等級為「完整」。若要使用語音聊天，請在 `/personal config` > 隱私中選擇「部分」或「無」。",
       persona_missing: "請先在`/config`設定主要人格。",
+      persona_jailed: "這個人格正在坐牢。請改選其他人格，或等出獄後再試。",
       permission_disabled: "請伺服器管理員在`/config` > 外掛 > 可用工具啟用語音訊息和語音聊天。",
       room_restricted: "我無法加入這個語音頻道。請伺服器管理員檢查你的權限。",
       access_unavailable: "我無法確認你的伺服器權限。請稍後再試一次 `/voice join`。",

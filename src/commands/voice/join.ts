@@ -18,6 +18,7 @@ import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/utils/discord/botSendBlock";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
+import { isPersonaJailed } from "@/utils/persona/personaAccess";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { respondWithPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
 import { parsePersonaOptionId, resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
@@ -133,6 +134,7 @@ export async function autocomplete(_client: Client, interaction: AutocompleteInt
     guild.id,
     (persona) =>
       !!persona.persona_id &&
+      !isPersonaJailed(persona) &&
       (!active || isVoicePersona(active, persona)) &&
       (!access.allowedPersonaIds || access.allowedPersonaIds.has(persona.persona_id)),
   );

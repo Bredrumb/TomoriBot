@@ -1,5 +1,23 @@
 export default {
   reward: {
+    pardon: {
+      description: "Pardon a member for fun. Server managers can release a jailed persona early.",
+      persona_description: "Choose a jailed persona to release.",
+      user_description: "Give a member a pretend pardon without changing their permissions.",
+      generate_image_description: "Illustrate this interaction using an available image model and your image quota.",
+      style_snippet_description: "Choose a saved style by name or purpose. Requires generate_image.",
+      reason_description: "What earned me a pardon?",
+      embed_title: "🔓 Free at last!",
+      embed_title_playful: "🗝️ Out on good behavior!",
+      embed_title_extra: "📜 Pardon granted!",
+      embed_description: "{user} let {bot} out of jail.",
+      embed_description_with_reason: "{user} let {bot} out of jail: *{reason}*",
+      ignored_description: "{bot} ignores the key and goes back to counting the bars.",
+      history_label: "Pardon",
+      history_label_plural: "Pardons",
+      free_title: "Already free",
+      free_description: "{bot} isn't in jail.",
+    },
     description: `Reward me with fun interactions.`,
     headpat: {
       description: `Give me a headpat!`,

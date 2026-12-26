@@ -1,5 +1,24 @@
 export default {
   reward: {
+    pardon: {
+      description: "遊びでメンバーに恩赦を与えます。サーバー管理者は刑期の途中でペルソナを釈放できます。",
+      persona_description: "牢屋にいるペルソナから釈放する相手を選んでください。",
+      user_description: "遊びで恩赦を与えるメンバーを選んでください。権限は変わりません。",
+      generate_image_description:
+        "利用可能な画像モデルとあなたの画像生成クォータを使って、このやり取りをイラストにします。",
+      style_snippet_description: "保存済みのスタイルを名前や用途で選びます。generate_imageをオンにしてください。",
+      reason_description: "どうして許してくれるの？",
+      embed_title: "🔓 やっと自由だ！",
+      embed_title_playful: "🗝️ いい子にしてたから釈放！",
+      embed_title_extra: "📜 恩赦が出たよ！",
+      embed_description: "{user}は{bot}を牢屋から出しました。",
+      embed_description_with_reason: "{user}は{bot}を牢屋から出しました：*{reason}*",
+      ignored_description: "{bot}は鍵に目もくれず、また鉄格子の本数を数え始めました。",
+      history_label: "恩赦",
+      history_label_plural: "恩赦",
+      free_title: "すでに自由の身です",
+      free_description: "{bot}は牢屋にいません。",
+    },
     description: `私へのご褒美インタラクション。`,
     headpat: {
       description: `ヘッドパットして応答をトリガーします。`,

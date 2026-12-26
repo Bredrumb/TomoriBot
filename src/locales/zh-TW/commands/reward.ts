@@ -1,6 +1,24 @@
 export default {
   reward: {
     description: `用有趣的互動獎勵我。`,
+    pardon: {
+      description: "假裝特赦一位成員。伺服器管理員可以提前釋放正在坐牢的人格。",
+      persona_description: "選擇要從牢裡放出來的人格。",
+      user_description: "假裝特赦一位成員，不會變更對方的權限。",
+      generate_image_description: "用現有的圖片模型為這次互動配圖，會消耗你的圖片額度。",
+      style_snippet_description: "依名稱或用途選擇已儲存的風格片段。需啟用generate_image。",
+      reason_description: "我做了什麼好事，讓你決定特赦我？",
+      embed_title: "🔓 終於自由了！",
+      embed_title_playful: "🗝️ 表現良好，提前出獄！",
+      embed_title_extra: "📜 准予特赦！",
+      embed_description: "{user} 把 {bot} 從牢裡放了出來。",
+      embed_description_with_reason: "{user} 把 {bot} 從牢裡放了出來：*{reason}*",
+      ignored_description: "{bot} 沒理會那把鑰匙，繼續數牢裡的鐵欄杆。",
+      history_label: "特赦",
+      history_label_plural: "特赦",
+      free_title: "已經自由了",
+      free_description: "{bot} 沒有在坐牢。",
+    },
     headpat: {
       description: `摸摸我的頭！`,
       persona_description: `選擇要指定的人格。`,

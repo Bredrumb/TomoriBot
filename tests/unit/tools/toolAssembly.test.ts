@@ -360,6 +360,8 @@ describe("tool schema assembly", () => {
       })[0].parameters;
     };
     const schema = assemble(models);
+    expect(schema.properties.action.enum).toEqual(expect.arrayContaining(["jail", "pardon"]));
+    expect(schema.properties.hours).toBeUndefined();
     expect(schema.properties.generation_model.enum).toEqual(imageModelAliases(models).slice(1));
     expect(schema.properties.style_snippet.enum).toEqual(["Ink"]);
     expect(schema.properties.sprite).toBeDefined();
@@ -373,6 +375,7 @@ describe("tool schema assembly", () => {
     ]) {
       expect(hidden.properties.generation_model).toBeUndefined();
       expect(hidden.properties.style_snippet).toBeUndefined();
+      expect(hidden.properties.action.enum).toEqual(expect.arrayContaining(["jail", "pardon"]));
     }
   });
 

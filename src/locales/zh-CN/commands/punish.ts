@@ -1,6 +1,27 @@
 export default {
   punish: {
     description: `用俏皮的互动惩罚我。`,
+    jail: {
+      description: "来场模拟逮捕！服务器管理员还可以设置时长，暂时禁止人格发言。",
+      hours_description: "在整个服务器内将人格禁言 1 到 48 小时。需要管理服务器权限。留空就只是开个玩笑。",
+      persona_description: "选择要关进小黑屋的人格。",
+      user_description: "假装逮捕一名成员。对方仍然可以聊天。",
+      user_hours: "只有人格才能被关禁闭。去掉`hours`就能假装逮捕成员。",
+      generate_image_description: "让可用的图像模型为这次互动配图，会消耗你的图像生成配额。",
+      style_snippet_description: "按名称或用途选择已保存的风格片段。需要开启generate_image。",
+      reason_description: "我这次又犯了什么错？",
+      embed_title: "🔒 直接关进小黑屋！",
+      embed_title_playful: "🚨 被逮住啦！",
+      embed_title_extra: "🔐 把钥匙扔了！",
+      embed_description: "{user} 把 {bot} 关进了小黑屋。",
+      embed_description_with_reason: "{user} 把 {bot} 关进了小黑屋：*{reason}*",
+      ignored_description: "{bot} 挣脱手铐，头也不回地走了。",
+      history_label: "关禁闭",
+      history_label_plural: "关禁闭",
+      footer: "关禁闭 {duration}，可用 /reward pardon 提前释放",
+      duplicate_title: "已经在小黑屋里了",
+      duplicate_description: "{bot} {time} 就能出来了。用`/reward pardon`可以提前释放。",
+    },
     spank: {
       description: `俏皮地打我一下！`,
       persona_description: `选择要互动的人格。`,

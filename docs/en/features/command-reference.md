@@ -11,7 +11,7 @@ sidebar:
 
 Every slash command currently registered by TomoriBot, generated from the same command builders and English locale descriptions used for Discord registration.
 
-Top-level command groups: **47**. Runnable slash commands: **97**.
+Top-level command groups: **47**. Runnable slash commands: **99**.
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Punish me with playful interactions.
 |---|---|
 | `/punish bite` | Give me a playful bite! |
 | `/punish bonk` | Give me a bonk on the head! |
+| `/punish jail` | Make a playful arrest. Server managers can add hours to silence a persona. |
 | `/punish pinch` | Give me a pinch! |
 | `/punish spank` | Give me a playful spank! |
 | `/punish squeeze` | Give me a squeeze! |
@@ -330,6 +331,7 @@ Reward me with fun interactions.
 | `/reward headpat` | Give me a headpat! |
 | `/reward hug` | Give me a hug! |
 | `/reward kiss` | Give me a kiss! |
+| `/reward pardon` | Pardon a member for fun. Server managers can release a jailed persona early. |
 | `/reward tickle` | Tickle me! |
 
 ## `/roll`

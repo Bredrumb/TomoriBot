@@ -1,6 +1,28 @@
 export default {
   punish: {
     description: `Phạt mình bằng các tương tác trêu đùa.`,
+    jail: {
+      description: "Bắt giam cho vui. Người quản lý máy chủ có thể đặt số giờ persona phải im lặng.",
+      hours_description:
+        "Buộc persona im lặng 1 đến 48 giờ trên toàn máy chủ. Cần quyền Quản lý máy chủ. Bỏ qua nếu chỉ đùa.",
+      persona_description: "Chọn persona bạn muốn bắt giam.",
+      user_description: "Giả vờ bắt giam một thành viên. Thành viên đó vẫn có thể trò chuyện.",
+      user_hours: "Chỉ persona mới phải ngồi tù. Bỏ tùy chọn `hours` nếu bạn chỉ muốn trêu.",
+      generate_image_description: "Minh họa tương tác này bằng model tạo ảnh có sẵn và hạn mức tạo ảnh của bạn.",
+      style_snippet_description: "Chọn phong cách đã lưu theo tên hoặc mục đích. Cần bật generate_image.",
+      reason_description: "Lần này mình lại làm gì rồi?",
+      embed_title: "🔒 Vào tù ngay!",
+      embed_title_playful: "🚨 Bắt quả tang nhé!",
+      embed_title_extra: "🔐 Vứt luôn chìa khóa đi!",
+      embed_description: "{user} vừa tống {bot} vào tù.",
+      embed_description_with_reason: "{user} vừa tống {bot} vào tù: *{reason}*",
+      ignored_description: "{bot} rút tay khỏi còng rồi thản nhiên bỏ đi.",
+      history_label: "Bắt giam",
+      history_label_plural: "Lần bắt giam",
+      footer: "Giam trong {duration}. Dùng /reward pardon để thả trước hạn",
+      duplicate_title: "Đang ở tù rồi",
+      duplicate_description: "{bot} sẽ ra tù {time}. Dùng `/reward pardon` để thả trước hạn.",
+    },
     spank: {
       description: `Tét đòn nhẹ mình nào!`,
       persona_description: `Chọn persona để tương tác.`,

@@ -1,5 +1,23 @@
 export default {
   reward: {
+    pardon: {
+      description: "Giả vờ ân xá cho thành viên. Người quản lý máy chủ có thể thả persona trước hạn.",
+      persona_description: "Chọn persona đang bị giam để thả.",
+      user_description: "Giả vờ ân xá cho một thành viên mà không thay đổi quyền của họ.",
+      generate_image_description: "Minh họa tương tác này bằng model tạo ảnh có sẵn và hạn mức tạo ảnh của bạn.",
+      style_snippet_description: "Chọn phong cách đã lưu theo tên hoặc mục đích. Cần bật generate_image.",
+      reason_description: "Mình đã làm gì mà được ân xá vậy?",
+      embed_title: "🔓 Cuối cùng cũng được tự do!",
+      embed_title_playful: "🗝️ Ngoan nên được thả sớm!",
+      embed_title_extra: "📜 Có lệnh ân xá rồi!",
+      embed_description: "{user} vừa thả {bot} ra khỏi tù.",
+      embed_description_with_reason: "{user} vừa thả {bot} ra khỏi tù: *{reason}*",
+      ignored_description: "{bot} phớt lờ chiếc chìa khóa rồi lại ngồi đếm song sắt.",
+      history_label: "Ân xá",
+      history_label_plural: "Lần ân xá",
+      free_title: "Đã tự do rồi",
+      free_description: "{bot} đâu có bị giam.",
+    },
     description: `Thưởng cho mình bằng các tương tác thú vị.`,
     headpat: {
       description: `Xoa đầu mình nào!`,

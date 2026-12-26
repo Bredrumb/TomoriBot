@@ -1,5 +1,23 @@
 export default {
   reward: {
+    pardon: {
+      description: "Perdoe um membro de brincadeira. Com Gerenciar Servidor, solte uma persona antes do fim da pena.",
+      persona_description: "Escolha uma persona presa para soltar.",
+      user_description: "Perdoe um membro de brincadeira sem alterar as permissões dele.",
+      generate_image_description: "Ilustre esta interação com um modelo disponível e sua cota de imagens.",
+      style_snippet_description: "Escolha um estilo salvo pelo nome ou pela finalidade. Requer generate_image.",
+      reason_description: "O que eu fiz para merecer o perdão?",
+      embed_title: "🔓 Finalmente livre!",
+      embed_title_playful: "🗝️ Liberdade por bom comportamento!",
+      embed_title_extra: "📜 Perdão concedido!",
+      embed_description: "{user} tirou {bot} da cadeia.",
+      embed_description_with_reason: "{user} tirou {bot} da cadeia: *{reason}*",
+      ignored_description: "{bot} ignora a chave e volta a contar as barras da cela.",
+      history_label: "Perdão",
+      history_label_plural: "Perdões",
+      free_title: "Já está livre",
+      free_description: "{bot} não está na cadeia.",
+    },
     description: `Recompense-me com interações divertidas.`,
     headpat: {
       description: `Dê-me um cafuné!`,

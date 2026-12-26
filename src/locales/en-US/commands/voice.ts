@@ -62,6 +62,7 @@ export default {
       caller_privacy:
         "Your privacy level is Full. To use Voice Chat, choose Partial or None in `/personal config` > Privacy.",
       persona_missing: "Set up the main persona in `/config`.",
+      persona_jailed: "This persona is in jail. Choose another persona or wait for release.",
       permission_disabled:
         "Ask a server manager to enable Voice Message and Voice Chat in `/config` > Plugins > Available Tools.",
       room_restricted: "I can't join this voice channel. Ask a server manager to check your access.",

@@ -1,6 +1,29 @@
 export default {
   punish: {
     description: `Puna-me com interações lúdicas.`,
+    jail: {
+      description:
+        "Prenda alguém de brincadeira. Com Gerenciar Servidor, defina por quantas horas silenciar a persona.",
+      hours_description:
+        "Silencie a persona no servidor por 1 a 48 horas. Requer Gerenciar Servidor. Omita para brincar.",
+      persona_description: "Escolha uma persona para pôr atrás das grades.",
+      user_description: "Finja que prendeu um membro. Ele ainda pode conversar.",
+      user_hours: "Só personas podem cumprir pena. Remova `hours` para prender alguém de brincadeira.",
+      generate_image_description: "Ilustre esta interação com um modelo disponível e sua cota de imagens.",
+      style_snippet_description: "Escolha um estilo salvo pelo nome ou pela finalidade. Requer generate_image.",
+      reason_description: "O que eu fiz desta vez?",
+      embed_title: "🔒 Direto para a cadeia!",
+      embed_title_playful: "🚨 Flagrante!",
+      embed_title_extra: "🔐 Joguem a chave fora!",
+      embed_description: "{user} colocou {bot} atrás das grades.",
+      embed_description_with_reason: "{user} colocou {bot} atrás das grades: *{reason}*",
+      ignored_description: "{bot} se livra das algemas e vai embora.",
+      history_label: "Pena de prisão",
+      history_label_plural: "Penas de prisão",
+      footer: "Pena de {duration}. Use /reward pardon para soltar a persona mais cedo.",
+      duplicate_title: "Já está na cadeia",
+      duplicate_description: "{bot} sai da cadeia {time}. Use `/reward pardon` para antecipar a soltura.",
+    },
     spank: {
       description: `Dê-me um tapa lúdico!`,
       persona_description: `Selecione a persona como alvo.`,

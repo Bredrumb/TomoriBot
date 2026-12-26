@@ -8301,6 +8301,7 @@ test("server text quota refusal prevents all provider requests and leaves the ro
 
 test.each([
   ["permission_disabled", { persona: createPersona({ config: { voice_message_enabled: false } }) }],
+  ["persona_jailed", { persona: createPersona({ jailed_until: new Date(Date.now() + 3_600_000) }) }],
   ["unsupported_room", { roomType: ChannelType.GuildStageVoice }],
 ] as const)("%s refuses the join before any provider requests", async (issue, options) => {
   const fixture = await voiceJoinFixture(options);

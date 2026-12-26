@@ -56,6 +56,7 @@ export default {
       caller_privacy:
         "Quyền riêng tư của bạn đang ở mức Đầy đủ. Để trò chuyện bằng giọng nói, hãy chọn Một phần hoặc Không trong `/personal config` > Quyền riêng tư.",
       persona_missing: `Hãy thiết lập persona chính trong /config.`,
+      persona_jailed: "Persona này đang ở tù. Hãy chọn persona khác hoặc chờ đến khi được thả.",
       permission_disabled: `Hãy nhờ người quản lý máy chủ bật Tin nhắn thoại và Trò chuyện thoại trong /config > Plugin > Công cụ khả dụng.`,
       room_restricted:
         "Mình không thể tham gia kênh thoại này. Hãy nhờ quản trị viên máy chủ kiểm tra quyền truy cập của bạn.",

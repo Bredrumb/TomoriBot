@@ -1,6 +1,24 @@
 export default {
   reward: {
     description: `用有趣的互动奖励我。`,
+    pardon: {
+      description: "假装赦免一名成员。服务器管理员还可以提前把人格从小黑屋里放出来。",
+      persona_description: "选择要从小黑屋里放出来的人格。",
+      user_description: "假装赦免一名成员，不会更改对方的权限。",
+      generate_image_description: "让可用的图像模型为这次互动配图，会消耗你的图像生成配额。",
+      style_snippet_description: "按名称或用途选择已保存的风格片段。需要开启generate_image。",
+      reason_description: "我做了什么好事，居然能被赦免？",
+      embed_title: "🔓 终于自由啦！",
+      embed_title_playful: "🗝️ 表现良好，提前释放！",
+      embed_title_extra: "📜 准予赦免！",
+      embed_description: "{user} 把 {bot} 从小黑屋里放了出来。",
+      embed_description_with_reason: "{user} 把 {bot} 从小黑屋里放了出来：*{reason}*",
+      ignored_description: "{bot} 没理会那把钥匙，又数起了铁栏杆。",
+      history_label: "赦免",
+      history_label_plural: "赦免",
+      free_title: "已经自由了",
+      free_description: "{bot} 没被关进小黑屋。",
+    },
     headpat: {
       description: `摸摸我的头！`,
       persona_description: `选择要互动的人格。`,

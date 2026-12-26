@@ -16,6 +16,8 @@ import type { ScheduledWorkContext } from "@/timers/scheduledWorkContext";
 import { markTextQuotaRefused, type TextQuotaRefusalReason } from "@/utils/chat/textQuotaState";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
+import { createPersona } from "../../helpers/fixtures";
+import * as voiceReminders from "@/utils/voice/voiceReminders";
 import type { ReminderOccurrence } from "@/utils/text/processors/reminderRepetition";
 import { createScopedModuleMocker, overrideMembers } from "../../helpers/mockSurface";
 
@@ -37,6 +39,7 @@ const deleteReminderByIdMock = mock(async () => true);
 const tomoriChatMock = mock<typeof realTomoriChat.tomoriChat>(async () => "run");
 const ensureDiscordUserMentionMock = mock(async () => {});
 const blacklistedCreators = new Set<string>();
+const cachedPersonas = mock<typeof realTomoriStateCache.getCachedAllPersonas>(async () => []);
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/db/repositories": realRepositories,
@@ -72,7 +75,7 @@ scopedMock.module("@/utils/discord/mentionHelper", () => ({
 
 scopedMock.module("@/utils/cache/tomoriStateCache", () => ({
   ...realTomoriStateCache,
-  getCachedAllPersonas: mock(async () => []),
+  getCachedAllPersonas: cachedPersonas,
 }));
 
 scopedMock.module("@/utils/cache/userCache", () => ({
@@ -746,6 +749,57 @@ describe("ReminderProcessor scheduled task text quota", () => {
       | undefined;
     return { content: payload?.content, title: payload?.embeds?.[0]?.toJSON().title ?? "" };
   }
+
+  it.each([
+    true,
+    false,
+  ])("delivers a jailed persona's schedule without voice or AI (self-task %p)", async (selfReminder) => {
+    const client = makeClient();
+    const channel = await client.channels.fetch();
+    const voice = spyOn(voiceReminders, "tryVoiceReminder").mockResolvedValue(false);
+    const persona = createPersona({ jailed_until: new Date(Date.now() + 3_600_000) });
+    cachedPersonas.mockResolvedValueOnce([persona]);
+    const reminder = makeReminder({
+      persona_id: persona.persona_id,
+      server_disc_id: "guild_001",
+      self_reminder: selfReminder,
+      created_by_user_disc_id: "member_007",
+      repetition_interval_hours: selfReminder ? null : 1,
+      failed_occurrence_count: 2,
+    });
+    try {
+      await new ReminderProcessor(client as never).executeReminder(reminder);
+      expect(voice).not.toHaveBeenCalled();
+      expect(tomoriChatMock).not.toHaveBeenCalled();
+      expect(scheduleReminderRetryMock).not.toHaveBeenCalled();
+      expect(sentNotice(channel).content).toBe(selfReminder ? "<@member_007>" : "<@user_001>");
+      expect(sentNotice(channel).title).toContain(
+        localizedCopy("en-US", selfReminder ? "reminders.task_jail_title" : "reminders.reminder_jail_title"),
+      );
+      expect(JSON.stringify(channel.send.mock.calls[0][0])).toContain(reminder.reminder_purpose);
+      if (selfReminder) {
+        expect(deleteReminderByIdMock).toHaveBeenCalledWith(reminder.reminder_id);
+      } else {
+        expect(rescheduleReminderMock.mock.calls[0][1].time.getTime()).toBe(
+          reminder.reminder_time.getTime() + 3_600_000,
+        );
+        expect(reminder.failed_occurrence_count).toBe(0);
+      }
+    } finally {
+      voice.mockRestore();
+    }
+  });
+
+  it("retries an undelivered jail notice without consuming the reminder", async () => {
+    const client = makeClient();
+    const channel = await client.channels.fetch();
+    channel.send.mockRejectedValueOnce(new Error("channel temporarily unavailable"));
+    cachedPersonas.mockResolvedValueOnce([createPersona({ jailed_until: new Date(Date.now() + 3_600_000) })]);
+    await new ReminderProcessor(client as never).executeReminder(makeReminder({ server_disc_id: "guild_001" }));
+    expect(scheduleReminderRetryMock).toHaveBeenCalledTimes(1);
+    expect(deleteReminderByIdMock).not.toHaveBeenCalled();
+    expect(tomoriChatMock).not.toHaveBeenCalled();
+  });
 
   it("posts the no-AI notice at once when the creator's quota is used up, pinging the creator for a task", async () => {
     refuseQuota("exceeded");

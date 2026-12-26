@@ -176,6 +176,8 @@ target. Persona targets retain conditioning and manual chat behavior, including 
 selection when neither target option is supplied. Both persona targeting and image requests defer
 ephemerally before loading state. A successful webhook post leaves an ephemeral confirmation.
 
+Only managers can set `hours` on `/punish jail` to silence a persona or use `/reward pardon` to release one.
+
 The image switch uses the first available text-to-image model for the invoker. The optional
 `style_snippet` requires `generate_image` and shares the name and purpose search with `/generate image`.
 The commands check the selected style before recording conditioning or sending a gesture.

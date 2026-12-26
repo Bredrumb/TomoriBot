@@ -78,8 +78,10 @@ export function buildConditioningInteractionEmbed(
     );
 
   if (imageFilename) embed.setImage(`attachment://${imageFilename}`);
-  if (params.reasonText.length > 0 && params.footerKey) {
-    embed.setFooter({ text: localizer(params.locale, params.footerKey, { bot: params.targetName }) });
+  if (params.footerKey && (params.reasonText || params.extraContext?.duration)) {
+    embed.setFooter({
+      text: localizer(params.locale, params.footerKey, { bot: params.targetName, ...params.extraContext }),
+    });
   }
   return embed;
 }

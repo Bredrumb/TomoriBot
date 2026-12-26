@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { resetDatabaseConnection } from "@/utils/db/client";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
+import { getCachedAllPersonas, getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
+import { isPersonaJailed } from "@/utils/persona/personaAccess";
+import { parseShardTopology } from "@/utils/discord/shardOwnership";
 import { configRepository, personaRepository, exportRepository, importRepository } from "@/utils/db/repositories";
 import { buildConditioningContextItem } from "@/utils/text/context/templates";
 import type { Client } from "discord.js";
@@ -21,6 +25,48 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   if (DB_TESTS_AVAILABLE) await cleanupFixtures(testSql);
+});
+
+it.skipIf(!DB_TESTS_AVAILABLE)("keeps one sentence per server persona and releases each sentence once", async () => {
+  const guildId = FIXTURE_IDS.serverDiscId;
+  const topology = parseShardTopology({});
+  const jail = () => personaJailRepository.jail(guildId, refs.personaId, "channel_1", refs.userId, 48, "hiding snacks");
+  await getCachedAllPersonas(guildId);
+  const results = await Promise.all([jail(), jail()]);
+  expect(results.filter((r) => r.created)).toHaveLength(1);
+  const deadline = results[0].releaseAt;
+  expect(results[1].releaseAt).toEqual(deadline);
+  expect((await getCachedMainPersona(guildId))?.jailed_until).toEqual(deadline);
+  expect((await personaRepository.loadState(guildId))?.jailed_until).toEqual(deadline);
+  expect((await getCachedAllPersonas(guildId)).filter(isPersonaJailed).map((p) => p.persona_id)).toEqual([
+    refs.personaId,
+  ]);
+  expect(await personaJailRepository.next(topology, [])).toEqual(deadline);
+  expect(await personaJailRepository.next(topology, [refs.serverId])).toBeNull();
+  expect(await personaJailRepository.due(topology)).toEqual([]);
+  expect(await personaJailRepository.release(guildId, refs.personaId, "expired")).toBeNull();
+  expect(await personaJailRepository.release("other_guild", refs.personaId, "pardon")).toBeNull();
+  const pardon = await personaJailRepository.release(guildId, refs.personaId, "pardon");
+  expect(pardon).toMatchObject({
+    jailed_by_disc_id: FIXTURE_IDS.userDiscId,
+    channel_disc_id: "channel_1",
+    reason: "hiding snacks",
+  });
+  expect(deadline.getTime() - (pardon?.jailed_at.getTime() ?? 0)).toBe(48 * 3_600_000);
+  expect((await getCachedMainPersona(guildId))?.jailed_until).toBeNull();
+  expect(await personaJailRepository.release(guildId, refs.personaId, "pardon")).toBeNull();
+  await jail();
+  await testSql`UPDATE persona_jails SET jailed_at = NOW() - interval '49 hours',
+    release_at = NOW() - interval '1 hour' WHERE persona_id = ${refs.personaId}`;
+  expect((await personaJailRepository.due(topology))[0]).toMatchObject({
+    server_id: refs.serverId,
+    persona_id: refs.personaId,
+  });
+  expect(await personaJailRepository.release(guildId, refs.personaId, "pardon")).toBeNull();
+  const expire = () => personaJailRepository.release(guildId, refs.personaId, "expired");
+  const releases = (await Promise.all([expire(), expire()])).filter((row) => row !== null);
+  expect(releases).toHaveLength(1);
+  expect(releases[0].released_at).toEqual(releases[0].release_at);
 });
 
 it.skipIf(!DB_TESTS_AVAILABLE)(

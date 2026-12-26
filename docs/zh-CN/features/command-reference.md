@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**47**。可执行的斜杠指令：**97**。
+顶层指令组：**47**。可执行的斜杠指令：**99**。
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Find and remove channel and persona overrides for this server.
 |---|---|
 | `/punish bite` | 俏皮地咬我一口！ |
 | `/punish bonk` | 敲我的头一下！ |
+| `/punish jail` | 来场模拟逮捕！服务器管理员还可以设置时长，暂时禁止人格发言。 |
 | `/punish pinch` | 捏我一下！ |
 | `/punish spank` | 俏皮地打我一下！ |
 | `/punish squeeze` | 捏捏我！ |
@@ -330,6 +331,7 @@ Find and remove channel and persona overrides for this server.
 | `/reward headpat` | 摸摸我的头！ |
 | `/reward hug` | 抱抱我！ |
 | `/reward kiss` | 亲我一下！ |
+| `/reward pardon` | 假装赦免一名成员。服务器管理员还可以提前把人格从小黑屋里放出来。 |
 | `/reward tickle` | 挠我痒痒！ |
 
 ## `/roll`

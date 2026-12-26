@@ -11,7 +11,7 @@ import { getVoiceSession } from "@/utils/voice/voiceSession";
 import { getCachedUserRow, getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { userRepository, whitelistRepository } from "@/utils/db/repositories";
-import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
 import { resolvePreferredDiscordDisplayName } from "@/utils/discord/displayName";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
@@ -244,7 +244,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     fallbackPersona,
     directTrigger,
     isSelfMessage,
-    matchLimit: getMatchLimit(tomoriState),
     chain,
     effectiveChannelId: channelIds.effectiveChannelId,
     allowedPersonaIds: accessState.allowedPersonaIds,
@@ -252,7 +251,9 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     whitelistStatus: accessState.whitelistStatus,
     personalSpotlightStatus: accessState.personalSpotlightStatus,
     userRow,
-  });
+  })
+    .filter((persona) => incoming.isUserImpersonation || !isPersonaJailed(persona))
+    .slice(0, getMatchLimit(tomoriState));
   if (incoming.personaAnsweredInVoiceId !== undefined) {
     personasToRespond = personasToRespond.filter((persona) => persona.persona_id !== incoming.personaAnsweredInVoiceId);
   }
@@ -794,7 +795,6 @@ function selectPersonasForTurn(args: {
   fallbackPersona: TomoriState | null;
   directTrigger: Awaited<ReturnType<typeof validateDirectChatTrigger>>;
   isSelfMessage: boolean;
-  matchLimit: number;
   chain: SelfReplyChainState;
   effectiveChannelId: string;
   allowedPersonaIds: Set<number> | null;
@@ -917,7 +917,7 @@ function selectPersonasForTurn(args: {
     }
   }
 
-  return personasToRespond.slice(0, args.matchLimit);
+  return personasToRespond;
 }
 
 async function enforceTurnGuards(

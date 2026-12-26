@@ -15,7 +15,7 @@ import {
   type Message,
 } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
-import { configRepository, personaRepository } from "@/utils/db/repositories";
+import { configRepository, personaRepository, userRepository } from "@/utils/db/repositories";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
@@ -23,6 +23,10 @@ import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as tomoriChatModule from "@/events/messageCreate/tomoriChat";
 import { createConditioningInteractionCommand } from "@/utils/conditioning/conditioningInteractionCommand";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { execute as executeJail } from "@/commands/punish/jail";
+import { execute as executePardon, autocomplete as autocompletePardon } from "@/commands/reward/pardon";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
+import { formatLocalizedDuration } from "@/utils/text/processors/formatters";
 import { execute as executeFeed } from "@/commands/reward/feed";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
@@ -48,14 +52,14 @@ import {
 beforeAll(async () => initializeLocalizer());
 
 function createPersona(personaId: number, lineageId: number, nickname: string, isAlter: boolean): TomoriState {
-  return {
+  return createPersonaFixture({
     persona_id: personaId,
     persona_lineage_id: lineageId,
     persona_nickname: nickname,
     is_alter: isAlter,
     server_id: 7,
     config: { autoch_disc_ids: [], autoch_persona_overrides: [], message_fetch_limit: 80 },
-  } as unknown as TomoriState;
+  });
 }
 
 const MAIN = createPersona(1, 101, "Main", false);
@@ -82,6 +86,14 @@ describe("conditioning user targets", () => {
       const command = createConditioningInteractionCommand(type, key as ConditioningActionKey);
       const { options } = command.configureSubcommand(new SlashCommandSubcommandBuilder()).toJSON();
       if (key === "feed") expect(options?.[0]).toMatchObject({ name: "food", required: true });
+      if (key === "jail")
+        expect(options?.[0]).toMatchObject({
+          name: "hours",
+          required: false,
+          min_value: 1,
+          max_value: 48,
+          description: localizedCopy("en-US", "commands.punish.jail.hours_description"),
+        });
       expect(options?.find(({ name }) => name === "generate_image")).toMatchObject({
         description: localizedCopy("en-US", `commands.${type}.${key}.generate_image_description`),
         required: false,
@@ -186,6 +198,8 @@ describe("conditioning user targets", () => {
         withReason: true,
       },
       { execute: executeFeed, key: "commands.reward.feed", member: null, name: "Bau", withReason: true },
+      { execute: executeJail, key: "commands.punish.jail", member: null, name: "Bau", withReason: true },
+      { execute: executePardon, key: "commands.reward.pardon", member: null, name: "Bau", withReason: true },
       {
         execute: createConditioningInteractionCommand("punish", "bite").execute,
         key: "commands.punish.bite",
@@ -245,6 +259,7 @@ describe("conditioning user targets", () => {
       for (const [actionKey, keys] of Object.entries(CONDITIONING_ACTION_LOCALE_KEYS)) {
         const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
         Object.assign(interaction.options, {
+          getInteger: () => null,
           getUser: () => ({ id: "target-1", displayName: "Mirri" }),
           getMember: () => null,
           getString: (name: string) => (name === "reason" ? `  ${reason}  ` : name === "food" ? "cookies" : null),
@@ -324,6 +339,9 @@ function createInteraction(personaOption: string | null) {
 
   const { interaction } = makeFakeInteraction({
     channel,
+    channelId: channel.id,
+    guildId: "guild-1",
+    memberPermissions: { has: (flag) => flag === PermissionFlagsBits.ManageGuild },
     guild: {
       id: "guild-1",
       members: { me: { id: "bot" }, cache: { get: () => ({ roles: { cache: [] } }) } },
@@ -335,6 +353,7 @@ function createInteraction(personaOption: string | null) {
     },
     fetchReply: async () => ({
       id: "interaction-reply",
+      channelId: channel.id,
       createdTimestamp: Date.now(),
       url: "https://discord.com/channels/guild-1/channel-1/interaction-reply",
       channel,
@@ -397,6 +416,180 @@ function stubWorkspace(available: TomoriState[], blockedPersonaIds: number[] = [
 
 const userData = { user_id: 55 } as UserRow;
 const client = { user: { id: "bot" } } as unknown as Client;
+
+describe("jail and pardon", () => {
+  const releaseAt = new Date(Date.now() + 48 * 3_600_000);
+
+  it.each([
+    ["jail", 1, false, false, "general.errors.permission_denied_description"],
+    ["pardon", null, false, false, "general.errors.permission_denied_description"],
+    ["jail", 1, true, true, "commands.punish.jail.user_hours"],
+    ["jail", 0, true, false, "commands.punish.jail.hours_description"],
+    ["jail", 49, true, false, "commands.punish.jail.hours_description"],
+  ] as const)("rejects %s with hours %p, manager %p and member target %p privately", async (action, hours, manager, member, key) => {
+    const { interaction, calls } = makeFakeInteraction({
+      guild: { id: "guild-1" },
+      channel: { messages: {} },
+      memberPermissions: { has: () => manager },
+    });
+    Object.assign(interaction.options, { getInteger: () => hours, getUser: () => (member ? { id: "member" } : null) });
+    const load = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
+    const execute = action === "jail" ? executeJail : executePardon;
+    await execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+    expect(load).not.toHaveBeenCalled();
+    expect(calls.map((call) => call.method)).toEqual(["reply"]);
+    const payload = calls[0].args[0] as { flags: number; embeds: EmbedBuilder[] };
+    expect(payload.flags).toBe(MessageFlags.Ephemeral);
+    expect(payload.embeds[0].data.description).toBe(localizedCopy("en-US", key));
+  });
+
+  it("lets any member make an untimed arrest with conditioning and a normal response", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    record.mockResolvedValue({
+      server_id: MAIN.server_id,
+      persona_lineage_id: 102,
+      conditioning_type: "punish",
+      action_key: "jail",
+      reason_text: "hiding snacks",
+      reason_normalized: "hiding snacks",
+      user_id: userData.user_id,
+      actor_persona_id: null,
+      count: 1,
+    });
+    const { interaction, replies } = createInteraction("2");
+    Object.assign(interaction, { memberPermissions: null });
+    Object.assign(interaction.options, {
+      getInteger: () => null,
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" ? "hiding snacks" : null),
+    });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ actionKey: "jail", reason: "hiding snacks" }));
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedPersonaId: 2,
+        conditioningInteraction: { actorType: "user", type: "punish", action: "jail" },
+      }),
+    );
+    expect((replies[0] as ConditioningPost).embeds[0].data.footer?.text).toBe(
+      localizedCopy("en-US", "commands.conditioning.shared.punish_footer", { bot: ALTER.persona_nickname }),
+    );
+  });
+
+  it("rejects partial persona IDs before starting a sentence", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, replies } = createInteraction("2more");
+    Object.assign(interaction.options, { getInteger: () => 1 });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect((replies[0] as ConditioningPost).embeds[0].data.description).toBe(
+      localizedCopy("en-US", "general.errors.invalid_option_description"),
+    );
+  });
+
+  it.each([false, true])("jails silently with a duration footer and illustration %p", async (illustrated) => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, webhook } = createWebhookInteraction(async () => ({ id: "arrest", channelId: "channel-1" }));
+    Object.assign(interaction, { appPermissions: { has: () => true } });
+    Object.assign(interaction.options, {
+      getInteger: () => 48,
+      getBoolean: () => illustrated,
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" && illustrated ? "hiding snacks" : null),
+    });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    const illustrate = track(
+      spyOn(illustrations, "illustrateInteraction").mockResolvedValue({
+        image: {
+          buffer: Buffer.from("drawing"),
+          filename: "arrest.png",
+          source: { provider: "google", model: "illustrator" },
+          prompt: "arrest",
+          metricKey: "illustrator",
+          referencedIdentities: [],
+        },
+      }),
+    );
+    track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).toHaveBeenCalledWith("guild-1", 2, "channel-1", 55, 48, illustrated ? "hiding snacks" : "");
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ actionKey: "jail", personaLineageId: 102 }));
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.footer?.text).toBe(
+      localizedCopy("en-US", "commands.punish.jail.footer", {
+        duration: formatLocalizedDuration(48 * 3_600_000, "en-US"),
+      }),
+    );
+    expect(illustrate).toHaveBeenCalledTimes(illustrated ? 1 : 0);
+    expect(post.embeds[0].data.image?.url).toBe(illustrated ? "attachment://arrest.png" : undefined);
+  });
+
+  it.each([
+    "jail",
+    "pardon",
+  ])("rejects a duplicate %s before spending quota or recording conditioning", async (action) => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, calls, webhook } = createWebhookInteraction(async () => ({ id: "unexpected" }));
+    Object.assign(interaction.options, { getInteger: () => 48, getBoolean: () => true });
+    track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: false, releaseAt }));
+    track(spyOn(personaJailRepository, "release").mockResolvedValue(null));
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    await (action === "jail" ? executeJail : executePardon)(client, interaction, userData, "en-US");
+    expect(calls[0]).toMatchObject({ method: "deferReply", payload: { flags: MessageFlags.Ephemeral } });
+    expect((calls[1].payload as ConditioningPost).embeds[0].data.description).toBe(
+      localizedCopy(
+        "en-US",
+        action === "jail" ? "commands.punish.jail.duplicate_description" : "commands.reward.pardon.free_description",
+        { bot: ALTER.persona_nickname, time: `<t:${Math.floor(releaseAt.getTime() / 1000)}:R>` },
+      ),
+    );
+    expect(illustrate).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(webhook.send).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+  });
+
+  it("suggests only jailed accessible personas and releases the selected persona without a reward memory", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction } = createInteraction("2");
+    const respond = mock(async () => undefined);
+    Object.assign(interaction, { respond });
+    Object.assign(interaction.options, { getFocused: (full: boolean) => (full ? { name: "persona" } : "") });
+    track(spyOn(tomoriStateCache, "getCachedTomoriState").mockResolvedValue(MAIN));
+    track(
+      spyOn(tomoriStateCache, "getCachedAllPersonas")
+        .mockResolvedValueOnce([MAIN, { ...ALTER, jailed_until: releaseAt }, { ...HIDDEN, jailed_until: releaseAt }])
+        .mockResolvedValue([MAIN, ALTER]),
+    );
+    track(spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow()));
+    await autocompletePardon(client, interaction as unknown as AutocompleteInteraction);
+    expect(respond).toHaveBeenCalledWith([{ name: ALTER.persona_nickname, value: "2" }]);
+    track(
+      spyOn(personaJailRepository, "release").mockResolvedValue({
+        persona_id: 2,
+        channel_disc_id: interaction.channelId,
+        jailed_by_disc_id: "warden",
+        reason: "hiding snacks",
+        jailed_at: new Date(releaseAt.getTime() - 48 * 3_600_000),
+        release_at: releaseAt,
+        released_at: new Date(releaseAt.getTime() - 45 * 3_600_000),
+      }),
+    );
+    await executePardon(client, interaction, userData, "en-US");
+    expect(record).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledTimes(1);
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedPersonaId: 2,
+        message: expect.objectContaining({ channelId: interaction.channelId }),
+        manualSystemPrompt: expect.stringMatching(/user-1.*3.*2.*warden.*hiding snacks/),
+      }),
+    );
+  });
+});
 
 describe("conditioning persona resolution", () => {
   it("rejects a deleted style before saving conditioning, generating an image or starting chat", async () => {

@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBotに現在登録されているすべてのスラッシュコマンドです。Discordへの登録に使われるものと同じコマンド定義と日本語の説明文から生成しています（未翻訳の説明は英語で表示されます）。
 
-トップレベルのコマンドグループ：**47**。実行できるスラッシュコマンド：**97**。
+トップレベルのコマンドグループ：**47**。実行できるスラッシュコマンド：**99**。
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Find and remove channel and persona overrides for this server.
 |---|---|
 | `/punish bite` | 甘噛みして応答をトリガーします。 |
 | `/punish bonk` | ポカッとして応答をトリガーします。 |
+| `/punish jail` | 逮捕ごっこをします。サーバー管理者は時間を指定してペルソナの発言を止められます。 |
 | `/punish pinch` | つねって応答をトリガーします。 |
 | `/punish spank` | ぺしっとして応答をトリガーします。 |
 | `/punish squeeze` | ぎゅっとして応答をトリガーします。 |
@@ -330,6 +331,7 @@ Find and remove channel and persona overrides for this server.
 | `/reward headpat` | ヘッドパットして応答をトリガーします。 |
 | `/reward hug` | ハグして応答をトリガーします。 |
 | `/reward kiss` | キスして応答をトリガーします。 |
+| `/reward pardon` | 遊びでメンバーに恩赦を与えます。サーバー管理者は刑期の途中でペルソナを釈放できます。 |
 | `/reward tickle` | くすぐって応答をトリガーします。 |
 
 ## `/roll`

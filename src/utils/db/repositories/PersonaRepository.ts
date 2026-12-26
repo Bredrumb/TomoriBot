@@ -2481,6 +2481,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         () => sql`
         SELECT
           t.*,
+          pj.release_at AS jailed_until,
           pcnc.context_note AS split_context_note,
           pcnc.context_note_depth AS split_context_note_depth,
           pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
@@ -2500,6 +2501,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           ptc.nai_attg_stars AS split_nai_attg_stars
         FROM personas t
         JOIN servers s ON t.server_id = s.server_id
+        LEFT JOIN persona_jails pj ON pj.persona_id = t.persona_id
         LEFT JOIN persona_context_note_configs pcnc ON pcnc.persona_id = t.persona_id
         LEFT JOIN persona_voice_configs pvc ON pvc.persona_id = t.persona_id
         LEFT JOIN persona_imagegen_configs pic ON pic.persona_id = t.persona_id
@@ -2764,6 +2766,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         const tomoriRows = await sql`
             SELECT
               t.*,
+              pj.release_at AS jailed_until,
               pcnc.context_note AS split_context_note,
               pcnc.context_note_depth AS split_context_note_depth,
               pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
@@ -2783,6 +2786,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
               ptc.nai_attg_stars AS split_nai_attg_stars
             FROM personas t
             JOIN servers s ON t.server_id = s.server_id
+            LEFT JOIN persona_jails pj ON pj.persona_id = t.persona_id
             LEFT JOIN persona_context_note_configs pcnc ON pcnc.persona_id = t.persona_id
             LEFT JOIN persona_voice_configs pvc ON pvc.persona_id = t.persona_id
             LEFT JOIN persona_imagegen_configs pic ON pic.persona_id = t.persona_id

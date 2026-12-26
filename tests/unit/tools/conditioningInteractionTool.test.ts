@@ -22,6 +22,7 @@ import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import * as chat from "@/events/messageCreate/tomoriChat";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import { isBuiltInToolAvailable } from "@/tools/availability";
 import { getAutonomousDeliberateToolNames } from "@/utils/tools/deliberateToolMode";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -64,7 +65,10 @@ function fixture(targetType: "persona" | "user" = "persona") {
     webhook_avatar_url: "https://example.com/juno.png",
     config: { conditioning_interactions_enabled: true },
   });
-  const target = createPersona({ persona_id: 2, persona_lineage_id: 102, persona_nickname: "Mirri", is_alter: true });
+  const target = {
+    ...createPersona({ persona_lineage_id: 102, persona_nickname: "Mirri", is_alter: true }),
+    persona_id: 2,
+  };
   const invoker = {
     id: "123456789012345678",
     user: { username: "Bau", bot: false },
@@ -119,7 +123,7 @@ function fixture(targetType: "persona" | "user" = "persona") {
         ? {
             status: "resolved",
             targetType: "persona",
-            persona: { ...target, persona_id: 2 },
+            persona: target,
             displayLabel: target.persona_nickname,
           }
         : {
@@ -230,7 +234,11 @@ function queuedEvent(queued: ReturnType<typeof spyOn>, call: number): string {
   return item.parts[0].text ?? "";
 }
 
-it("attaches one illustration and keeps the reason in the modal and the queued event", async () => {
+it.each([
+  "hug",
+  "jail",
+  "pardon",
+])("illustrates %s and keeps the reason in the modal and the queued event", async (action) => {
   const f = fixture();
   const source = { provider: "google", model: "illustrator" };
   const reason = "sharing snacks";
@@ -256,7 +264,7 @@ it("attaches one illustration and keeps the reason in the modal and the queued e
         buffer: Buffer.from("drawing"),
         filename: "art.png",
         source,
-        prompt: "hug",
+        prompt: action,
         metricKey: source.model,
         referencedIdentities: [],
       };
@@ -264,7 +272,7 @@ it("attaches one illustration and keeps the reason in the modal and the queued e
   );
   const record = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
   const result = await new ConditioningInteractionTool().execute(
-    { target: "Mirri", action: "hug", reason, generation_model: source.model },
+    { target: "Mirri", action, reason, generation_model: source.model },
     f.context,
   );
   expect(result.data).toMatchObject({ image_attached: true, ...source });
@@ -277,7 +285,11 @@ it("attaches one illustration and keeps the reason in the modal and the queued e
   expect(embed.description).not.toContain(reason);
   const locale = "en-US";
   expect(embed.footer?.text).toBe(
-    localizedCopy(locale, "commands.conditioning.shared.reward_footer", { bot: "Mirri" }),
+    localizedCopy(
+      locale,
+      action === "jail" ? "commands.conditioning.shared.punish_footer" : "commands.conditioning.shared.reward_footer",
+      { bot: "Mirri" },
+    ),
   );
   expect(post.components?.[0].toJSON().components).toMatchObject([
     { custom_id: buildConditioningRouteId({ action: "reason", locale }) },
@@ -286,11 +298,46 @@ it("attaches one illustration and keeps the reason in the modal and the queued e
   expect(record).toHaveBeenCalledWith(f.delivered[0].id, {
     kind: "generation",
     source: { ...source, interactionReason: reason },
-    prompt: "hug",
+    prompt: action,
   });
   expect(f.record).toHaveBeenCalledTimes(1);
   expect(f.queued).toHaveBeenCalledTimes(1);
   expect(queuedEvent(f.queued, 0)).toContain(reason);
+});
+
+it.each(["jail", "pardon"])("plays out %s without granting the tool server manager powers", async (action) => {
+  const f = fixture();
+  const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt: new Date() }));
+  const release = track(spyOn(personaJailRepository, "release").mockResolvedValue(null));
+  const result = await new ConditioningInteractionTool().execute(
+    { target: "Mirri", action, reason: "the cookie incident" },
+    f.context,
+  );
+  expect(result.responseDelivered).toBe(true);
+  expect(f.record).toHaveBeenCalledWith(expect.objectContaining({ actorPersonaId: ACTOR_ID, actionKey: action }));
+  expect(queuedEvent(f.queued, 0)).toContain(`${action}ed`);
+  expect(jail).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
+});
+
+it("stops a pending gesture when the actor has been jailed since the turn began", async () => {
+  const f = fixture();
+  f.actor.jailed_until = new Date(Date.now() + 3_600_000);
+  const result = await new ConditioningInteractionTool().execute(
+    { target: "Mirri", action: "jail", reason: "the cookie incident" },
+    f.context,
+  );
+  expect(result.success).toBe(false);
+  expect(f.record).not.toHaveBeenCalled();
+  expect(f.delivered).toHaveLength(0);
+});
+
+it("keeps a playful pardon from waking a persona serving a real sentence", async () => {
+  const f = fixture();
+  f.target.jailed_until = new Date(Date.now() + 3_600_000);
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "pardon" }, f.context);
+  expect(result.responseDelivered).toBe(true);
+  expect(f.queued).not.toHaveBeenCalled();
 });
 
 it("refuses hidden image options before recording, then delivers a plain gesture on image failure", async () => {

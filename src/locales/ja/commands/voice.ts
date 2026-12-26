@@ -58,6 +58,7 @@ export default {
       caller_privacy:
         "プライバシーが「完全」です。ボイスチャットを使うには `/personal config` >「プライバシー」で「部分的」か「なし」を選んでください。",
       persona_missing: `/configでメインペルソナを設定してください。`,
+      persona_jailed: "このペルソナは牢屋にいます。別のペルソナを選ぶか、釈放されるまでお待ちください。",
       permission_disabled: `サーバー管理者に/config の「プラグイン」>「利用可能なツール」でボイスメッセージとボイスチャットを有効にするよう依頼してください。`,
       room_restricted: "このボイスチャンネルに参加できません。サーバー管理者に権限の確認を依頼してください。",
       access_unavailable: "サーバーでの権限を確認できませんでした。少し待ってから `/voice join` をやり直してください。",

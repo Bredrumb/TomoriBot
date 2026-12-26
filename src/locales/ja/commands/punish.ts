@@ -1,6 +1,29 @@
 export default {
   punish: {
     description: `私をおしおきして応答をトリガーします。`,
+    jail: {
+      description: "逮捕ごっこをします。サーバー管理者は時間を指定してペルソナの発言を止められます。",
+      hours_description:
+        "サーバー全体でペルソナの発言を1〜48時間止めます。「サーバー管理」権限が必要です。省略すると逮捕ごっこだけになります。",
+      persona_description: "牢屋に入れるペルソナを選んでください。",
+      user_description: "逮捕ごっこの相手を選んでください。選んだメンバーは引き続きチャットできます。",
+      user_hours: "メンバーには刑期を指定できません。逮捕ごっこをするには`hours`を外してください。",
+      generate_image_description:
+        "利用可能な画像モデルとあなたの画像生成クォータを使って、このやり取りをイラストにします。",
+      style_snippet_description: "保存済みのスタイルを名前や用途で選びます。generate_imageをオンにしてください。",
+      reason_description: "今度は何をしちゃったの？",
+      embed_title: "🔒 牢屋へ直行！",
+      embed_title_playful: "🚨 現行犯逮捕！",
+      embed_title_extra: "🔐 鍵は捨てちゃえ！",
+      embed_description: "{user}は{bot}を牢屋に入れました。",
+      embed_description_with_reason: "{user}は{bot}を牢屋に入れました：*{reason}*",
+      ignored_description: "{bot}はするりと手錠を抜けて立ち去りました。",
+      history_label: "牢屋行き",
+      history_label_plural: "牢屋行き",
+      footer: "刑期は{duration}です。/reward pardonで早めに釈放できます",
+      duplicate_title: "すでに牢屋にいます",
+      duplicate_description: "{bot}は{time}に釈放されます。`/reward pardon`で早めに釈放できます。",
+    },
     spank: {
       description: `ぺしっとして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,

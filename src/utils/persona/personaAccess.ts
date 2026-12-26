@@ -1,6 +1,11 @@
 import type { WhitelistCheckResult } from "@/types/misc/channelWhitelist";
 import { whitelistRepository } from "@/utils/db/repositories/WhitelistRepository";
 import { userRepository, type PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
+import type { TomoriState } from "@/types/db/schema";
+
+export function isPersonaJailed(persona: TomoriState): boolean {
+  return !!persona.jailed_until && persona.jailed_until.getTime() > Date.now();
+}
 
 export function isPersonaAllowedForTrigger(
   whitelistStatus: WhitelistCheckResult | null | undefined,

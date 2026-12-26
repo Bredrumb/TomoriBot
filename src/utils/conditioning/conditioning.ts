@@ -1,7 +1,7 @@
 import type { ConditioningType } from "@/types/db/schema";
 
-const REWARD_ACTION_KEYS = ["headpat", "hug", "kiss", "tickle", "feed"] as const;
-const PUNISH_ACTION_KEYS = ["spank", "pinch", "bite", "squeeze", "bonk"] as const;
+const REWARD_ACTION_KEYS = ["headpat", "hug", "kiss", "tickle", "feed", "pardon"] as const;
+const PUNISH_ACTION_KEYS = ["spank", "pinch", "bite", "squeeze", "bonk", "jail"] as const;
 
 type RewardActionKey = (typeof REWARD_ACTION_KEYS)[number];
 type PunishActionKey = (typeof PUNISH_ACTION_KEYS)[number];
@@ -28,6 +28,25 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     history_label_plural: string;
   }
 > = {
+  pardon: {
+    description: "commands.reward.pardon.description",
+    persona_description: "commands.reward.pardon.persona_description",
+    user_description: "commands.reward.pardon.user_description",
+    generate_image_description: "commands.reward.pardon.generate_image_description",
+    style_snippet_description: "commands.reward.pardon.style_snippet_description",
+    reason_description: "commands.reward.pardon.reason_description",
+    embed_title: "commands.reward.pardon.embed_title",
+    embed_titles: [
+      "commands.reward.pardon.embed_title",
+      "commands.reward.pardon.embed_title_playful",
+      "commands.reward.pardon.embed_title_extra",
+    ],
+    embed_description: "commands.reward.pardon.embed_description",
+    embed_description_with_reason: "commands.reward.pardon.embed_description_with_reason",
+    ignored_description: "commands.reward.pardon.ignored_description",
+    history_label: "commands.reward.pardon.history_label",
+    history_label_plural: "commands.reward.pardon.history_label_plural",
+  },
   headpat: {
     description: "commands.reward.headpat.description",
     persona_description: "commands.reward.headpat.persona_description",
@@ -210,6 +229,25 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     history_label: "commands.punish.squeeze.history_label",
     history_label_plural: "commands.punish.squeeze.history_label_plural",
   },
+  jail: {
+    description: "commands.punish.jail.description",
+    persona_description: "commands.punish.jail.persona_description",
+    user_description: "commands.punish.jail.user_description",
+    generate_image_description: "commands.punish.jail.generate_image_description",
+    style_snippet_description: "commands.punish.jail.style_snippet_description",
+    reason_description: "commands.punish.jail.reason_description",
+    embed_title: "commands.punish.jail.embed_title",
+    embed_titles: [
+      "commands.punish.jail.embed_title",
+      "commands.punish.jail.embed_title_playful",
+      "commands.punish.jail.embed_title_extra",
+    ],
+    embed_description: "commands.punish.jail.embed_description",
+    embed_description_with_reason: "commands.punish.jail.embed_description_with_reason",
+    ignored_description: "commands.punish.jail.ignored_description",
+    history_label: "commands.punish.jail.history_label",
+    history_label_plural: "commands.punish.jail.history_label_plural",
+  },
   bonk: {
     description: "commands.punish.bonk.description",
     persona_description: "commands.punish.bonk.persona_description",
@@ -245,6 +283,7 @@ export const CONDITIONING_FOOTER_LOCALE_KEYS: Record<ConditioningType, string> =
 
 const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActionKey, string>> = {
   reward: {
+    pardon: "pardoned",
     headpat: "headpatted",
     hug: "hugged",
     kiss: "kissed",
@@ -254,9 +293,11 @@ const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActi
     pinch: "pinched",
     bite: "bitten",
     squeeze: "squeezed",
+    jail: "jailed",
     bonk: "bonked",
   },
   punish: {
+    pardon: "pardoned",
     headpat: "headpatted",
     hug: "hugged",
     kiss: "kissed",
@@ -266,6 +307,7 @@ const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActi
     pinch: "pinched",
     bite: "bitten",
     squeeze: "squeezed",
+    jail: "jailed",
     bonk: "bonked",
   },
 };

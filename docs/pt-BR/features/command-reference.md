@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **97**.
+Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **99**.
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Puna-me com interações lúdicas.
 |---|---|
 | `/punish bite` | Dê-me uma mordida lúdica! |
 | `/punish bonk` | Dê-me uma pancada na cabeça! |
+| `/punish jail` | Prenda alguém de brincadeira. Com Gerenciar Servidor, defina por quantas horas silenciar a persona. |
 | `/punish pinch` | Dê-me um beliscão! |
 | `/punish spank` | Dê-me um tapa lúdico! |
 | `/punish squeeze` | Dê-me um apertão! |
@@ -330,6 +331,7 @@ Recompense-me com interações divertidas.
 | `/reward headpat` | Dê-me um cafuné! |
 | `/reward hug` | Dê-me um abraço! |
 | `/reward kiss` | Dê-me um beijo! |
+| `/reward pardon` | Perdoe um membro de brincadeira. Com Gerenciar Servidor, solte uma persona antes do fim da pena. |
 | `/reward tickle` | Faça cócegas em mim! |
 
 ## `/roll`

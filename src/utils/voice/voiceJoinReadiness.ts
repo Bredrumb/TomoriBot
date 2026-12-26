@@ -16,6 +16,7 @@ import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { synthesizeVoiceMessage, type VoiceMessageSynthesisResult } from "@/utils/speech/voiceMessageSynthesis";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
+import { isPersonaJailed } from "@/utils/persona/personaAccess";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { log } from "@/utils/misc/logger";
 import type { ProviderDisplaySource } from "@/utils/provider/providerInfoRegistry";
@@ -104,6 +105,7 @@ export async function checkVoiceJoinAccess(
   if (!selected?.persona_id) {
     return { issues: [...issues, personaId === undefined ? "persona_missing" : "invalid_persona"] };
   }
+  if (isPersonaJailed(selected)) return { issues: ["persona_jailed"] };
   const persona = { ...selected, persona_id: selected.persona_id };
   if (persona.config.voice_message_enabled === false) issues.push("permission_disabled");
 

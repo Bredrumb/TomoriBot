@@ -1,6 +1,27 @@
 export default {
   punish: {
     description: `用有趣的互動懲罰我。`,
+    jail: {
+      description: "來玩逮捕遊戲！伺服器管理員可以指定時數，暫時禁止人格發言。",
+      hours_description: "將人格禁言 1 到 48 小時，適用於整個伺服器。需要「管理伺服器」權限。留空就只是玩玩。",
+      persona_description: "選擇要關進大牢的人格。",
+      user_description: "假裝逮捕一位成員。對方仍能聊天。",
+      user_hours: "只有人格能服刑。要假裝逮捕成員，請移除`hours`。",
+      generate_image_description: "用現有的圖片模型為這次互動配圖，會消耗你的圖片額度。",
+      style_snippet_description: "依名稱或用途選擇已儲存的風格片段。需啟用generate_image。",
+      reason_description: "我這次又犯了什麼錯？",
+      embed_title: "🔒 直接關進大牢！",
+      embed_title_playful: "🚨 逮到你了！",
+      embed_title_extra: "🔐 把鑰匙丟掉！",
+      embed_description: "{user} 把 {bot} 關進了大牢。",
+      embed_description_with_reason: "{user} 把 {bot} 關進了大牢：*{reason}*",
+      ignored_description: "{bot} 輕鬆掙脫手銬，頭也不回地走了。",
+      history_label: "坐牢",
+      history_label_plural: "坐牢",
+      footer: "刑期為 {duration}，可用 /reward pardon 提前釋放",
+      duplicate_title: "已經在坐牢了",
+      duplicate_description: "{bot} 會在 {time} 出獄。你可以用`/reward pardon`提前釋放。",
+    },
     spank: {
       description: `打我一下屁股！`,
       persona_description: `選擇要指定的人格。`,

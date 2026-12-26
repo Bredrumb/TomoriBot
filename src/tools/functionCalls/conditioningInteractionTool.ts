@@ -19,7 +19,7 @@ import { buildConditioningInteractionPost } from "@/utils/conditioning/condition
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
-import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
 import { log } from "@/utils/misc/logger";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
@@ -65,7 +65,12 @@ export class ConditioningInteractionTool extends BaseTool {
         description:
           "Exact persona nickname or user name in this server. Use persona: or user: when the identity type is known. Ask if ambiguous.",
       },
-      action: { type: "string", enum: actionKeys, description: "Gesture to perform." },
+      action: {
+        type: "string",
+        enum: actionKeys,
+        description:
+          "Gesture to perform. Jail and pardon are pretend gestures here. Only server managers can change who can speak.",
+      },
       reason: {
         type: "string",
         description: `What prompted the gesture, phrased after 'because'. Including this saves conditioning for a persona target. Maximum ${CONDITIONING_REASON_MAX_LENGTH} characters.`,
@@ -113,7 +118,7 @@ export class ConditioningInteractionTool extends BaseTool {
       const actor = personas.find(
         (persona) => persona.persona_id === (context.activePersonaId ?? context.tomoriState.persona_id),
       );
-      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id) {
+      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id || isPersonaJailed(actor)) {
         return { success: false, error: "This interaction is unavailable for you right now." };
       }
       const spriteSelection = await resolveToolSpriteSelection(args, context, actor.persona_id);
@@ -261,7 +266,7 @@ export class ConditioningInteractionTool extends BaseTool {
       const message = outcome.message;
       responseDelivered = true;
       if (illustration) await recordGeneratedImage(context, message.id, illustration.image, reason);
-      if (resolution.targetType === "persona" && !cancelled()) {
+      if (resolution.targetType === "persona" && !isPersonaJailed(resolution.persona) && !cancelled()) {
         await tomoriChat({
           client: context.client,
           message,

@@ -23,13 +23,19 @@ import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
 import { getCachedActiveBlocksForUser } from "@/utils/cache/personaUserBlockCache";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
+import { triggerJailRelease } from "@/timers/personaRelease";
+import { stopPersonaTurns } from "@/utils/chat/channelQueue";
+import { getVoiceSession, stopVoiceSession } from "@/utils/voice/voiceSession";
+import { formatLocalizedDuration } from "@/utils/text/processors/formatters";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import {
   CONDITIONING_REASON_MAX_LENGTH,
   normalizeConditioningReason,
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
-import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { filterPersonasForTrigger, isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
+import { parsePersonaOptionId } from "@/utils/persona/personaOptionValue";
 import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
 import {
   resolveImageStyleOption,
@@ -50,6 +56,7 @@ import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import type { ToolContext } from "@/types/tool/interfaces";
 
 const INVOKER_WEBHOOK_REASON = "TomoriBot reward or punish interaction";
+const MAX_JAIL_HOURS = 48;
 
 function resolveInvokerWebhookTarget(
   interaction: ChatInputCommandInteraction,
@@ -136,6 +143,16 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
 
   const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) => {
     subcommand.setName(actionKey).setDescription(localizer("en-US", commandKeys.description));
+    if (actionKey === "jail") {
+      subcommand.addIntegerOption((option) =>
+        option
+          .setName("hours")
+          .setDescription(localizer("en-US", "commands.punish.jail.hours_description"))
+          .setMinValue(1)
+          .setMaxValue(MAX_JAIL_HOURS)
+          .setRequired(false),
+      );
+    }
     if (actionKey === "feed") {
       subcommand.addStringOption((option) =>
         option
@@ -178,6 +195,10 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
 
   const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) => {
     if (interaction.options.getFocused(true).name === "style_snippet") return respondWithImageStyleChoices(interaction);
+    if (actionKey === "pardon") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return interaction.respond([]);
+      return handlePersonaAutocomplete(client, interaction, String, isPersonaJailed);
+    }
     return handlePersonaAutocomplete(client, interaction);
   };
 
@@ -197,6 +218,26 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
     }
 
     const targetUser = interaction.options.getUser("user");
+    const hours = actionKey === "jail" ? interaction.options.getInteger("hours") : null;
+    if (
+      (hours !== null || (actionKey === "pardon" && !targetUser)) &&
+      !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
+    ) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: "general.errors.permission_denied_title",
+        descriptionKey: "general.errors.permission_denied_description",
+        color: ColorCode.ERROR,
+      });
+      return;
+    }
+    if (hours !== null && (targetUser || !Number.isInteger(hours) || hours < 1 || hours > MAX_JAIL_HOURS)) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: "general.errors.invalid_option_title",
+        descriptionKey: targetUser ? "commands.punish.jail.user_hours" : "commands.punish.jail.hours_description",
+        color: ColorCode.ERROR,
+      });
+      return;
+    }
     const personaOptionValue = interaction.options.getString("persona");
     const generateImage = interaction.options.getBoolean("generate_image");
     const targetConflict = targetUser && personaOptionValue !== null;
@@ -237,7 +278,12 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         targetName,
         targetMention: typeof target === "string" ? `<@${target}>` : undefined,
         reasonText,
-        extraContext: { food_text: food ? ` \`${food}\`` : "" },
+        extraContext: {
+          food_text: food ? ` \`${food}\`` : "",
+          ...(hours && typeof target !== "string"
+            ? { duration: formatLocalizedDuration(hours * 3_600_000, locale) }
+            : {}),
+        },
         footerKey,
       };
       if (!generateImage) {
@@ -381,16 +427,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
     let selectedPersona: TomoriState;
 
     if (personaOptionValue !== null) {
-      const personaId = Number.parseInt(personaOptionValue, 10);
-      if (Number.isNaN(personaId)) {
-        await replyInfoEmbed(interaction, locale, {
-          titleKey: "general.errors.invalid_option_title",
-          descriptionKey: "general.errors.invalid_option_description",
-          color: ColorCode.ERROR,
-        });
-        return;
-      }
-
+      const personaId = parsePersonaOptionId(personaOptionValue);
       const foundPersona = availablePersonas.find((p) => p.persona_id === personaId);
       if (!foundPersona) {
         await replyInfoEmbed(interaction, locale, {
@@ -402,8 +439,9 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       }
       selectedPersona = foundPersona;
     } else {
+      const jailed = actionKey === "pardon" ? availablePersonas.filter(isPersonaJailed) : [];
       const fallbackPersona = await resolveFallbackPersona({
-        availablePersonas,
+        availablePersonas: jailed.length ? jailed : availablePersonas,
         allPersonas,
         tomoriState,
         effectiveChannelId: parentChannelId ?? interaction.channel.id,
@@ -445,7 +483,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       return;
     }
 
-    if (!userData.user_id) {
+    if (!userData.user_id || !selectedPersona.persona_id) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "general.errors.operation_failed_title",
         descriptionKey: "general.errors.operation_failed_description",
@@ -457,6 +495,44 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
     try {
       const botName =
         selectedPersona.persona_nickname ?? tomoriState.persona_nickname ?? process.env.DEFAULT_BOTNAME ?? "Tomori";
+      const personaId = selectedPersona.persona_id;
+      if (hours !== null) {
+        const sentence = await personaJailRepository.jail(
+          guildId,
+          personaId,
+          interaction.channelId,
+          userData.user_id,
+          hours,
+          reasonText,
+        );
+        if (!sentence.created) {
+          await replyInfoEmbed(interaction, locale, {
+            titleKey: "commands.punish.jail.duplicate_title",
+            descriptionKey: "commands.punish.jail.duplicate_description",
+            descriptionVars: { bot: botName, time: `<t:${Math.floor(sentence.releaseAt.getTime() / 1000)}:R>` },
+            color: ColorCode.WARN,
+          });
+          return;
+        }
+        stopPersonaTurns(guildId, personaId);
+        const session = getVoiceSession(guildId);
+        if (session?.personaId === personaId) stopVoiceSession(guildId, session);
+      }
+      if (actionKey === "pardon") {
+        const sentence = await personaJailRepository.release(guildId, personaId, "pardon");
+        if (!sentence) {
+          await replyInfoEmbed(interaction, locale, {
+            titleKey: "commands.reward.pardon.free_title",
+            descriptionKey: "commands.reward.pardon.free_description",
+            descriptionVars: { bot: botName },
+            color: ColorCode.WARN,
+          });
+          return;
+        }
+        const message = await deliver(selectedPersona, botName, null);
+        await triggerJailRelease(client, guildId, sentence, { userId: interaction.user.id, message });
+        return;
+      }
       const conditioningEvent = await conditioningMemoryRepository.recordEvent({
         serverId: tomoriState.server_id,
         personaLineageId: selectedPersona.persona_lineage_id ?? 0,
@@ -470,8 +546,13 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       const interactionMessage = await deliver(
         selectedPersona,
         botName,
-        conditioningEvent ? CONDITIONING_FOOTER_LOCALE_KEYS[type] : null,
+        hours !== null
+          ? "commands.punish.jail.footer"
+          : conditioningEvent
+            ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
+            : null,
       );
+      if (hours !== null || isPersonaJailed(selectedPersona)) return;
 
       if (!whitelistStatus.isTriggerAllowed) {
         log.info(

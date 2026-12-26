@@ -1,6 +1,28 @@
 export default {
   punish: {
     description: `Punish me with playful interactions.`,
+    jail: {
+      description: "Make a playful arrest. Server managers can add hours to silence a persona.",
+      hours_description:
+        "Silence a persona for 1 to 48 hours across this server. Requires Manage Server. Omit for fun.",
+      persona_description: "Choose a persona to put behind bars.",
+      user_description: "Stage a pretend arrest. The member can still chat.",
+      user_hours: "Only personas can serve a sentence. Remove `hours` for a playful arrest.",
+      generate_image_description: "Illustrate this interaction using an available image model and your image quota.",
+      style_snippet_description: "Choose a saved style by name or purpose. Requires generate_image.",
+      reason_description: "What did I do this time?",
+      embed_title: "🔒 Straight to jail!",
+      embed_title_playful: "🚨 Busted!",
+      embed_title_extra: "🔐 Throw away the key!",
+      embed_description: "{user} put {bot} behind bars.",
+      embed_description_with_reason: "{user} put {bot} behind bars: *{reason}*",
+      ignored_description: "{bot} slips out of the handcuffs and walks away.",
+      history_label: "Jail sentence",
+      history_label_plural: "Jail sentences",
+      footer: "Jailed for {duration}, use /reward pardon to release early",
+      duplicate_title: "Already in jail",
+      duplicate_description: "{bot} gets out {time}. Use `/reward pardon` to release them early.",
+    },
     spank: {
       description: `Give me a playful spank!`,
       persona_description: `Select the persona to target.`,

@@ -53,6 +53,7 @@ export default {
       room_privacy: "通话中的每个人都需要在 `/personal config` > 隐私中选择“部分”或“无”。",
       caller_privacy: "你的隐私级别为“完全”。若要使用语音聊天，请在 `/personal config` > 隐私中选择“部分”或“无”。",
       persona_missing: "请在 `/config` 中设置主人格。",
+      persona_jailed: "这个人格正在关禁闭。请换一个人格，或等禁闭结束后再试。",
       permission_disabled: "请服务器管理员在 /config > 插件 > 可用工具中启用语音消息和语音聊天。",
       room_restricted: "我无法加入这个语音频道。请服务器管理员检查你的权限。",
       access_unavailable: "我无法确认你的服务器权限。请稍后重试 `/voice join`。",

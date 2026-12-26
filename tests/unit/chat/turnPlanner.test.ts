@@ -250,6 +250,31 @@ describe("text credential admission", () => {
 });
 
 describe("per-persona planning", () => {
+  it.each([false, true])("skips jailed manual and borrowed turns before quota (borrowed %p)", async (borrowed) => {
+    const turn = lockedTurn();
+    turn.admission.allPersonas = [personas[0], { ...personas[1], jailed_until: new Date(Date.now() + 60_000) }];
+    Object.assign(turn.admission.incoming, {
+      isManuallyTriggered: true,
+      selectedPersonaId: 2,
+      borrowsTriggerMessage: borrowed,
+    });
+    expect((await planChatTurns(turn)).turns).toEqual([]);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(guards.checkTextQuotaForAdmission).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("leaves a second speaker eligible even if a jailed persona matched first", async () => {
+    const turn = lockedTurn();
+    const speakers = [
+      { ...personas[0], jailed_until: new Date(Date.now() + 60_000) },
+      { ...personas[1], jailed_until: new Date(Date.now() - 1) },
+    ];
+    turn.admission.allPersonas = speakers;
+    spyOn(triggers, "determineMatchingPersonas").mockReturnValue(speakers);
+    resolutions.push(resolved("server"));
+    expect((await planChatTurns(turn)).turns.map((t) => t.persona.persona_id)).toEqual([2]);
+  });
   it("uses the Discord display name without reading naming preferences when personalization is off", async () => {
     const turn = lockedTurn();
     turn.admission.tomoriState = createPersona({ config: { personal_memories_enabled: false } });

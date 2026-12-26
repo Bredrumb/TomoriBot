@@ -57,6 +57,7 @@ export default {
       caller_privacy:
         "Tu nivel de privacidad es Completo. Para usar el chat de voz, elige Parcial o Ninguno en `/personal config` > Privacidad.",
       persona_missing: `Configura la persona principal en /config.`,
+      persona_jailed: "Esta persona está en la cárcel. Elige otra o espera a que salga.",
       permission_disabled: `Pide a un administrador del servidor que active Mensajes y chat de voz en /config > Plugins > Herramientas disponibles.`,
       room_restricted:
         "No puedo entrar a este canal de voz. Pide a un administrador del servidor que revise tu acceso.",

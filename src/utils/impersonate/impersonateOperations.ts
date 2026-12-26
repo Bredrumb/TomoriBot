@@ -39,7 +39,7 @@ import { isNoticeEmbedVisible } from "@/utils/discord/toolProgressNotice";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
-import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { filterPersonasForTrigger, isPersonaAllowedForTrigger, isPersonaJailed } from "@/utils/persona/personaAccess";
 import {
   UserImpersonationGenerationSkippedError,
   UserImpersonationReportedProviderError,
@@ -123,6 +123,7 @@ export async function executePersonaImpersonation(
 
   if (
     !selectedPersona?.persona_id ||
+    isPersonaJailed(selectedPersona) ||
     !isPersonaAllowedForTrigger(whitelistStatus, personalSpotlightStatus, selectedPersona.persona_id)
   ) {
     log.info(

@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **97**.
+Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
 
 ## `/booru`
 
@@ -282,6 +282,7 @@ Phạt mình bằng các tương tác trêu đùa.
 |---|---|
 | `/punish bite` | Cắn yêu mình một cái nào! |
 | `/punish bonk` | Gõ đầu mình một cái nào! |
+| `/punish jail` | Bắt giam cho vui. Người quản lý máy chủ có thể đặt số giờ persona phải im lặng. |
 | `/punish pinch` | Véo mình một cái nào! |
 | `/punish spank` | Tét đòn nhẹ mình nào! |
 | `/punish squeeze` | Bóp nhẹ mình một cái nào! |
@@ -330,6 +331,7 @@ Thưởng cho mình bằng các tương tác thú vị.
 | `/reward headpat` | Xoa đầu mình nào! |
 | `/reward hug` | Ôm mình một cái nào! |
 | `/reward kiss` | Hôn mình một cái nào! |
+| `/reward pardon` | Giả vờ ân xá cho thành viên. Người quản lý máy chủ có thể thả persona trước hạn. |
 | `/reward tickle` | Cù lét mình nào! |
 
 ## `/roll`

@@ -89,6 +89,7 @@ export async function handlePersonaAutocomplete(
   _client: Client,
   interaction: AutocompleteInteraction,
   formatValue: (personaId: number) => string = String,
+  include?: (persona: TomoriState) => boolean,
 ): Promise<void> {
   try {
     if (!interaction.channel) {
@@ -141,7 +142,10 @@ export async function handlePersonaAutocomplete(
     }
 
     const focusedValue = (interaction.options.getFocused() || "").toLowerCase();
-    const filtered = rankPersonasByNickname(eligiblePersonas, focusedValue);
+    const filtered = rankPersonasByNickname(
+      include ? eligiblePersonas.filter(include) : eligiblePersonas,
+      focusedValue,
+    );
 
     const limited = filtered.slice(0, 25);
 
