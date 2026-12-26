@@ -26,7 +26,7 @@ import { createVoiceOpusDecoder, downsample48To16 } from "@/utils/voice/audio";
 import { heardCaptionPrefix } from "@/utils/voice/spokenReplyPlayback";
 import { sendVoiceCooldownNotice, sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
 import { checkVoiceJoinAccess, checkVoiceJoinPrivacy, type VoiceJoinIssue } from "@/utils/voice/voiceJoinReadiness";
-import { isSoloVoiceCaller } from "@/utils/voice/voiceRoom";
+import { isSoloVoiceCaller, isVoicePersona } from "@/utils/voice/voiceRoom";
 import {
   isVoiceRoomReady,
   openVoiceRoom,
@@ -303,7 +303,6 @@ async function livePayerUnchanged(credential: GeminiLiveCredential) {
 async function admitLiveInput(
   call: VoiceSession,
   speakerId: string,
-  personaId: number,
   credential: GeminiLiveCredential,
   current: () => boolean,
   send: (access: LiveAdmission) => boolean,
@@ -313,12 +312,12 @@ async function admitLiveInput(
     { kind: "mic", userId: speakerId, signal: call.room.controller.signal },
     ++call.turnSeq,
   );
-  if (!access || access.personaId !== personaId || !(await livePayerUnchanged(credential))) {
+  if (!access || !(await livePayerUnchanged(credential))) {
     if (current()) stopVoiceSession(call.guildId, call);
     return false;
   }
   if (!current()) return false;
-  const { guild, speaker: member, voiceChannel: room, mainPersona: persona } = access;
+  const { guild, speaker: member, voiceChannel: room, persona } = access;
   const ok = await enforceGlobalRateLimit({
     userDiscId: speakerId,
     serverDiscId: guild.id,
@@ -330,7 +329,7 @@ async function admitLiveInput(
   });
   if (!ok) return false;
   if (credential.source === "personal") return (await access.canTrigger()) && current() && send(access);
-  const cooldownType = access.mainPersona.config.cooldown_type ?? CooldownType.OFF;
+  const cooldownType = persona.config.cooldown_type ?? CooldownType.OFF;
   const cooldown = await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
     guild.id,
     speakerId,
@@ -352,7 +351,7 @@ async function admitLiveInput(
         speakerId,
         room.id,
         cooldownType,
-        access.mainPersona.config.cooldown_length ?? 5,
+        persona.config.cooldown_length ?? 5,
         member,
       );
     return sent;
@@ -366,10 +365,11 @@ export async function joinGeminiLiveRoom(
   member: GuildMember,
   user: UserRow,
   interactionId: string,
+  requestedPersonaId: number | undefined,
   locale: string,
   signal: AbortSignal,
   canStart: () => boolean,
-  confirmJoin: (source: GeminiLiveCredential["source"], transcripts: boolean) => Promise<void>,
+  confirmJoin: (source: GeminiLiveCredential["source"], transcripts: boolean, persona: TomoriState) => Promise<void>,
   diagnosticsStartedAt?: number,
 ): Promise<VoiceJoinIssue[]> {
   const diagnostics =
@@ -377,8 +377,9 @@ export async function joinGeminiLiveRoom(
   const guild = room.guild;
   const solo = () => isSoloVoiceCaller(room, member);
   if (!solo()) return ["live_solo"];
-  const check = () => checkVoiceJoinAccess(room, member, user, interactionId, !!diagnostics);
-  const initial = await check();
+  const check = (personaId: number | undefined) =>
+    checkVoiceJoinAccess(room, member, user, interactionId, personaId, !!diagnostics);
+  const initial = await check(requestedPersonaId);
   if (!initial.context || initial.issues.length || initial.sendBlock)
     return initial.issues.length ? initial.issues : ["room_restricted"];
   const { persona, userId } = initial.context;
@@ -648,13 +649,14 @@ export async function joinGeminiLiveRoom(
     return [error instanceof GeminiLiveSetupError ? error.issue : "live_failed"];
   }
   try {
-    const latest = await check();
+    const latest = await check(requestedPersonaId);
     if (latest.issues.length) return latest.issues;
     const privacy = await checkVoiceJoinPrivacy(room, member.id);
     if (privacy.issue) return [privacy.issue];
     if (
       latest.sendBlock ||
       latest.context?.persona.persona_id !== persona.persona_id ||
+      latest.context.persona.persona_lineage_id !== persona.persona_lineage_id ||
       latest.context.persona.gemini_live_voice_name !== persona.gemini_live_voice_name ||
       liveVoice(latest.context.persona)?.languageCode !== voice?.languageCode ||
       !(await livePayerUnchanged(credential)) ||
@@ -666,6 +668,7 @@ export async function joinGeminiLiveRoom(
     if (diagnostics) diagnostics.discordStart = performance.now();
     const call = startVoiceSession({
       client: room.client,
+      persona,
       voiceChannel: room,
       signal,
       diagnosticsEnabled: !!diagnostics,
@@ -704,14 +707,7 @@ export async function joinGeminiLiveRoom(
       const socket = live;
       admitting = socket;
       try {
-        return await admitLiveInput(
-          call,
-          member.id,
-          persona.persona_id,
-          credential,
-          () => socket === live && current(),
-          send,
-        );
+        return await admitLiveInput(call, member.id, credential, () => socket === live && current(), send);
       } catch (error) {
         log.warn("Gemini Live speaker admission failed", error, { serverId: persona.server_id });
         return false;
@@ -776,11 +772,18 @@ export async function joinGeminiLiveRoom(
         if (refreshing || !listening || !isVoiceRoomReady(call) || !solo()) return false;
         refreshing = true;
         try {
-          const access = await check();
+          const access = await check(call.personaId);
+          if (
+            access.issues.includes("invalid_persona") ||
+            (access.context && !isVoicePersona(call, access.context.persona))
+          ) {
+            stop();
+            return false;
+          }
           if (
             access.sendBlock ||
             access.issues.length ||
-            access.context?.persona.persona_id !== persona.persona_id ||
+            !access.context ||
             !(await livePayerUnchanged(credential)) ||
             !solo() ||
             !isVoiceRoomReady(call)
@@ -909,7 +912,7 @@ export async function joinGeminiLiveRoom(
       return ["failed_description"];
     if (diagnostics) diagnostics.discordReady = performance.now();
     memoryRoute = await memoryRouteReady;
-    await confirmJoin(credential.source, transcripts);
+    await confirmJoin(credential.source, transcripts, latest.context.persona);
     if (!canListen() || !isVoiceRoomReady(call)) return ["setup_changed"];
     if (diagnostics) diagnostics.listeningAt = performance.now();
     listening = true;

@@ -7,8 +7,8 @@ aiGenerated: true
 ---
 
 TomoriBot can join a server voice channel, listen to everyone in it, and answer aloud as the main
-persona. A call uses three models: one hears you, one writes the reply, and one speaks it. Each can
-be a hosted service or run on your own machine.
+persona or an Alter. Default and Minimal calls use three models. One hears you, one writes the reply,
+and one speaks it. Each can be a hosted service or run on your own machine.
 
 ## Live demo
 <!-- anchor: live-demo -->
@@ -31,8 +31,8 @@ be a hosted service or run on your own machine.
 1. In `/providers`, add the keys or endpoints you plan to use.
 2. In `/config` > `Models` > `Switch Models`, select a reply model, a `Speech to Text` model that
    understands your language, and a `TTS (Voice Design)` or `TTS (Voice Clone)` model.
-3. In `/config` > `Persona` > `Voice`, choose the main persona and save a voice its speech model
-   can use: a written description, a reference sample, or a named voice.
+3. In `/config` > `Persona` > `Voice`, save a voice for each persona you want to call. Depending on
+   the speech model, you can use a written description, a reference sample, or a named voice.
 4. In `/config` > `Plugins` > `Available Tools`, check `Voice Message and Voice Chat`.
 5. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel. Add
    `Manage Webhooks` if you want written transcripts.
@@ -107,7 +107,7 @@ such as a [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-a
 ## Start your first call
 <!-- anchor: start-your-first-call -->
 
-Join a voice channel and run `/voice join`. TomoriBot warms up all three models, and the private
-reply tells you when she is ready. See
+Join a voice channel and run `/voice join`. To call an Alter, choose her from the `persona` list.
+TomoriBot warms up all three models, and the private reply tells you when she is ready. See
 [Talking in a Call](/features/capabilities/voice-chat/talking-in-a-call/) for what to do next, or
 [Troubleshooting](/features/capabilities/voice-chat/troubleshooting/) if she does not answer.

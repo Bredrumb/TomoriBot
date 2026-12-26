@@ -6,6 +6,8 @@ import type { TomoriState, UserRow } from "@/types/db/schema";
 import { PrivacyLevel } from "@/types/db/schema";
 import { DatabaseUnavailableError } from "@/types/errors";
 import { voiceHistoryPrivacy } from "@/utils/voice/voicePrivacyGuard";
+import { isVoicePersona } from "@/utils/voice/voiceRoom";
+import { getVoiceSession } from "@/utils/voice/voiceSession";
 import { getCachedUserRow, getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { userRepository, whitelistRepository } from "@/utils/db/repositories";
@@ -236,9 +238,9 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
 
   let personasToRespond = selectPersonasForTurn({
     lockedTurn,
+    serverDiscId,
     allPersonas,
     tomoriState,
-    mainPersona,
     fallbackPersona,
     directTrigger,
     isSelfMessage,
@@ -786,9 +788,9 @@ export async function resolveTextCredentialPolicy(params: {
 
 function selectPersonasForTurn(args: {
   lockedTurn: LockedChatTurn;
+  serverDiscId: string;
   allPersonas: TomoriState[];
   tomoriState: TomoriState;
-  mainPersona: TomoriState | null;
   fallbackPersona: TomoriState | null;
   directTrigger: Awaited<ReturnType<typeof validateDirectChatTrigger>>;
   isSelfMessage: boolean;
@@ -805,13 +807,16 @@ function selectPersonasForTurn(args: {
   const selectedPersona = incoming.selectedPersonaId
     ? (args.allPersonas.find((persona) => persona.persona_id === incoming.selectedPersonaId) ?? args.fallbackPersona)
     : args.fallbackPersona;
-  if (
-    incoming.manualStreamingContextOverrides?.spokenTurn &&
-    (!args.mainPersona?.persona_id ||
-      selectedPersona?.persona_id !== args.mainPersona.persona_id ||
-      selectedPersona.persona_id !== incoming.selectedPersonaId)
-  ) {
-    return [];
+  if (incoming.manualStreamingContextOverrides?.spokenTurn) {
+    const session = getVoiceSession(args.serverDiscId);
+    if (
+      !session ||
+      session.personaId !== incoming.selectedPersonaId ||
+      !selectedPersona ||
+      !isVoicePersona(session, selectedPersona)
+    ) {
+      return [];
+    }
   }
   const isAllowedByAccessState = (persona: TomoriState | null | undefined): persona is TomoriState =>
     Boolean(

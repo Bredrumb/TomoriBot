@@ -4,6 +4,7 @@ import type { AssembledServerConfig } from "@/types/db/schema";
 import type { MentionConverter } from "./templates";
 import type { SpokenTurn } from "@/types/tool/interfaces";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
+import { isVoicePersona } from "@/utils/voice/voiceRoom";
 import { getVoiceSession, isVoiceRoomReady, voiceCallParticipantNames } from "@/utils/voice/voiceSession";
 
 export async function buildServerInfoContextItem(params: {
@@ -62,9 +63,15 @@ function voicePresenceSuffix(params: Parameters<typeof buildServerInfoContextIte
     return `, and this message was typed in #${source.channelName} by ${params.triggererName ?? source.message.author.displayName} during the call`;
   }
   const persona = params.snapshot?.tomoriState;
-  if (params.spokenTurn || !persona || persona.is_alter) return "";
+  if (params.spokenTurn || !persona) return "";
   const session = getVoiceSession(params.guildId);
-  if (!session || !isVoiceRoomReady(session) || session.room.channelId === params.channelId) return "";
+  if (
+    !session ||
+    !isVoicePersona(session, persona) ||
+    !isVoiceRoomReady(session) ||
+    session.room.channelId === params.channelId
+  )
+    return "";
   const guild = params.client.guilds.cache.get(params.guildId);
   const room = guild?.channels.cache.get(session.room.channelId);
   if (

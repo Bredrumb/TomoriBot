@@ -1,5 +1,4 @@
 import type { ReminderRow } from "@/types/db/schema";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getTextQuotaRefusalReason } from "@/utils/chat/textQuotaState";
 import type { ChatReminderData } from "@/utils/chat/types";
 import { log } from "@/utils/misc/logger";
@@ -141,9 +140,8 @@ export class VoiceSessionReminders {
     try {
       const speak = async () => {
         if (!isVoiceRoomReady(session) || !session.onReminder) return "room_unavailable";
-        const main = await getCachedMainPersona(session.guildId);
         if (requestSignal.aborted) return "cancelled";
-        if (!main || main.persona_id !== reminder.persona_id) return "persona_changed";
+        if (session.personaId !== reminder.persona_id) return "persona_changed";
 
         const guild = session.client.guilds.cache.get(session.guildId);
         const voiceStates = guild?.voiceStates.cache;

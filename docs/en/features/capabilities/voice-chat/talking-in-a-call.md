@@ -19,10 +19,15 @@ hosted models can use provider quota or credit.
 |---|---|
 | `mode` | `Default` can use tools. `Minimal` skips tools and server document searches. `Live` starts [Gemini Live](/features/capabilities/voice-chat/gemini-live/). |
 | `channel` | Sends her to another voice channel, or moves a call that is already running. |
+| `persona` | Choose an Alter from the list or type her full name. Leave this blank to start a call with the main persona. |
 | `stay` | `true` keeps her connected after everyone leaves. Otherwise she leaves after five minutes with only bots in the room. |
 | `nudges` | `false` stops her from starting topics on her own. |
 | `whitelist_bot` | Lets another TomoriBot account join the conversation. |
 | `diagnostics` | Posts a [latency report](/features/capabilities/voice-chat/troubleshooting/#latency-report) when the call ends. |
+
+When you call an Alter, Discord still shows the main persona's name and avatar in the voice
+channel. Moving or refreshing the call keeps the same persona. To switch, run `/voice leave`
+and start a new call.
 
 A move keeps `stay`, `nudges`, and `diagnostics` unless you change them, and brings recent
 conversation into the new room. With privacy set to `None`, her greeting can mention a Discord
@@ -68,9 +73,10 @@ up to four times before waiting for you. Say "guys, stop" or "二人とも待っ
 ## Talk from a text channel
 <!-- anchor: talk-from-a-text-channel -->
 
-While you are in the call, mention her, reply to her, or use her trigger words in any text channel.
-She answers aloud and can see images in your message if her model supports them. If her voice
-cannot play, she replies in text instead.
+In a Default or Minimal call, reply to the persona or use her trigger words in any text channel.
+Mentioning the bot directly addresses the main persona, even during a call with an Alter.
+The persona in the call answers aloud and can see images in your message if her model supports
+them. If her voice cannot play, she replies in text instead.
 
 From outside every voice channel, you can ask her to pass on a message: "Mirri, tell the people in
 your call that dinner is ready." This needs `Cross-Channel Messaging` and permission to join and

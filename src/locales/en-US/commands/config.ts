@@ -205,12 +205,12 @@ export default {
       voice_page_server_voice_value: `Voice name: {name}`,
       live_voice_title: "Live voice",
       live_voice_choose_button: "Choose Live Voice",
-      live_voice_scope: "One-on-one Gemini Live calls use the main persona's preset.",
+      live_voice_scope: "I use this preset when you choose this persona for a Gemini Live call.",
       live_voice_default_value: "Google's default voice",
       live_voice_provider_required:
         "Add a Gemini API key in `/providers` and allow server billing, or enable Google for text in `/personal providers`.",
       live_voice_browser:
-        "With `/voice join mode:live`, Gemini hears you and speaks directly as the main persona. Voice Design and Voice Clone apply to text-to-speech for voice messages and Default or Minimal calls.\n\n1. Open [Gemini Live in Google AI Studio](https://aistudio.google.com/live?model=gemini-live-1).\n2. Open the voice picker, listen to the presets, and note the name of the one you like.\n3. Return here, enter that name (for example, `Kore`), and submit. Lowercase works too. Your choice takes effect on the next Live call.",
+        "With `/voice join mode:live`, Gemini hears you and speaks directly as the persona you choose. Voice Design and Voice Clone apply to text-to-speech for voice messages and Default or Minimal calls.\n\n1. Open [Gemini Live in Google AI Studio](https://aistudio.google.com/live?model=gemini-live-1).\n2. Open the voice picker, listen to the presets, and note the name of the one you like.\n3. Return here, enter that name (for example, `Kore`), and submit. Lowercase works too. Your choice takes effect on the next Live call.",
       live_voice_label: "Preset name",
       live_voice_help: "Leave blank to use the default Gemini Live voice.",
       live_voice_saved: "New Live calls will use {name}.",

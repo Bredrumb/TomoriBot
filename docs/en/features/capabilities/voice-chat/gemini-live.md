@@ -6,7 +6,7 @@ aiGenerated: true
 ---
 
 Gemini Live is a one-on-one call where Gemini hears your voice directly and answers aloud as the
-main persona, with no separate transcription or speech model. It needs a Google key with access to
+persona you choose, with no separate transcription or speech model. It needs a Google key with access to
 Gemini Live 1.
 
 ## Start a Live call
@@ -16,8 +16,8 @@ Gemini Live 1.
    pay instead when the server and your personal settings allow it.
 2. Check `Voice Message and Voice Chat` and give the bot the permissions from
    [setup](/features/capabilities/voice-chat/setup/#set-up-the-server).
-3. Join a voice channel by yourself and run `/voice join mode:Live`. Wait for the listening notice
-   before you speak.
+3. Join a voice channel by yourself and run `/voice join mode:Live`. Choose an Alter from the
+   `persona` list or leave it blank for the main persona. Wait for the listening notice before you speak.
 
 Pick the persona's voice under `/config` > `Persona` > `Voice` > `Live voice`, or leave it blank for
 Google's default. You can interrupt a reply or type with `/voice say`. The call ends when you run

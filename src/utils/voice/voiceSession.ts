@@ -34,11 +34,17 @@ import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { isDraining } from "@/utils/misc/shutdownState";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { VoiceRoomDiagnostics, type VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
-import { getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
+import {
+  getCachedVoicePersona,
+  getVoiceRoomIssues,
+  isVoicePersona,
+  type VoicePersonaIdentity,
+  voiceRoomParticipantIds,
+} from "@/utils/voice/voiceRoom";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import type { StructuredContextItem } from "@/types/misc/context";
-import { PrivacyLevel, type ReminderRow } from "@/types/db/schema";
+import { PrivacyLevel, type ReminderRow, type TomoriState } from "@/types/db/schema";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
 import type { VoiceRelayRequest, VoiceRelayOutcome } from "@/utils/voice/voiceRelay";
 import type { SpokenReplyPlayback } from "@/utils/voice/spokenReplyPlayback";
@@ -103,7 +109,7 @@ interface VoiceRoom {
 
 type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "nudgesEnabled" | "peerBotId">;
 
-export interface VoiceSession {
+export interface VoiceSession extends VoicePersonaIdentity {
   guildId: string;
   client: Client;
   connection: VoiceConnection;
@@ -338,9 +344,16 @@ export function getVoiceSession(guildId: string): VoiceSession | undefined {
   return sessions.get(guildId);
 }
 
+export async function loadVoicePersonaOrStop(session: VoiceSession) {
+  const persona = await getCachedVoicePersona(session.guildId, session);
+  if (!persona) stopVoiceSession(session.guildId, session);
+  return persona;
+}
+
 export function startVoiceSession(
   params: VoiceRoomSettings & {
     client: Client;
+    persona: TomoriState & { persona_id: number };
     voiceChannel: VoiceChannel;
     signal: AbortSignal;
     members: Map<string, PrivacyLevel>;
@@ -362,6 +375,8 @@ export function startVoiceSession(
 
   const session: VoiceSession = {
     guildId,
+    personaId: params.persona.persona_id,
+    personaLineageId: params.persona.persona_lineage_id,
     client,
     connection,
     player: createAudioPlayer({ behaviors: { maxMissedFrames: Number.POSITIVE_INFINITY } }),
@@ -869,20 +884,17 @@ async function activateEligibleVoiceRoom(
 ): Promise<boolean> {
   const epoch = session.room;
   try {
-    const main = (await personaRepository.loadAllForServer(session.guildId)).find((persona) => !persona.is_alter);
+    const personas = await personaRepository.loadAllForServer(session.guildId);
+    const persona = personas.find((candidate) => isVoicePersona(session, candidate));
     if (epoch.controller.signal.aborted) return false;
-    if (
-      main?.persona_id &&
-      main.config.voice_message_enabled &&
-      main.config.thought_log_channel_disc_id !== channel.id
-    ) {
+    if (persona?.config.voice_message_enabled && persona.config.thought_log_channel_disc_id !== channel.id) {
       const access = await getCachedWhitelistStatus(session.guildId, channel.id);
       if (epoch.controller.signal.aborted) return false;
-      if (access.isTriggerAllowed && isPersonaAllowedForTrigger(access, null, main.persona_id)) {
+      if (access.isTriggerAllowed && isPersonaAllowedForTrigger(access, null, session.personaId)) {
         return await activateVoiceRoom(
           session,
           channel,
-          transcriptsAllowed && main.config.voice_transcript_chat_mode === true,
+          transcriptsAllowed && persona.config.voice_transcript_chat_mode === true,
           locale,
         );
       }
@@ -1007,9 +1019,12 @@ function destroySession(session: VoiceSession): void {
   session.clips.clear();
   session.history = [];
   const transcript = session.memoryTranscript.take();
-  void extractVoiceCallMemories(session.client, session.guildId, transcript).catch((error: unknown) => {
-    log.warn("Post-call memory extraction failed", error, { metadata: { guildId: session.guildId } });
-  });
+  const { client, guildId, personaId, personaLineageId } = session;
+  void extractVoiceCallMemories(client, guildId, transcript, { personaId, personaLineageId }).catch(
+    (error: unknown) => {
+      log.warn("Post-call memory extraction failed", error, { metadata: { guildId } });
+    },
+  );
   if (sessions.get(session.guildId) === session) {
     sessions.delete(session.guildId);
     voicePrivacyRooms.delete(session.guildId);

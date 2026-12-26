@@ -4,7 +4,6 @@ import { renderMemoryNoticeContent } from "@/tools/functionCalls/memoryNoticeCon
 import { saveLongTermMemory } from "@/tools/functionCalls/memoryTool";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { getCachedActiveBlocksForUser } from "@/utils/cache/personaUserBlockCache";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatusOrThrow } from "@/utils/cache/userCache";
 import type { GenerationTurnResult } from "@/utils/chat/types";
 import {
@@ -32,6 +31,7 @@ import {
 import { startQueryRetrieval } from "@/utils/text/context/queryRetrieval";
 import { localizer } from "@/utils/text/localizer";
 import { charsToTokensText, type TokenUsage } from "@/utils/text/tokenEstimate";
+import { getCachedVoicePersona, type VoicePersonaIdentity } from "@/utils/voice/voiceRoom";
 import type { resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
 
 const MAX_CALL_TRANSCRIPT_CHARS = 24_000;
@@ -106,7 +106,7 @@ const extractionSchema = z.strictObject({
 });
 const responseSchema = z.toJSONSchema(extractionSchema, { target: "openapi-3.0" });
 
-function mayExtract(persona: TomoriState | null): persona is TomoriState & { persona_id: number } {
+function mayExtract(persona: TomoriState | undefined): persona is TomoriState & { persona_id: number } {
   return Boolean(persona?.persona_id && persona.persona_lineage_id && persona.config.self_teaching_enabled);
 }
 
@@ -143,10 +143,11 @@ export async function extractVoiceCallMemories(
   client: Client,
   guildId: string,
   transcript: TranscriptLine[],
+  identity: VoicePersonaIdentity,
 ): Promise<void> {
   const userLines = transcript.filter((line) => line.kind === "user");
   if (!userLines.some((line) => line.route.state.llm.supports_structoutput || !usedAdmittedModel(line))) return;
-  const persona = await getCachedMainPersona(guildId);
+  const persona = await getCachedVoicePersona(guildId, identity);
   if (!mayExtract(persona)) return;
 
   const participants = new Map(userLines.map((line) => [line.speakerId, line]));
@@ -283,9 +284,8 @@ export async function extractVoiceCallMemories(
   try {
     const capability = await resolveStructuredOutputCapability(providerName);
     if (!capability) return;
-    const current = await getCachedMainPersona(guildId);
-    if (!mayExtract(current) || current.persona_id !== persona.persona_id || current.persona_lineage_id !== lineageId)
-      return;
+    const current = await getCachedVoicePersona(guildId, identity);
+    if (!mayExtract(current)) return;
     const reportUsage = createProviderUsageRecorder(usageContext, modelCodename);
     let measured = false;
     const result = await withProviderUsageContext(
@@ -355,9 +355,8 @@ export async function extractVoiceCallMemories(
   for (const item of memories) {
     const speaker = byLabel.get(item.speaker);
     if (!speaker) continue;
-    const current = await getCachedMainPersona(guildId);
-    if (!mayExtract(current) || current.persona_id !== persona.persona_id || current.persona_lineage_id !== lineageId)
-      break;
+    const current = await getCachedVoicePersona(guildId, identity);
+    if (!mayExtract(current)) break;
     if (item.scope === "personal" && !current.config.personal_memories_enabled) continue;
     const keys = item.scope === "server" ? serverKeys : personalKeys.get(item.speaker);
     const key = memoryKey(item.memory);
@@ -380,8 +379,8 @@ export async function extractVoiceCallMemories(
   }
 
   if (savedByPerson.size === 0) return;
-  const current = await getCachedMainPersona(guildId);
-  if (current?.persona_id !== persona.persona_id) return;
+  const current = await getCachedVoicePersona(guildId, identity);
+  if (!current) return;
   const logId = current.config.thought_log_channel_disc_id;
   if (!logId || sources.has(logId)) return;
   const locale = latest.channel.guild.preferredLocale;

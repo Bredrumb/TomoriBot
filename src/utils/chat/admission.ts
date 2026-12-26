@@ -389,7 +389,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     messageProxyRecord,
     referencedMessage,
   };
-  const voiceSession = maySpeak && mightTriggerVoicePersona(queueArgs) ? session : undefined;
+  const voiceSession = maySpeak && mightTriggerVoicePersona(queueArgs, session) ? session : undefined;
   if (!voiceSession) {
     const textDisposition = await evaluateTextInput();
     if (textDisposition) return textDisposition;

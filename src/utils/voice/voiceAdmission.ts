@@ -1,16 +1,14 @@
 import { ChannelType } from "discord.js";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCache";
-import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
-import { log } from "@/utils/misc/logger";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import type { VoiceRelayRequest } from "@/utils/voice/voiceRelay";
 import type { VoiceReminderRequest } from "@/utils/voice/voiceReminders";
-import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
+import { evaluateVoiceTriggerAccess, getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
 import {
   isVoiceCallParticipant,
   isVoiceRoomReady,
+  loadVoicePersonaOrStop,
   type VoiceSession,
   type VoiceTextSource,
 } from "@/utils/voice/voiceSession";
@@ -57,16 +55,13 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     (!(textSource || turn.kind === "nudge") || isVoiceCallParticipant(session, turn.userId));
   if (!isInCurrentRoom()) return;
 
-  const mainPersona = await getCachedMainPersona(session.guildId);
-  const personaId = mainPersona?.persona_id;
-  if (!mainPersona || !personaId) {
-    log.warn(`Voice turn dropped, no main persona | ${tag}`);
-    return;
-  }
+  const persona = await loadVoicePersonaOrStop(session);
+  if (!persona) return;
+  const { personaId } = session;
 
   if (
-    !mainPersona.config.voice_message_enabled ||
-    mainPersona.config.thought_log_channel_disc_id === voiceChannel.id ||
+    !persona.config.voice_message_enabled ||
+    persona.config.thought_log_channel_disc_id === voiceChannel.id ||
     (reminder && personaId !== reminder.persona_id) ||
     (textSource && personaId !== textSource.personaId)
   ) {
@@ -75,17 +70,16 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   const user = await getCachedUserRow(turn.userId);
   const userId = user?.user_id ?? null;
   const locale = user?.language_pref ?? guild.preferredLocale ?? "en-US";
-  let transcripts =
-    !relay && room.transcriptsEnabledAtStart && (mainPersona.config.voice_transcript_chat_mode ?? false);
+  let transcripts = !relay && room.transcriptsEnabledAtStart && (persona.config.voice_transcript_chat_mode ?? false);
   const isCurrentSpeaker = () =>
     isInCurrentRoom() &&
     getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, false).length === 0 &&
     !resolveBotSendBlock(voiceChannel, guild.members.me);
   const canTrigger = async (): Promise<boolean> => {
     if (!isCurrentSpeaker()) return false;
-    const latest = await getCachedMainPersona(session.guildId);
+    const latest = await loadVoicePersonaOrStop(session);
     if (
-      latest?.persona_id !== personaId ||
+      !latest ||
       (relay && !relay.allowsPersona(latest)) ||
       !latest.config.voice_message_enabled ||
       latest.config.thought_log_channel_disc_id === voiceChannel.id
@@ -93,20 +87,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
       return false;
     }
     const roles = speaker.roles.cache;
-    const access = await evaluateChatAccess({
-      isDMChannel: false,
-      isManuallyTriggered: true,
-      isSelfMessage: false,
-      isAutochatOverride: false,
-      guildDiscId: session.guildId,
-      fallbackUserDiscId: turn.userId,
-      message: { id: tag, channelId: voiceChannel.id },
-      memberRoleDiscIds: Array.from(roles.keys()),
-      effectiveChannelId: voiceChannel.id,
-      serverId: mainPersona.server_id,
-      userId,
-      allPersonas: [latest],
-    });
+    const access = await evaluateVoiceTriggerAccess(voiceChannel, speaker, userId, tag, [latest]);
     return (
       !access.rejectedByWhitelist &&
       isPersonaAllowedForTrigger(access.whitelistStatus, access.personalSpotlightStatus, personaId) &&
@@ -117,10 +98,10 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   };
   const canPublish = async (access?: Promise<boolean>): Promise<boolean> => {
     if (!transcripts || !isCurrentSpeaker()) return false;
-    const current = await getCachedMainPersona(session.guildId);
+    const current = await loadVoicePersonaOrStop(session);
     transcripts =
       transcripts &&
-      current?.persona_id === personaId &&
+      !!current &&
       current.config.voice_message_enabled &&
       (current.config.voice_transcript_chat_mode ?? false);
     if (!transcripts || !(await (access ?? canTrigger()))) return false;
@@ -135,7 +116,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     speaker,
     userId,
     locale,
-    mainPersona,
+    persona,
     personaId,
     voiceChannel,
     isCurrentSpeaker,
