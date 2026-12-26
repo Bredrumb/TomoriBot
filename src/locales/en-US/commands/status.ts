@@ -1,6 +1,8 @@
 export default {
   status: {
     prompt_hidden: `Prompt text is hidden. Members need Manage Server permission or enabled prompt inspection to view it.`,
+    history_permission_heading: `I may miss earlier messages`,
+    history_permission_detail: `Grant me **Read Message History** in this channel so I can read earlier messages and reply directly to them.`,
     description: `Show current personal, server, or persona status.`,
     page_description: `Category to open the dashboard on.`,
     persona_description: `Persona to show on the Persona pages.`,

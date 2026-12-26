@@ -22,6 +22,10 @@ The `/status` slash command provides a read-only snapshot dashboard for durable 
 
 The dashboard organizes settings into five ordered categories: Persona, Behavior, Access, Personal, and Models. Invocations open on the main persona's Identity page. Every view renders category buttons across the top, allowing users to switch among categories without re-running the command.
 
+The initial private reply warns members with `Manage Server` when the bot lacks
+`Read Message History` in the current channel. The command checks Discord's interaction permissions.
+An invalid page or persona takes priority in the same notice area.
+
 ### Persistent interaction routing
 
 Category and page controls use versioned `status:v1` interaction routes registered with the global interaction router. These routes preserve the selected persona ID across category transitions and rebuild pages from fresh database rows on each interaction. Because routes encode all required state into custom IDs, the dashboard operates without Discord component collectors or database writes.

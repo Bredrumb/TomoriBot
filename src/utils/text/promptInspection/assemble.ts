@@ -11,6 +11,7 @@ import {
 } from "@/utils/chat/historySimplifier";
 import { readReunionNote } from "@/utils/chat/reunionPresence";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
+import { botLacksMessageHistory } from "@/utils/discord/channelReadAccess";
 import { resolvePreferredDiscordDisplayName } from "@/utils/discord/displayName";
 import { resolveEffectivePersona, resolvePromptPersona } from "@/utils/provider/textModelSelection";
 import { attachPersonaMentionMapToContextItems, buildPersonaMentionCatalog } from "@/utils/text/personaMentionHandles";
@@ -400,6 +401,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     channelDesc,
     channelName,
     channelId: textChannel.id,
+    missingHistoryPermission: botLacksMessageHistory(textChannel),
     parentChannelId,
     client,
     triggererName: snapshotNaming.nickname,

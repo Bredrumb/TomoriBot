@@ -13,7 +13,15 @@ import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as reunionPresence from "@/utils/chat/reunionPresence";
 import { afterEach, describe, expect, it, spyOn, setSystemTime } from "bun:test";
-import { Collection, ComponentType, type Message, MessageReferenceType, MessageType } from "discord.js";
+import {
+  Collection,
+  ComponentType,
+  type Message,
+  MessageReferenceType,
+  MessageType,
+  PermissionsBitField,
+} from "discord.js";
+import { log } from "@/utils/misc/logger";
 import { buildChatTurnContext } from "@/utils/chat/contextPipeline";
 import { clearTextLookupResults, RecentLookupResults } from "@/utils/chat/recentLookupResults";
 import { normalizeChatInvocation } from "@/utils/chat/admission";
@@ -117,6 +125,78 @@ describe("context pipeline prompt model", () => {
   afterEach(() => {
     setSystemTime();
     clearTextLookupResults("inspection-parity");
+  });
+
+  it("warns the model on every affected text turn and throttles only the diagnostics", async () => {
+    const { turn } = buildTurn(false);
+    const { admission } = turn.lockedTurn;
+    const { client, message, incoming } = admission;
+    const channel = createGuildTextChannel(admission.channel.id, { guildId: turn.serverDiscId });
+    let permissions: PermissionsBitField | null = null;
+    Object.assign(channel, {
+      client,
+      permissionsFor: () => permissions,
+      messages: { cache: new Collection(), fetch: async () => new Collection() },
+    });
+    Object.assign(channel.guild, { name: "Harbor", members: { cache: new Map(), fetch: async () => null } });
+    Object.assign(admission, { channel });
+    Object.assign(message, { channel, guild: channel.guild });
+    turn.guild = channel.guild;
+    using _sql = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+    using _privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+    using _blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+    using _row = spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+    using _blocks = spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+    using _model = spyOn(channelLlmCache, "getCachedChannelLlm").mockResolvedValue(null);
+    using warn = spyOn(log, "warn").mockImplementation(() => {});
+    using metric = spyOn(log, "metric").mockImplementation(() => {});
+    const notices = async () => {
+      const context = await buildChatTurnContext(turn);
+      expect(JSON.stringify(context.simplifiedMessages)).not.toContain("Read Message History");
+      return context.contextItems.filter(
+        (item) =>
+          item.metadataTag === ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT &&
+          item.parts.some(
+            (part) =>
+              part.type === "text" && part.text.startsWith("[System:") && part.text.includes("Read Message History"),
+          ),
+      );
+    };
+
+    setSystemTime(message.createdTimestamp);
+    expect(await notices()).toHaveLength(0);
+    permissions = new PermissionsBitField(["ViewChannel", "SendMessages"]);
+    const inspection = await assemblePromptInspection({
+      client,
+      guild: channel.guild,
+      channel,
+      user: message.author,
+      userData: turn.userRow,
+      tomoriState: turn.persona,
+      personas: turn.allPersonas,
+      selectedPersona: turn.persona,
+      costCredentialSource: "server",
+      includeTools: false,
+    });
+    expect(JSON.stringify(inspection?.contextItems)).toContain("Read Message History");
+    expect(metric.mock.calls.some(([name]) => name === "chat_history_permission_missing")).toBe(false);
+    incoming.manualStreamingContextOverrides = { spokenTurn: createSpokenTurn() };
+    expect(await notices()).toHaveLength(0);
+    incoming.manualStreamingContextOverrides = undefined;
+    expect(await notices()).toHaveLength(1);
+    expect(await notices()).toHaveLength(1);
+    const warnings = () =>
+      warn.mock.calls.filter(([, , context]) => context?.errorType === "MissingReadMessageHistory");
+    const samples = () => metric.mock.calls.filter(([name]) => name === "chat_history_permission_missing");
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0][3]?.retain).toBe(true);
+    expect(samples()).toHaveLength(1);
+    setSystemTime(message.createdTimestamp + 15 * 60_000);
+    expect(await notices()).toHaveLength(1);
+    permissions.add("ReadMessageHistory");
+    expect(await notices()).toHaveLength(0);
+    expect(warnings()).toHaveLength(2);
+    expect(samples()).toHaveLength(2);
   });
 
   it("rebuilds a manual text prompt with the same authors, media, references, dates and prefill", async () => {
