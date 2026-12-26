@@ -213,10 +213,8 @@ export function imageModelPageFingerprint(
       JSON.stringify([
         scope.kind,
         scope.ownerId,
-        models.map((m) => [m.provider, m.modelId, m.enabled, m.name, m.purpose]),
-        ...(defaultStart === undefined
-          ? []
-          : [defaultStart, models.map((m) => [Boolean(m.isDefault), Boolean(m.isExplicitDefault)])]),
+        models.map((m) => [m.provider, m.modelId, m.enabled, m.name, m.purpose, Boolean(m.isExplicitDefault)]),
+        ...(defaultStart === undefined ? [] : [defaultStart, models.map((m) => Boolean(m.isDefault))]),
       ]),
     )
     .digest("base64url")

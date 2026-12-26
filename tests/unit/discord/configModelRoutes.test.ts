@@ -748,7 +748,9 @@ describe("config models switch page", () => {
       provider: index === 0 ? "novelai" : "openrouter",
       providerLabel: index === 0 ? "NovelAI" : "OpenRouter",
       purpose: "Scene illustration ".repeat(8),
+      imageSupports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: false },
       enabled: index === 0 || index === 50,
+      isDefault: index === 0,
     }));
     const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
     const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(undefined);
@@ -782,8 +784,18 @@ describe("config models switch page", () => {
       for (const group of groups.slice(1)) harness.checkboxValues[group.custom_id] = [];
       await submit(false);
       options[0].enabled = false;
+      options[0].isDefault = false;
+      options[50].isDefault = true;
       await submit();
       options[0].enabled = true;
+      options[0].isDefault = true;
+      options[50].isDefault = false;
+      options[0].isExplicitDefault = true;
+      await submit();
+      options[0].isExplicitDefault = false;
+      options[0].isDefault = false;
+      options[50].isDefault = true;
+      options[50].isExplicitDefault = true;
       harness.checkboxValues[groups[0].custom_id] = ["10"];
       await submit();
       expect(save).not.toHaveBeenCalled();
