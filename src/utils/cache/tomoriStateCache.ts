@@ -2,7 +2,13 @@ import type { TomoriState } from "@/types/db/schema";
 import { DatabaseUnavailableError } from "@/types/errors";
 import { TOMORI_STATE_CACHE_TTL_MS } from "@/constants/cacheTtl";
 import { personaRepository } from "@/utils/db/repositories";
-import { cache, clearTomoriStateEntries, lastDbError, invalidateTomoriStateCache } from "./tomoriStateCacheStore";
+import {
+  cache,
+  clearTomoriStateEntries,
+  lastDbError,
+  invalidateTomoriStateCache,
+  pendingPersonaLoads,
+} from "@/utils/cache/tomoriStateCacheStore";
 import { log } from "../misc/logger";
 
 // Kept as a re-export for existing callers; repositories must import tomoriStateCacheStore directly to avoid a
@@ -62,10 +68,19 @@ export async function getCachedAllPersonas(serverDiscId: string): Promise<Tomori
   }
 
   cacheMisses++;
+  const pending = pendingPersonaLoads.get(serverDiscId);
+  if (pending) return pending;
 
-  try {
-    const personas = await personaRepository.loadAllForServer(serverDiscId);
+  const load = personaRepository.loadAllForServer(serverDiscId).then(onSuccess, onFailure);
+  pendingPersonaLoads.set(serverDiscId, load);
+  return load;
 
+  function finishLoad(): boolean {
+    return pendingPersonaLoads.get(serverDiscId) === load && pendingPersonaLoads.delete(serverDiscId);
+  }
+
+  function onSuccess(personas: TomoriState[]) {
+    if (!finishLoad()) return getCachedAllPersonas(serverDiscId);
     lastDbError.delete(serverDiscId);
 
     if (personas.length > 0) {
@@ -92,7 +107,10 @@ export async function getCachedAllPersonas(serverDiscId: string): Promise<Tomori
     }
 
     return personas;
-  } catch (error) {
+  }
+
+  function onFailure(error: unknown) {
+    if (!finishLoad()) return getCachedAllPersonas(serverDiscId);
     // Track DB errors so the UI layer can show "Currently Updating..."
     // instead of the misleading "Initial Setup Required"
     if (error instanceof DatabaseUnavailableError) {
