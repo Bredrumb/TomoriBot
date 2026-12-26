@@ -112,9 +112,11 @@ export function getAvailableToolsForProvider(tools: Iterable<Tool>, provider: st
 export function allowsInteractionImage({
   tomoriState,
   streamContext,
-}: Pick<ToolContext, "tomoriState" | "streamContext">): boolean {
+  borrowsTriggerMessage,
+}: Pick<ToolContext, "tomoriState" | "streamContext" | "borrowsTriggerMessage">): boolean {
   return (
     tomoriState.config.imagegen_enabled &&
+    !borrowsTriggerMessage &&
     !streamContext?.disableAllTools &&
     streamContext?.deliveryMode !== "user_impersonation" &&
     (streamContext?.deliberateToolAllowedNames?.includes("generate_image") ?? true)

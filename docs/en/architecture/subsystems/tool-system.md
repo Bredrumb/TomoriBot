@@ -54,6 +54,8 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   Both image pipelines expand the snippet in the provider request. History and prompt attachments
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
 - `interact_with_target` attempts one illustration when the turn allows `generate_image`.
+  System turns that borrow a message keep gestures text-only and omit the message author
+  from the receiving persona's next turn so the gesture cannot spend a bystander's quota.
   Its schema has no image options. Dispatch resolves the invoker's eligible personal or server
   default and the server's optional gesture style. The actor comes first and the target second.
   Standard and NovelAI images use the same server quota rules as ordinary images. Personal keys

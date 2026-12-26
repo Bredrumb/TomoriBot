@@ -136,7 +136,7 @@ export class ConditioningInteractionTool extends BaseTool {
       ) {
         return { success: false, error: "Missing permission to post an embed in this channel." };
       }
-      const invokerId = resolveTriggererDiscordId(context);
+      const invokerId = context.borrowsTriggerMessage ? undefined : resolveTriggererDiscordId(context);
       const invoker = invokerId ? await context.channel.guild.members.fetch(invokerId).catch(() => null) : null;
       if (resolution.targetType === "persona") {
         if (resolution.persona.persona_id === actor.persona_id) {
@@ -152,7 +152,9 @@ export class ConditioningInteractionTool extends BaseTool {
           invoker?.roles.cache.map((role) => role.id),
           parentId,
         );
-        const userId = context.internalUserId ?? context.streamContext?.triggererUserId;
+        const userId =
+          context.internalUserId ??
+          (context.borrowsTriggerMessage ? undefined : context.streamContext?.triggererUserId);
         const spotlight = userId
           ? await getCachedPersonalSpotlightStatus(actor.server_id, userId, parentId ?? context.channel.id)
           : null;

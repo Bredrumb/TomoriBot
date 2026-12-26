@@ -344,6 +344,22 @@ it("keeps a playful pardon from waking a persona serving a real sentence", async
   expect(f.queued).not.toHaveBeenCalled();
 });
 
+it("keeps the author of a borrowed message out of gesture billing and the target's next turn", async () => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.borrowsTriggerMessage = true;
+  f.context.streamContext = { disableYouTubeProcessing: false, triggererUserId: 12 };
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(generate).not.toHaveBeenCalled();
+  expect(f.whitelistSpy.mock.calls[0][2]).toBeUndefined();
+  expect(spotlightCache.getCachedPersonalSpotlightStatus).not.toHaveBeenCalled();
+  const receiver = f.queued.mock.calls[0][0];
+  expect(receiver.borrowsTriggerMessage).toBe(true);
+  expect(receiver.manualTriggerInvoker).toBeUndefined();
+});
+
 it("delivers a text gesture when the turn disallows image generation", async () => {
   const f = fixture();
   f.actor.config.imagegen_enabled = true;
