@@ -15,6 +15,7 @@ import type { ModalOptions } from "@/types/discord/modal";
 import type { WhitelistCheckResult } from "@/types/misc/channelWhitelist";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
+import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as planner from "@/utils/provider/hiddenImageTurn";
 import * as credentials from "@/utils/provider/credentialResolver";
@@ -52,11 +53,12 @@ const MODEL: models.GenerationModelChoice = {
   name: "fixture-model",
 };
 
-const user = createUserRow();
+const user = createUserRow({ user_disc_id: "fake_user_id" });
 const client = { user: { id: "fixture-bot" } } as Client;
 let personas: TomoriState[] = [];
 let whitelist = OPEN_ACCESS;
 let spotlight: PersonalSpotlightStatus | null = null;
+let blockedId: number | null = null;
 let forms: ModalOptions[] = [];
 let started: Parameters<typeof planner.runHiddenImageTurn>[0][];
 const webhook = { id: "fixture-webhook" } as Webhook;
@@ -68,6 +70,7 @@ beforeEach(() => {
   useRoster(40);
   whitelist = OPEN_ACCESS;
   spotlight = null;
+  blockedId = null;
   forms = [];
   started = [];
   restores.push(
@@ -76,6 +79,20 @@ beforeEach(() => {
     spyOn(personaRepository, "loadState").mockImplementation(async () => personas[0]),
     spyOn(whitelistCache, "getCachedWhitelistStatus").mockImplementation(async () => whitelist),
     spyOn(spotlightCache, "getCachedPersonalSpotlightStatus").mockImplementation(async () => spotlight),
+    spyOn(blockCache, "getCachedActiveBlocksForUser").mockImplementation(async (serverId, userDiscId) =>
+      blockedId && serverId === personas[0].server_id && userDiscId === user.user_disc_id
+        ? [
+            {
+              server_id: serverId,
+              persona_id: blockedId,
+              user_disc_id: userDiscId,
+              block_type: "block",
+              reason: "fixture",
+              expires_at: new Date(Date.now() + 60_000),
+            },
+          ]
+        : [],
+    ),
     spyOn(userRepository, "loadByDiscordId").mockResolvedValue(user),
     spyOn(models, "loadGenerationModelChoices").mockResolvedValue([MODEL]),
     spyOn(models, "validateGenerationModelSelection").mockResolvedValue(MODEL),
@@ -308,6 +325,14 @@ describe("image options", () => {
     await run();
     expect(started[0].tomoriState.persona_id).toBe(2);
   });
+  it("omits a persona that blocked the invoker from suggestions and automatic selection", async () => {
+    blockedId = 1;
+    expect(await suggestions("persona")).not.toContainEqual(
+      expect.objectContaining({ value: generationPersonaOptionValue(1) }),
+    );
+    await run();
+    expect(started[0].tomoriState.persona_id).toBe(2);
+  });
   it("does not start a paid image when the Alter cannot post in this channel", async () => {
     restores.push(spyOn(webhooks, "resolveManagedChannelWebhook").mockResolvedValue(null));
     const { submission } = await run("Persona 40");
@@ -322,11 +347,13 @@ describe("image options", () => {
     "whitelist",
     "spotlight",
     "jailed",
+    "blocked",
   ])("refuses %s privately before opening", async (reason) => {
     if (reason === "ambiguous") personas[1].persona_nickname = "Persona 40";
     if (reason === "whitelist") whitelistOnly(1);
     if (reason === "spotlight") spotlightOnly(1);
     if (reason === "jailed") personas[39].jailed_until = new Date(Date.now() + 60_000);
+    if (reason === "blocked") blockedId = 40;
     const { command } = await run(reason === "unknown" ? "Missing" : "Persona 40");
     expect(callMethods(command)).toEqual(["reply"]);
     expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
@@ -336,11 +363,18 @@ describe("image options", () => {
     expect(forms).toHaveLength(0);
     noGeneration();
   });
-  it.each(["removed", "restricted", "default", "jailed"])("rechecks the %s sender on submit", async (reason) => {
+  it.each([
+    "removed",
+    "restricted",
+    "default",
+    "jailed",
+    "blocked",
+  ])("rechecks the %s sender on submit", async (reason) => {
     const { submission } = await run(reason === "default" ? undefined : generationPersonaOptionValue(40), () => {
       if (reason === "removed") personas.pop();
       else if (reason === "jailed") personas[39] = { ...personas[39], jailed_until: new Date(Date.now() + 60_000) };
       else if (reason === "restricted") whitelistOnly(1);
+      else if (reason === "blocked") blockedId = 40;
       else spotlightOnly(2);
     });
     expect(JSON.stringify(submission)).toContain(

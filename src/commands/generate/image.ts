@@ -1,4 +1,4 @@
-import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
+import { respondWithGenerationPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
 import {
   resolveImageStyleOption,
   respondWithImageStyleChoices,
@@ -82,8 +82,6 @@ import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerati
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
-import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
-import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 
 const MODAL_CUSTOM_ID = "generate_image_modal";
 const PROMPT_INPUT_ID = "prompt_input";
@@ -130,11 +128,11 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
   );
 
 const modelAutocomplete = createGenerationModelAutocomplete("image");
-export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) => {
+export const autocomplete: typeof modelAutocomplete = (client, interaction) => {
   const focused = interaction.options.getFocused(true).name;
   if (focused === "model") return modelAutocomplete(client, interaction);
   if (focused === "style_snippet") return respondWithImageStyleChoices(interaction);
-  return handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue, canPersonaSpeak);
+  return respondWithGenerationPersonaChoices(interaction);
 };
 
 async function getDiffusionModelCodename(diffusionModelId: number): Promise<string> {

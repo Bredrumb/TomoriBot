@@ -22,6 +22,7 @@ import { clearPersonaAppearances } from "@/utils/cache/personaAppearanceCacheSto
 import * as channelPrompts from "@/utils/cache/channelPromptCache";
 import * as whitelist from "@/utils/cache/channelWhitelistCache";
 import * as spotlight from "@/utils/cache/personalSpotlightCache";
+import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
 import * as modals from "@/utils/discord/ui/modals";
 import * as textDisplayModals from "@/utils/discord/textDisplayModal";
@@ -175,6 +176,7 @@ beforeEach(() => {
       hasChannelCooldownOverride: false,
     }),
     spyOn(spotlight, "getCachedPersonalSpotlightStatus").mockResolvedValue(null),
+    spyOn(blockCache, "getCachedActiveBlocksForUser").mockResolvedValue([]),
     spyOn(quota, "checkImageQuota").mockResolvedValue({ allowed: true }),
     spyOn(usableImages, "loadUsableImageModels").mockResolvedValue([checkedImage]),
     spyOn(textDisplayModals, "attachTextDisplayModalCollector").mockImplementation(() => {}),
@@ -404,6 +406,7 @@ describe("auto image planning credentials", () => {
   it("generates through a registered option without a stored text key", async () => {
     await execute();
 
+    expect(blockCache.getCachedActiveBlocksForUser).not.toHaveBeenCalled();
     expect(command.calls.map((call) => call.method)).toEqual(["showModal"]);
     expect(resolveCredentials).toHaveBeenCalledWith({
       scope: { kind: "server", ownerId: state.server_id },

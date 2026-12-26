@@ -3,7 +3,9 @@ import type { TomoriState } from "@/types/db/schema";
 import { userRepository } from "@/utils/db/repositories";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
+import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
 import { filterPersonasForTrigger } from "@/utils/persona/personaAccess";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
 import type { CommandAutocompleteFunction } from "@/utils/discord/commandLoader";
 
@@ -54,6 +56,26 @@ export function rankedPersonaChoices(
         ],
   );
   return [...leading, ...choices].slice(0, 25);
+}
+
+export async function respondWithGenerationPersonaChoices(interaction: AutocompleteInteraction): Promise<void> {
+  const { channel, guildId, user } = interaction;
+  if (!channel) return interaction.respond([]);
+  const [state, invoker] = await Promise.all([
+    getCachedTomoriState(guildId ?? user.id),
+    userRepository.loadByDiscordId(user.id),
+  ]);
+  if (!state) return interaction.respond([]);
+  const personas = await loadAvailablePersonas({
+    guildId,
+    userDiscId: user.id,
+    serverId: state.server_id,
+    userId: invoker?.user_id,
+    channelId: channel.id,
+    parentChannelId: channel.isThread() ? channel.parent?.id : undefined,
+    member: interaction.guild?.members.cache.get(user.id) ?? null,
+  });
+  await interaction.respond(rankedPersonaChoices(interaction, personas, generationPersonaOptionValue));
 }
 
 export async function respondWithPersonaChoices(

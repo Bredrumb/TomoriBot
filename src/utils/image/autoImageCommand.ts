@@ -295,7 +295,8 @@ export async function executeAutoImageCommand(
   }
 
   const personaScope = {
-    serverDiscId,
+    guildId: interaction.guildId,
+    userDiscId: interaction.user.id,
     serverId: tomoriState.server_id,
     userId: userData.user_id,
     channelId: interaction.channel.id,
