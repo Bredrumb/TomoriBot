@@ -1129,6 +1129,15 @@ export default {
       switch_models_description: `Escolha um modelo padrão para cada recurso e quais modelos posso usar para gerar imagens.`,
       image_models_button: "Alterar modelos de imagem permitidos",
       image_models_summary: "**Geração de imagens** · {enabled} de {total} modelos selecionados",
+      image_default_button: "Alterar modelo de imagem padrão",
+      image_default_group: "Modelo de imagem padrão",
+      image_default_summary: "> Interações divertidas · {model}",
+      image_default_auto_summary: "> Interações divertidas · {model} (automático)",
+      image_default_auto: "Automático",
+      image_default_auto_description:
+        "Nas interações divertidas, uso o modelo de texto para imagem ativado mais recentemente.",
+      image_default_updated: "Modelo de imagem padrão atualizado",
+      image_default_saved: "Vou usar {model} nas interações divertidas.",
       image_models_group: "Modelos de imagem permitidos",
       image_models_continuation: "Continuação ({index})",
       image_models_description: "Posso escolher qualquer modelo marcado para gerar imagens neste servidor.",
@@ -1331,6 +1340,12 @@ export default {
         "Este servidor atingiu o limite de {limit} estilos. Você pode editar um estilo ou excluir um para liberar espaço.",
       image_style_placeholder: "Escolha um estilo...",
       image_style_add: "+ Adicionar estilo",
+      image_style_default_button: "Alterar estilo padrão",
+      image_style_default_label: "Padrão para interações divertidas",
+      image_style_default_description:
+        "Uso este estilo em /reward, /punish e nas interações divertidas no chat se você não escolher outro.",
+      image_style_default_saved: "Vou usar **{name}** nas interações divertidas se você não escolher outro estilo.",
+      image_style_default_cleared: "Removi o estilo padrão das interações divertidas.",
       image_style_delete: "Excluir estilo",
       image_style_delete_description:
         "Escolha o estilo que quer excluir. Vou pedir sua confirmação antes de removê-lo.",

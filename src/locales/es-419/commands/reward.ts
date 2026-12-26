@@ -7,8 +7,9 @@ export default {
       persona_description: "Elige a la persona que quieres sacar de la cárcel.",
       user_description: "Indulta en broma a un miembro sin cambiar sus permisos.",
       generate_image_description:
-        "Ilustra la interacción con un modelo disponible y tu cuota de generación de imágenes.",
-      style_snippet_description: "Elige un estilo guardado por nombre o propósito. Requiere generate_image.",
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: "¿Qué hice para merecer el indulto?",
       embed_title: "🔓 ¡Por fin libre!",
       embed_title_playful: "🗝️ ¡En libertad por buena conducta!",
@@ -25,6 +26,10 @@ export default {
       description: `¡Dame unas caricias en la cabeza!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás recompensando?`,
       embed_title: `🫳 ¡Hora de las caricias!`,
       embed_title_playful: `🫳 ¡Bien hecho!`,
@@ -41,6 +46,10 @@ export default {
       description: `¡Dame un abrazo!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás recompensando?`,
       embed_title: `🤗 ¡Hora del abrazo!`,
       embed_title_playful: `🤗 ¡Ven acá!`,
@@ -57,6 +66,10 @@ export default {
       description: `¡Dame un beso!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás recompensando?`,
       embed_title: `💋 ¡Hora del beso!`,
       embed_title_playful: `💋 ¡Muac!`,
@@ -73,6 +86,10 @@ export default {
       description: `¡Hazme cosquillas!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás recompensando?`,
       embed_title: `🤭 ¡Hora de las cosquillas!`,
       embed_title_playful: `🤭 ¡No puedo parar de reír!`,
@@ -87,6 +104,10 @@ export default {
       description: `¡Dame un bocadillo delicioso!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás recompensando?`,
       food_description: `¿Qué me estás dando de comer?`,
       embed_title: `🍴 ¡Hora de comer!`,

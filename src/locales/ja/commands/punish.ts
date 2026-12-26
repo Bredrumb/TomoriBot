@@ -9,8 +9,9 @@ export default {
       user_description: "逮捕ごっこの相手を選んでください。選んだメンバーは引き続きチャットできます。",
       user_hours: "メンバーには刑期を指定できません。逮捕ごっこをするには`hours`を外してください。",
       generate_image_description:
-        "利用可能な画像モデルとあなたの画像生成クォータを使って、このやり取りをイラストにします。",
-      style_snippet_description: "保存済みのスタイルを名前や用途で選びます。generate_imageをオンにしてください。",
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: "今度は何をしちゃったの？",
       embed_title: "🔒 牢屋へ直行！",
       embed_title_playful: "🚨 現行犯逮捕！",
@@ -28,6 +29,10 @@ export default {
       description: `ぺしっとして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしておしおきするの？`,
       embed_title: `🖐️ スパンク・タイム！`,
       embed_title_playful: `🖐️ めっ！`,
@@ -42,6 +47,10 @@ export default {
       description: `つねって応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしておしおきするの？`,
       embed_title: `🤏 ピンチ・タイム！`,
       embed_title_playful: `🤏 つねっ！`,
@@ -56,6 +65,10 @@ export default {
       description: `甘噛みして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしておしおきするの？`,
       embed_title: `🦷 バイト・タイム！`,
       embed_title_playful: `🦷 がぶっ！`,
@@ -72,6 +85,10 @@ export default {
       description: `ポカッとして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしておしおきするの？`,
       embed_title: `🔨 ボンク！`,
       embed_title_playful: `🔨 ぽかっ！`,
@@ -88,6 +105,10 @@ export default {
       description: `ぎゅっとして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしておしおきするの？`,
       embed_title: `👐 スクイーズ・タイム！`,
       embed_title_playful: `👐 ぎゅむーっ！`,

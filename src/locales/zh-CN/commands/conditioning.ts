@@ -3,6 +3,7 @@ export default {
     description: `管理持久化的奖励与惩罚偏好记忆。`,
     shared: {
       target_conflict_description: `请选择用户或人格其中一个作为互动对象。`,
+      style_requires_image: "要使用已保存的风格，请保持`generate_image`开启。只发文字时，请移除`style_snippet`。",
       sent_title: `已发送`,
       sent_description: `已在此频道以你的名义发布。`,
       user_footer: `{bot}会记住这件事。`,

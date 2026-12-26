@@ -1143,6 +1143,15 @@ export default {
       switch_models_description: `Elige un modelo predeterminado para cada función y qué modelos puedo usar para generar imágenes.`,
       image_models_button: "Cambiar modelos de imagen permitidos",
       image_models_summary: "**Generación de imágenes** · {enabled} de {total} modelos seleccionados",
+      image_default_button: "Cambiar modelo de imagen predeterminado",
+      image_default_group: "Modelo de imagen predeterminado",
+      image_default_summary: "> Interacciones juguetonas · {model}",
+      image_default_auto_summary: "> Interacciones juguetonas · {model} (automático)",
+      image_default_auto: "Automático",
+      image_default_auto_description:
+        "Para las interacciones juguetonas usaré el modelo de texto a imagen activado más recientemente.",
+      image_default_updated: "Modelo de imagen predeterminado actualizado",
+      image_default_saved: "Usaré {model} para las interacciones juguetonas.",
       image_models_group: "Modelos de imagen permitidos",
       image_models_continuation: "Continuación ({index})",
       image_models_description:
@@ -1347,6 +1356,12 @@ export default {
         "Este servidor alcanzó el límite de {limit} estilos. Puedes editar uno o eliminarlo para hacer espacio.",
       image_style_placeholder: "Elige un fragmento de estilo...",
       image_style_add: "+ Añadir fragmento de estilo",
+      image_style_default_button: "Cambiar fragmento de estilo predeterminado",
+      image_style_default_label: "Predeterminado para interacciones juguetonas",
+      image_style_default_description:
+        "Uso este estilo en /reward, /punish y las interacciones juguetonas del chat si no eliges otro.",
+      image_style_default_saved: "Usaré **{name}** para las interacciones juguetonas salvo que elijas otro estilo.",
+      image_style_default_cleared: "Quité el estilo predeterminado de las interacciones juguetonas.",
       image_style_delete: "Eliminar fragmento",
       image_style_delete_description:
         "Elige el fragmento que quieres eliminar. Te pediré confirmación antes de borrarlo.",

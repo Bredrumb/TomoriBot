@@ -4,8 +4,10 @@ export default {
       description: "Perdoe um membro de brincadeira. Com Gerenciar Servidor, solte uma persona antes do fim da pena.",
       persona_description: "Escolha uma persona presa para soltar.",
       user_description: "Perdoe um membro de brincadeira sem alterar as permissões dele.",
-      generate_image_description: "Ilustre esta interação com um modelo disponível e sua cota de imagens.",
-      style_snippet_description: "Escolha um estilo salvo pelo nome ou pela finalidade. Requer generate_image.",
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: "O que eu fiz para merecer o perdão?",
       embed_title: "🔓 Finalmente livre!",
       embed_title_playful: "🗝️ Liberdade por bom comportamento!",
@@ -23,6 +25,10 @@ export default {
       description: `Dê-me um cafuné!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me recompensando?`,
       embed_title: `🫳 Hora do Cafuné!`,
       embed_title_playful: `🫳 Mandou bem!`,
@@ -39,6 +45,10 @@ export default {
       description: `Dê-me um abraço!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me recompensando?`,
       embed_title: `🤗 Hora do Abraço!`,
       embed_title_playful: `🤗 Vem cá!`,
@@ -55,6 +65,10 @@ export default {
       description: `Dê-me um beijo!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me recompensando?`,
       embed_title: `💋 Hora do Beijo!`,
       embed_title_playful: `💋 Muá!`,
@@ -71,6 +85,10 @@ export default {
       description: `Faça cócegas em mim!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me recompensando?`,
       embed_title: `🤭 Hora das Cócegas!`,
       embed_title_playful: `🤭 Não consigo parar de rir!`,
@@ -85,6 +103,10 @@ export default {
       description: `Alimente-me com um lanche delicioso!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me recompensando?`,
       food_description: `O que você está me dando de comer?`,
       embed_title: `🍴 Hora do Lanche!`,

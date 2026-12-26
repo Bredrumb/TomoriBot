@@ -9,8 +9,9 @@ export default {
       user_description: "Simula el arresto de un miembro. Podrá seguir chateando.",
       user_hours: "Solo las personas pueden cumplir una condena. Quita `hours` para simular un arresto.",
       generate_image_description:
-        "Ilustra la interacción con un modelo disponible y tu cuota de generación de imágenes.",
-      style_snippet_description: "Elige un estilo guardado por nombre o propósito. Requiere generate_image.",
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: "¿Qué hice esta vez?",
       embed_title: "🔒 ¡Directo a la cárcel!",
       embed_title_playful: "🚨 ¡Te atraparon!",
@@ -28,6 +29,10 @@ export default {
       description: `¡Dame una nalgada juguetona!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🖐️ ¡Hora de la nalgada!`,
       embed_title_playful: `🖐️ ¡Compórtate!`,
@@ -42,6 +47,10 @@ export default {
       description: `¡Dame un pellizco!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🤏 ¡Hora del pellizco!`,
       embed_title_playful: `🤏 ¡Te atrapé!`,
@@ -56,6 +65,10 @@ export default {
       description: `¡Dame una mordida juguetona!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🦷 ¡Hora de morder!`,
       embed_title_playful: `🦷 ¡Ñam!`,
@@ -72,6 +85,10 @@ export default {
       description: `¡Dame un golpecito en la cabeza!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🔨 ¡Bonk!`,
       embed_title_playful: `🔨 ¡Bonk entregado!`,
@@ -88,6 +105,10 @@ export default {
       description: `¡Dame un apachurrón!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `👐 ¡Apachurre apachurre!`,
       embed_title_playful: `👐 ¡Apachurrón!`,

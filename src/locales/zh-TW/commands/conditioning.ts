@@ -3,6 +3,7 @@ export default {
     description: `管理長期保留的獎勵與懲罰制約記憶。`,
     shared: {
       target_conflict_description: `請選擇使用者或人格其中一個作為互動對象。`,
+      style_requires_image: "若要使用已儲存的風格，請保持`generate_image`開啟。若只要文字，請移除`style_snippet`。",
       sent_title: `已發送`,
       sent_description: `已在此頻道以你的名稱發布。`,
       user_footer: `{bot}會記住這件事。`,

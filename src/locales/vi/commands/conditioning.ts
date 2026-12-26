@@ -3,6 +3,7 @@ export default {
     description: `Quản lý bộ nhớ điều hòa thưởng và phạt dài hạn.`,
     shared: {
       target_conflict_description: `Chọn một người dùng hoặc một persona cho tương tác này.`,
+      style_requires_image: "Giữ `generate_image` ở chế độ bật để dùng mẫu phong cách đã lưu, hoặc bỏ `style_snippet`.",
       sent_title: `Đã gửi`,
       sent_description: `Đã đăng trong kênh này dưới tên của bạn.`,
       user_footer: `{bot} sẽ nhớ chuyện này.`,

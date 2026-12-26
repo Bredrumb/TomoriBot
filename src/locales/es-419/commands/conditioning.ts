@@ -3,6 +3,7 @@ export default {
     description: `Administra las memorias persistentes de recompensa y castigo.`,
     shared: {
       target_conflict_description: `Elige un usuario o una persona para esta interacción.`,
+      style_requires_image: "Deja activado `generate_image` para usar un estilo guardado o quita `style_snippet`.",
       sent_title: `Enviado`,
       sent_description: `Publicado en este canal con tu nombre.`,
       user_footer: `{bot} recordará esto.`,

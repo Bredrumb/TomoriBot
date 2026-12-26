@@ -3,6 +3,8 @@ export default {
     description: `ご褒美・おしおきの条件付け記憶を管理します。`,
     shared: {
       target_conflict_description: `ユーザーかペルソナのどちらか一方を選んでください。`,
+      style_requires_image:
+        "保存済みのスタイルを使うには`generate_image`をオンのままにしてください。画像を生成しない場合は`style_snippet`を外してください。",
       sent_title: `送信完了`,
       sent_description: `このチャンネルにあなたのアカウント名で投稿しました。`,
       user_footer: `{bot}はこのことを覚えているでしょう。`,
