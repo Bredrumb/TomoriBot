@@ -306,7 +306,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     expect(exported.data.data.media?.image_style_snippets).toEqual(styles);
     for (const invalid of [
       [...styles, { ...styles[0], name: "rainy afternoon" }],
-      styles.map((style) => ({ ...style, isDefault: true })),
+      styles.map((style) => ({ ...style, isDefault: true as const })),
       [{ ...styles[0], purpose: `sk-${"x".repeat(32)}` }],
     ]) {
       const result = await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, {
