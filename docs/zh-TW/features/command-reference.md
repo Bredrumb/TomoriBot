@@ -181,14 +181,6 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 |---|---|
 | `/memories` | 查看與管理伺服器記憶、文件、世界書與短期記憶。 |
 
-## `/model`
-
-管理這個伺服器的預設 AI 模型。
-
-| 指令 | 摘要 |
-|---|---|
-| `/model override remove` | 移除頻道與人格的模型覆寫。 |
-
 ## `/moderation`
 
 管理成員權限、黑名單和生成額度。
@@ -231,6 +223,14 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 | 指令 | 摘要 |
 |---|---|
 | `/nuke` | 完全清空所有伺服器資料。之後需要重新執行 /setup。 |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| 指令 | 摘要 |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 

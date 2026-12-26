@@ -117,6 +117,23 @@ Panels also count refusals that return a status such as `{ status: "write-failed
 - Failure metrics emit to two destinations: structured host logs via `log.metric`, and the database via `metricSampleRepository.recordSample("panel_failure", fields)`. The database write is non-blocking.
 - Metric aggregation groups on the machine `reason` key rather than localized heading text, so failures across different languages aggregate into uniform defect categories.
 
+## Saved server overrides
+
+`/overrides` opens a private, guild-only panel for members with Manage Server. The overview
+counts each saved setting once, including explicit values that match a server default. It counts
+distinct channels and personas separately. The editors stay in `/config`.
+
+`ServerOverrideRepository` reads the saved channel and persona settings directly. Inherited
+values, personal preferences and per-invocation model choices do not appear. A failed read
+offers a retry and disables removal. Each interaction checks permission and reloads the server.
+
+The model checklist starts with every entry on the displayed page checked. A single-use snapshot
+binds the unchecked positions to the targets and models that the user saw. Other settings require
+a confirmation tied to the saved value. The repository checks the expected values during the
+write, rolls back a batch if any selected value changed, then invalidates caches after commit.
+Removing a cooldown preserves whitelist membership. Removing an automatic responder preserves
+the channel's auto-trigger settings.
+
 ## Generation model overrides
 
 Each `/generate` subcommand and `/novelai generate image` accepts an optional `model` autocomplete. The choices combine compatible
@@ -258,12 +275,12 @@ Persistence is described in
 - `legal`
 - `matrix`
 - `memories`
-- `model`
 - `moderation`
 - `novelai`
 - `nsfw`
 - `nudge-studio`
 - `nuke`
+- `overrides`
 - `persona`
 - `personal`
 - `ping`

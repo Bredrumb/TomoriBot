@@ -181,14 +181,6 @@ Discordチャンネルを双方向リレーでMatrixルームにリンクしま�
 |---|---|
 | `/memories` | サーバーの記憶、ドキュメント、ロアブック、短期記憶を確認・管理します。 |
 
-## `/model`
-
-このサーバーの既定AIモデルを管理します。
-
-| コマンド | 概要 |
-|---|---|
-| `/model override remove` | チャンネルとペルソナのモデル上書きを削除します。 |
-
 ## `/moderation`
 
 メンバー権限、ブラックリスト、生成数の上限を管理します。
@@ -231,6 +223,14 @@ Discordチャンネルを双方向リレーでMatrixルームにリンクしま�
 | コマンド | 概要 |
 |---|---|
 | `/nuke` | サーバーのすべてのデータを完全に消去します。実行後は再度 /setup の実行が必要です。 |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| コマンド | 概要 |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 

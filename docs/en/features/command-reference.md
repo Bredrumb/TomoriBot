@@ -181,14 +181,6 @@ Inspect and manage server memories, documents, lorebooks, and short-term memory.
 |---|---|
 | `/memories` | Inspect and manage server memories, documents, lorebooks, and short-term memory. |
 
-## `/model`
-
-Manage this server's default AI models.
-
-| Command | Summary |
-|---|---|
-| `/model override remove` | Remove channel and persona model overrides. |
-
 ## `/moderation`
 
 Manage member permissions, the user blacklist, and generation quotas.
@@ -231,6 +223,14 @@ Completely wipe all server data. Requires re-running /setup afterwards.
 | Command | Summary |
 |---|---|
 | `/nuke` | Completely wipe all server data. Requires re-running /setup afterwards. |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| Command | Summary |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 

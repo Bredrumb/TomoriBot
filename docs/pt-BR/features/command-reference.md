@@ -181,14 +181,6 @@ Inspecione e gerencie memórias do servidor, documentos, lorebooks e memória de
 |---|---|
 | `/memories` | Inspecione e gerencie memórias do servidor, documentos, lorebooks e memória de curto prazo. |
 
-## `/model`
-
-Gerencia os modelos de IA padrão deste servidor.
-
-| Comando | Resumo |
-|---|---|
-| `/model override remove` | Remove substituições de modelos de canais e personas. |
-
 ## `/moderation`
 
 Gerencie permissões de membros, a lista negra e as cotas de geração.
@@ -231,6 +223,14 @@ Apagar totalmente os dados do servidor. Requer executar /setup novamente depois.
 | Comando | Resumo |
 |---|---|
 | `/nuke` | Apagar totalmente os dados do servidor. Requer executar /setup novamente depois. |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| Comando | Resumo |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 

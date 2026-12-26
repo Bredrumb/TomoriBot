@@ -12,6 +12,11 @@ Her personality
 ([Memory](/features/knowledge/memory/long-term-memory/)) are covered on their own pages, and admin and cost controls (quotas, whitelists, BYOK)
 live under [Server Moderation](/features/setup-administration/server-moderation/). 
 
+With **Manage Server**, run `/overrides` to see which channels and personas have their own settings.
+Open **Models** and uncheck the overrides you want to remove. For **Prompts**, **Notes**, or
+**Behavior**, choose **View** to check the saved value and see where to edit it in `/config`.
+Removing a prompt or note deletes its saved text. Copy anything you want to keep before confirming.
+
 ## System Prompt
 <!-- anchor: system-prompt -->
 

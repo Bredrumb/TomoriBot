@@ -190,7 +190,7 @@ no migration. In the catalogs the field is `i18n`:
 
 English comes only from `desc`, and the keys are typed `LocaleCode`, so a typo such as `pt-br` fails
 `bun run check`. `resolveDescription()` falls back through exact locale, base language, any key with a
-matching base (`pt` finds `pt-BR`), then `en-US`. Describe what users pick from (`/model`,
+matching base (`pt` finds `pt-BR`), then `en-US`. Describe what users pick from (`/config` > `Models`,
 `/providers`, NovelAI presets, system prompt presets) and let the rest fall back.
 
 The descriptions live in three shared files: `models.ts`, `naiPresets.ts`, and `systemPrompts.ts` under

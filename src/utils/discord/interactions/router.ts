@@ -25,7 +25,7 @@ import { setupInteractionRoute } from "@/utils/discord/interactions/setupRoutes"
 import { skillsInteractionRoute } from "@/utils/discord/interactions/skillsRoutes";
 import { statusInteractionRoute } from "@/utils/discord/interactions/statusRoutes";
 import { statsInteractionRoute } from "@/utils/discord/interactions/statsRoutes";
-import { modelOverrideInteractionRoute } from "@/utils/discord/interactions/modelOverrideRoutes";
+import { overridesInteractionRoute } from "@/utils/discord/interactions/overridesRoutes";
 import { transferInteractionRoute } from "@/utils/discord/interactions/transferRoutes";
 import { InteractionRouteRegistry, type GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { resolveUserLocale } from "@/utils/discord/interactionLocale";
@@ -42,7 +42,7 @@ const registry = new InteractionRouteRegistry([
   contextInteractionRoute,
   helpInteractionRoute,
   memoriesInteractionRoute,
-  modelOverrideInteractionRoute,
+  overridesInteractionRoute,
   moderationInteractionRoute,
   nudgeStudioInteractionRoute,
   personalConfigInteractionRoute,
@@ -100,13 +100,11 @@ export async function dispatchGlobalInteraction(
                 ? "/personal config"
                 : namespace === "conditioning"
                   ? "/conditioning remove"
-                  : namespace === "model-overrides"
-                    ? "/model override remove"
-                    : namespace === "transfer"
-                      ? "/import"
-                      : namespace === "skills"
-                        ? "/skills manage"
-                        : `/${namespace}`;
+                  : namespace === "transfer"
+                    ? "/import"
+                    : namespace === "skills"
+                      ? "/skills manage"
+                      : `/${namespace}`;
       const locale = await resolveUserLocale(interaction);
       await replyPanelReceipt(interaction, {
         tone: "warning",

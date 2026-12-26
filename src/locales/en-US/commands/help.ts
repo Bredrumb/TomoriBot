@@ -479,7 +479,8 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
         title: `Server-wide Settings`,
         description:
           "Boundaries that apply to everyone in this server. Managers only.\n> **Where I talk**: allowed channels, persona limits, and channel cooldowns under {configTriggerAccess}.\n> **When I talk on my own**: {configAutoTrigger}.\n> **Who may trigger me**: allowed roles under {configTriggerAccess}.\n> **Where my notes go**: {configWelcome} sets the log and welcome channels.",
-        footer: "Channel-level overrides can give one channel its own model or rules. See {configChannelOverrides}.",
+        footer:
+          "Edit a channel in {configChannelOverrides}. Use `/overrides` to find and remove channel or persona overrides.",
       },
       personal_settings: {
         title: `Personal Settings`,

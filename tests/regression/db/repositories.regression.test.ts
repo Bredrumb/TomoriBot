@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { PrivacyLevel } from "@/types/db/schema";
+import { getChannelLlmCacheEntry, setChannelLlmCache } from "@/utils/cache/channelLlmCacheStore";
 import { forgetCachedLlm } from "@/utils/cache/llmCacheStore";
 import { clearUserCache, getCachedUserRow } from "@/utils/cache/userCache";
 import { configRepository, llmModelRepo, userRepository } from "@/utils/db/repositories";
+import { loadServerOverrides, removeServerOverrides } from "@/utils/db/repositories/ServerOverrideRepository";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
@@ -204,6 +206,93 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
       await testSql`ALTER TABLE server_chat_configs DROP COLUMN IF EXISTS _rt_cached_plan_probe`;
       resetDatabaseConnection();
     }
+  });
+
+  describe("Server override inventory and removal", () => {
+    it("lists explicit settings, rolls back stale batches and clears only the requested values", async () => {
+      const { serverId, personaId } = refs;
+      const guildId = FIXTURE_IDS.serverDiscId;
+      const channelId = "123456789012345678";
+      const otherChannel = "123456789012345679";
+      const [first, second] = await testSql<{ llm_id: number }[]>`SELECT llm_id FROM llms ORDER BY llm_id LIMIT 2`;
+      await testSql`UPDATE server_model_configs SET llm_id = ${first.llm_id} WHERE server_id = ${serverId}`;
+      await testSql`UPDATE server_chat_configs SET context_note = 'server note' WHERE server_id = ${serverId}`;
+      await testSql`UPDATE persona_configs SET persona_prompt = 'persona instructions' WHERE persona_id = ${personaId}`;
+      await testSql`INSERT INTO channel_whitelist (server_id, channel_disc_id) VALUES (${serverId}, ${otherChannel})`;
+      expect((await loadServerOverrides(guildId))?.entries).toEqual([]);
+
+      await testSql`INSERT INTO channel_whitelist (server_id, channel_disc_id, cooldown_type, cooldown_length)
+        VALUES (${serverId}, ${channelId}, 0, 0)`;
+      await testSql`INSERT INTO channel_prompt_overrides (server_id, channel_disc_id, channel_prompt, channel_prompt_mode)
+        VALUES (${serverId}, ${channelId}, 'use short replies', 'replace')`;
+      await testSql`INSERT INTO channel_context_notes (server_id, channel_disc_id, context_note, context_note_depth)
+        VALUES (${serverId}, ${channelId}, 'channel note', 0)`;
+      await testSql`INSERT INTO channel_llm_overrides (server_id, channel_disc_id, llm_id)
+        VALUES (${serverId}, ${channelId}, ${first.llm_id})`;
+      await testSql`INSERT INTO persona_context_note_configs (persona_id, context_note, context_note_depth)
+        VALUES (${personaId}, 'persona note', 2)`;
+      await testSql`UPDATE persona_configs SET llm_id = ${first.llm_id}, humanizer_streaming_enabled = false,
+        humanizer_pacing_enabled = false, humanizer_sentence_split_enabled = false, humanizer_lowercase_enabled = true,
+        humanizer_punctuation_split_enabled = false WHERE persona_id = ${personaId}`;
+      await configRepository.updateAutoTriggerConfig(serverId, {
+        autoch_disc_ids: [channelId, otherChannel],
+        autoch_persona_overrides: [{ channel_disc_id: channelId, persona_id: personaId }],
+      });
+      const state = await loadServerOverrides(guildId);
+      if (!state) throw new Error("Missing fixture server");
+      expect(state.entries.map((item) => item.kind).sort()).toEqual([
+        "auto",
+        "cooldown",
+        "model",
+        "model",
+        "note",
+        "note",
+        "prompt",
+        "style",
+      ]);
+      expect(state.model?.llm_id).toBe(first.llm_id);
+      expect(state.style.humanizer_lowercase_enabled).toBe(false);
+      expect(state.entries.find((entry) => entry.kind === "cooldown")).toMatchObject({ type: 0, seconds: 0 });
+      expect(state.entries.find((entry) => entry.kind === "note" && entry.target.scope === "channel")).toMatchObject({
+        depth: 0,
+      });
+      expect(state.entries.find((entry) => entry.kind === "style")).toMatchObject({
+        settings: { humanizer_lowercase_enabled: true },
+        target: { main: true },
+      });
+
+      const models = state.entries.filter((entry) => entry.kind === "model");
+      const [cached] = await llmModelRepo.getLlmsByIds([first.llm_id]);
+      setChannelLlmCache(serverId, channelId, cached);
+      await testSql`UPDATE persona_configs SET llm_id = ${second.llm_id} WHERE persona_id = ${personaId}`;
+      expect(await removeServerOverrides(state, models)).toBe(false);
+      expect(getChannelLlmCacheEntry(serverId, channelId)?.llm_id).toBe(first.llm_id);
+      const fresh = await loadServerOverrides(guildId);
+      if (!fresh) throw new Error("Missing fixture server");
+      expect(fresh.entries.filter((entry) => entry.kind === "model")).toHaveLength(2);
+      expect(
+        await removeServerOverrides(
+          fresh,
+          fresh.entries.filter((entry) => entry.kind === "model"),
+        ),
+      ).toBe(true);
+      expect(getChannelLlmCacheEntry(serverId, channelId)).toBeUndefined();
+      expect((await loadServerOverrides(guildId))?.entries).toHaveLength(6);
+      for (const entry of fresh.entries) {
+        if (entry.kind !== "model") expect(await removeServerOverrides(fresh, [entry])).toBe(true);
+      }
+      expect((await loadServerOverrides(guildId))?.entries).toEqual([]);
+      const [channel] = await testSql`SELECT cooldown_type, cooldown_length FROM channel_whitelist
+        WHERE server_id = ${serverId} AND channel_disc_id = ${channelId}`;
+      expect(channel).toMatchObject({ cooldown_type: null, cooldown_length: null });
+      const [trigger] =
+        await testSql`SELECT autoch_disc_ids FROM server_auto_trigger_configs WHERE server_id = ${serverId}`;
+      expect(trigger.autoch_disc_ids).toEqual([channelId, otherChannel]);
+      const [persona] = await testSql`SELECT persona_prompt FROM persona_configs WHERE persona_id = ${personaId}`;
+      expect(persona.persona_prompt).toBe("persona instructions");
+      const [chat] = await testSql`SELECT context_note FROM server_chat_configs WHERE server_id = ${serverId}`;
+      expect(chat.context_note).toBe("server note");
+    });
   });
 
   describe("ConfigRepository auto-trigger writes", () => {

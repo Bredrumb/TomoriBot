@@ -2,7 +2,6 @@
 title: "Cá nhân hóa"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot có thể ghi nhớ thông tin cá nhân, tên tùy chỉnh và thông tin đăng nhập của nhà cung cấp AI theo bạn trên mọi máy chủ mà bạn chia sẻ với cô ấy. Bạn có thể quản lý các cài đặt này bằng các lệnh `/personal` mà không thay đổi cấu hình chia sẻ của bất kỳ máy chủ nào.
@@ -53,7 +52,7 @@ Các nhà cung cấp cá nhân cho phép các yêu cầu của riêng bạn sử
 
 Hai phạm vi có sẵn:
 
-- **Mặc định của máy chủ**: thông tin xác thực và model được chia sẻ được người quản lý máy chủ định cấu hình trong `/providers` và `/model`. Áp dụng cho tất cả mọi người trong máy chủ.
+- **Mặc định của máy chủ**: thông tin xác thực và model được chia sẻ được người quản lý máy chủ định cấu hình trong `/providers` và `/config` > `Model`. Áp dụng cho tất cả mọi người trong máy chủ.
 - **Ghi đè cá nhân**: thông tin xác thực và kiểu máy được định cấu hình trong `/personal providers` và `/personal config`. Chỉ áp dụng cho các yêu cầu của bạn trên mọi máy chủ nơi bạn sử dụng TomoriBot.
 
 ### Cài đặt

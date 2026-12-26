@@ -181,14 +181,6 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/memories` | 查看和管理服务器记忆、文档、世界书和短期记忆。 |
 
-## `/model`
-
-管理这个服务器的默认 AI 模型。
-
-| 指令 | 摘要 |
-|---|---|
-| `/model override remove` | 移除频道和人格的模型覆盖。 |
-
 ## `/moderation`
 
 管理成员权限、黑名单和生成配额。
@@ -231,6 +223,14 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | 指令 | 摘要 |
 |---|---|
 | `/nuke` | 彻底清空所有服务器数据。之后需要重新运行 /setup。 |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| 指令 | 摘要 |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 

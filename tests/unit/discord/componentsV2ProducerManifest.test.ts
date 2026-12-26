@@ -55,6 +55,11 @@ export const COMPONENTS_V2_PRODUCER_MANIFEST: readonly ProducerManifestEntry[] =
     },
   },
   {
+    modulePath: "src/utils/discord/ui/overridesPanel.ts",
+    builderName: "buildOverridesPanelPayload",
+    coverage: { kind: "suite", suites: ["tests/unit/discord/overridesPanel.test.ts"] },
+  },
+  {
     modulePath: "src/utils/discord/ui/moderationPanel.ts",
     builderName: "buildModerationPanelPayload",
     coverage: { kind: "suite", suites: ["tests/unit/discord/moderationPanelLimits.test.ts"] },

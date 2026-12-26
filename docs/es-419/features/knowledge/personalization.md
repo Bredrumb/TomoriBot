@@ -2,7 +2,6 @@
 title: "Personalización"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot puede recordar datos personales, nombres personalizados y credenciales de proveedores de IA que lo siguen en cada servidor que comparte con ella. Puede administrar estas configuraciones con los comandos `/personal` sin alterar la configuración compartida de ningún servidor.
@@ -53,7 +52,7 @@ Los proveedores personales permiten que sus propias solicitudes utilicen sus pro
 
 Hay dos alcances disponibles:
 
-- **Predeterminado del servidor**: credenciales compartidas y modelos configurados en `/providers` y `/model` por los administradores del servidor. Se aplica a todos en el servidor.
+- **Predeterminado del servidor**: credenciales compartidas y modelos configurados en `/providers` y `/config` > `Modelos` por los administradores del servidor. Se aplica a todos en el servidor.
 - **Ajuste personal**: credenciales y modelos configurados en `/personal providers` y `/personal config`. Se aplica solo a tus solicitudes en todos los servidores donde usas TomoriBot.
 
 ### Configuración

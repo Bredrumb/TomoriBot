@@ -181,14 +181,6 @@ Kiểm tra và quản lý bộ nhớ máy chủ, tài liệu, lorebook và bộ 
 |---|---|
 | `/memories` | Kiểm tra và quản lý bộ nhớ máy chủ, tài liệu, lorebook và bộ nhớ ngắn hạn. |
 
-## `/model`
-
-Quản lý các model AI mặc định của máy chủ này.
-
-| Lệnh | Tóm tắt |
-|---|---|
-| `/model override remove` | Xóa các tùy chỉnh model cho kênh và persona. |
-
 ## `/moderation`
 
 Quản lý quyền thành viên, danh sách đen và hạn ngạch tạo nội dung.
@@ -231,6 +223,14 @@ Xóa sạch toàn bộ dữ liệu máy chủ. Yêu cầu chạy lại /setup sa
 | Lệnh | Tóm tắt |
 |---|---|
 | `/nuke` | Xóa sạch toàn bộ dữ liệu máy chủ. Yêu cầu chạy lại /setup sau đó. |
+
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
 
 ## `/persona`
 
