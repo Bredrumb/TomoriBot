@@ -151,7 +151,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     const speaker = resolvePersonaForMessage(msg, personas, botDiscordId);
 
     const authorId = msg.author.id;
-    const authorName = stripBridgePrefix(msg.member?.displayName ?? msg.author.id);
+    const authorName = speaker?.persona_nickname ?? stripBridgePrefix(msg.member?.displayName ?? msg.author.id);
 
     // Omit images from history so the provider does not base64-inline megabytes of attachments into the planning turn.
     simplifiedMessages.push({

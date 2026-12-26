@@ -71,7 +71,7 @@ metadata when registered. Personal credentials keep their own model routing ahea
 
 ### Channel lock state arming
 
-After credential and quota checks, the planner rechecks each speaker's ID, lineage and eligibility
+After credential and quota checks, the planner rechecks each speaker's ID, lineage, role and eligibility
 against the current cached roster. If no speaker remains, it releases the reservation. Otherwise
 `setActiveChannelTurnState()` registers the lead speaker so a later jail can interrupt the turn.
 It records the lead persona's ID, follow-up eligibility, and impersonation status so that subsequent user

@@ -179,15 +179,18 @@ describe("hidden image planning credentials", () => {
       expect(stream.mock.calls[0]?.[10]?.suppressUserErrors).toBe(true);
 
       const roster = spyOn(personas, "getCachedAllPersonas");
-      roster
-        .mockResolvedValueOnce([state])
-        .mockResolvedValueOnce([{ ...state, jailed_until: new Date(Date.now() + 60_000) }]);
-      execute.mockClear();
-      expect(await runHiddenImageTurn(params)).toMatchObject({
-        success: false,
-        error: localizedCopy("en-US", "commands.generate.image.persona_changed_description"),
-      });
-      expect(execute).not.toHaveBeenCalled();
+      for (const current of [
+        [{ ...state, jailed_until: new Date(Date.now() + 60_000) }],
+        [{ ...state, is_alter: true }, createPersona({ persona_id: 2, persona_lineage_id: 202 })],
+      ]) {
+        roster.mockResolvedValueOnce([state]).mockResolvedValueOnce(current);
+        execute.mockClear();
+        expect(await runHiddenImageTurn(params)).toMatchObject({
+          success: false,
+          error: localizedCopy("en-US", "commands.generate.image.persona_changed_description"),
+        });
+        expect(execute).not.toHaveBeenCalled();
+      }
 
       const errors = spyOn(log, "error").mockResolvedValue(undefined);
       const warnings = spyOn(log, "warn").mockImplementation(() => {});

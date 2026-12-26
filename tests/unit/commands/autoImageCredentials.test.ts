@@ -339,7 +339,11 @@ describe("auto image planning credentials", () => {
         snapshot: { tomoriState: actor.tomoriState },
         personaPrompt: alter.persona_prompt,
         simplifiedMessageHistory: [
-          expect.objectContaining({ authorPersonaId: state.persona_id, personaName: state.persona_nickname }),
+          expect.objectContaining({
+            authorPersonaId: state.persona_id,
+            authorName: state.persona_nickname,
+            personaName: state.persona_nickname,
+          }),
         ],
       }),
     );

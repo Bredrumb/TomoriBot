@@ -16,6 +16,7 @@ export function isCurrentSpeaker(planned: TomoriState, roster: readonly TomoriSt
     (persona) =>
       persona.persona_id === planned.persona_id &&
       persona.persona_lineage_id === planned.persona_lineage_id &&
+      persona.is_alter === planned.is_alter &&
       canPersonaSpeak(persona),
   );
 }
