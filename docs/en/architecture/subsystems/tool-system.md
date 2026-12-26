@@ -71,6 +71,13 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   the prompt keeps the chosen scene and renumbers the remaining images. NovelAI uses separate
   appearance text without reference images to avoid blending identities. Faceless stand-ins
   get no expression cues.
+  Only the gesture builder requests smaller images. Provider adapters choose the size after
+  model selection, so the tool schema and ordinary generation keep their existing options.
+  OpenRouter uses its cached image catalog to match the ratio and reference count, preferring
+  the 512 tier, then 768. These tiers use the Images API because Chat Completions can reject
+  the same size. GPT Image 2 takes explicit dimensions and low quality. Native Gemini 3.1 Flash
+  Image and NovelAI V4.5 and V5 use model-specific sizes. Other requests keep the provider
+  defaults. A smaller image still counts as one generation.
 - Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
 - `use_skill` lists names and purposes for skills the server manager has enabled by filling in

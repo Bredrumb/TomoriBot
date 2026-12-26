@@ -149,6 +149,7 @@ export async function executeNaiImage(
   selected: GenerationModelSelection,
   style?: ImageStyleSnippet,
   onProviderError?: (detail: string) => void,
+  playfulInteraction = false,
 ): Promise<GeneratedToolImage | ToolResult> {
   const userDiscId = context.userId || context.message?.author.id;
   if (!userDiscId)
@@ -382,6 +383,7 @@ export async function executeNaiImage(
         prompt: normalizedPrompt,
         negativePrompt: effectiveNegativePrompt,
         orientation,
+        playfulInteraction,
         imageParams: resolveNaiImageParams(config),
         references,
         characters: characters.map(({ tags, x, y }) => ({

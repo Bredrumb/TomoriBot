@@ -29,6 +29,10 @@ const ORIENTATION_PRESETS: Record<string, { width: number; height: number }> = {
   landscape: { width: 1216, height: 832 },
   square: { width: 1024, height: 1024 },
 };
+const PLAYFUL_ORIENTATION_PRESETS: typeof ORIENTATION_PRESETS = {
+  landscape: { width: 768, height: 512 },
+  square: { width: 640, height: 640 },
+};
 type NaiImageErrorKind = "auth" | "quota" | "rate_limit" | "invalid_request" | "other";
 
 interface NaiCharacterPrompt {
@@ -138,6 +142,7 @@ export async function generateNovelAiImage(options: {
   prompt: string;
   negativePrompt: string;
   orientation: string;
+  playfulInteraction?: boolean;
   imageParams: EffectiveNaiImageParams;
   characters?: readonly NaiCharacterPrompt[];
   references?: readonly NaiImageReference[];
@@ -166,7 +171,11 @@ export async function generateNovelAiImage(options: {
     throw new Error(`Unsupported NovelAI character prompts for ${model}`);
   }
 
-  const dimensions = inpaint ?? ORIENTATION_PRESETS[orientation] ?? ORIENTATION_PRESETS.portrait;
+  const presets =
+    options.playfulInteraction && /^nai-diffusion-(?:4-5|5)-(?:full|curated)$/.test(model)
+      ? PLAYFUL_ORIENTATION_PRESETS
+      : ORIENTATION_PRESETS;
+  const dimensions = inpaint ?? presets[orientation] ?? ORIENTATION_PRESETS.portrait;
   const parameters: Record<string, unknown> = {
     width: dimensions.width,
     height: dimensions.height,

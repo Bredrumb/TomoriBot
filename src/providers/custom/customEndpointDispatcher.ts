@@ -1,6 +1,7 @@
 import type { ProviderNativeImageGenerationResult } from "@/types/provider/featureInterfaces";
 import { generateComfyUiImageViaEndpoint } from "@/providers/custom/customComfyUiEndpoint";
 import { buildCustomHeaders } from "@/providers/custom/customOpenAICompatibleUtils";
+import { playfulGptImageOptions } from "@/providers/utils/gptImageSize";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import {
@@ -17,7 +18,9 @@ import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import { z } from "zod";
 
-type GenerateCustomImageEndpointParams = Parameters<typeof generateComfyUiImageViaEndpoint>[0];
+type GenerateCustomImageEndpointParams = Parameters<typeof generateComfyUiImageViaEndpoint>[0] & {
+  playfulInteraction?: boolean;
+};
 
 const IMAGE_SHORT_EDGE_PIXELS = 1024;
 const IMAGE_MAX_EDGE_PIXELS = 2048;
@@ -47,6 +50,10 @@ export async function generateCustomImageViaEndpoint(
   }
 
   const viaChat = readImageRequestFormat(endpoint) === "chat-completions";
+  const playfulOptions =
+    params.playfulInteraction && endpoint.api_style === "openai-compatible" && endpoint.model_name === "gpt-image-2"
+      ? playfulGptImageOptions(aspectRatio)
+      : undefined;
   const editImages = viaChat ? [] : (referenceImages ?? []).slice(0, IMAGE_EDIT_MAX_REFERENCES);
   const path = viaChat ? "chat/completions" : editImages.length ? "images/edits" : "images/generations";
   const response = await fetchUserRemoteUrl(
@@ -60,7 +67,7 @@ export async function generateCustomImageViaEndpoint(
           : {
               model: endpoint.model_name,
               prompt,
-              size: formatImageSize(aspectRatio),
+              ...(playfulOptions ?? { size: formatImageSize(aspectRatio) }),
               // Servers that accept only the older multipart image[] upload reject this JSON body, so add multipart
               // once a server a user registers needs it.
               ...(editImages.length

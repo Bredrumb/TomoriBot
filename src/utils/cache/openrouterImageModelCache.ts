@@ -24,6 +24,23 @@ const imageCatalog = createOpenRouterCatalog<OpenRouterCatalogModelEntry>({
   keyOf: (entry) => entry.id,
 });
 
+const imageChoices = z.object({ type: z.literal("enum"), values: z.array(z.string()) });
+const imageSizing = z.object({
+  resolution: imageChoices,
+  aspect_ratio: imageChoices,
+  input_references: z.object({ type: z.literal("range"), max: z.number().int().nonnegative() }).optional(),
+});
+
+export function getCachedOpenRouterImageResolutions(
+  modelCodename: string,
+  aspectRatio: string,
+  referenceCount: number,
+): readonly string[] {
+  const { data } = imageSizing.safeParse(imageCatalog.get(modelCodename)?.supportedParameters);
+  if (!data?.aspect_ratio.values.includes(aspectRatio) || referenceCount > (data.input_references?.max ?? 0)) return [];
+  return data.resolution.values;
+}
+
 const imageEndpointSchema = z.object({
   id: z.string().min(1),
   endpoints: z

@@ -58,7 +58,6 @@ both of you in the image.
   Negative tags depend on provider support.
 
 TomoriBot tries to illustrate playful gestures in chat and in `/reward` and `/punish` by default.
-Images made with the server's key count toward your image quota.
 Set `generate_image` to `false` on a command to skip the image, including when a persona returns
 the gesture. Each exchange gets at most one picture. If the first gesture has no picture and
 you left images on, the first reply can add one. A new command starts a new exchange.
@@ -68,8 +67,10 @@ you left images on, the first reply can add one. A new command starts a new exch
 - In `/config` > **Models** > **Image Generation Defaults**, choose **Change Default Style Snippet**.
   To override it for one gesture, search by name or purpose in `style_snippet`.
 
-These two defaults apply only to playful gestures. They leave `/generate image` and the
-`generate_image` tool unchanged.
+On supported models, TomoriBot requests smaller pictures for gestures to reduce provider
+usage. Each picture made with the server's key counts once toward your image quota.
+These settings apply only to gestures. Regular image generation keeps its usual model,
+style and size.
 
 TomoriBot draws both participants in a wide image and varies the pose,
 props and expressions. For example, `/punish bonk` can use a toy hammer, a steel hammer or a wooden mallet.

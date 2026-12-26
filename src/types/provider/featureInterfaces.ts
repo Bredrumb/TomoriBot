@@ -207,6 +207,7 @@ export interface ProviderNativeImageGenerationRequest extends ImageGenerationReq
   apiKey: string;
   model: string;
   aspectRatio: string;
+  playfulInteraction?: boolean;
   endpointUrl?: string;
   referenceImages?: ProviderNativeImageReference[];
 }

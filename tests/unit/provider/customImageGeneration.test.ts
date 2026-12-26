@@ -1,7 +1,8 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { customEndpointSchema } from "@/types/db/schema";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
+import * as remote from "@/utils/security/userRemoteFetch";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { useEnvSandbox } from "../../helpers/env";
 import { localizedCopy } from "../../helpers/localeCases";
@@ -99,6 +100,47 @@ describe("custom image generation", () => {
       });
     } finally {
       server.stop(true);
+    }
+  });
+
+  it.each([
+    { model: "gpt-image-2", ratio: "1:1", playful: true, path: "images/generations", size: "816x816", quality: "low" },
+    { model: "gpt-image-2", ratio: "3:2", playful: true, path: "images/edits", size: "1008x672", quality: "low" },
+    { model: "gpt-image-2", ratio: "3:2", playful: false, path: "images/generations", size: "1536x1024" },
+    { model: "gpt-image-2-preview", ratio: "1:1", playful: true, path: "images/generations", size: "1024x1024" },
+    { model: "gpt-image-2", ratio: "3:2", playful: true, path: "chat/completions" },
+  ])("sizes $model $ratio requests via $path with playful=$playful", async (test) => {
+    const chat = test.path === "chat/completions";
+    const endpoint = customEndpointSchema.parse({
+      connection_id: 1,
+      server_id: 7,
+      label: "home-engine",
+      capability: "image",
+      api_style: "openai-compatible",
+      endpoint_url: "https://images.example.com/v1",
+      model_name: test.model,
+      extra_config: chat ? { image_request_format: "chat-completions" } : {},
+    });
+    const transport = spyOn(remote, "fetchUserRemoteUrl").mockResolvedValue(
+      Response.json(chat ? { choices: [] } : { data: [{ b64_json: "QUJD" }] }),
+    );
+    try {
+      await generateCustomImageViaEndpoint({
+        endpoint,
+        apiKey: "fixture-client-key",
+        prompt: "Draw a circle",
+        aspectRatio: test.ratio,
+        playfulInteraction: test.playful,
+        referenceImages: test.path === "images/edits" ? [{ mimeType: "image/png", data: "REVG" }] : undefined,
+      });
+      const [url, init] = transport.mock.calls[0];
+      expect(url).toBe(`${endpoint.endpoint_url}/${test.path}`);
+      const body: Record<string, unknown> = JSON.parse(String(init?.body));
+      expect(body.size).toBe(test.size);
+      expect(body.quality).toBe(test.quality);
+      if (chat) expect(body.image_config).toEqual({ aspect_ratio: test.ratio });
+    } finally {
+      transport.mockRestore();
     }
   });
 

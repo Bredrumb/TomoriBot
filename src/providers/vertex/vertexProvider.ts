@@ -16,7 +16,7 @@ import type {
 } from "discord.js";
 import { StreamOrchestrator } from "../../utils/discord/streamOrchestrator";
 import { buildStreamContext } from "@/utils/provider/streamContext";
-import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
+import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { VertexStreamAdapter, type VertexStreamConfig } from "./vertexStreamAdapter";
 import type { ProviderError, StreamContext } from "../../types/stream/interfaces";
 import { DISCORD_STREAMING_CONSTANTS } from "../../types/stream/types";
@@ -310,9 +310,7 @@ export class VertexProvider
       message: messageParts,
       config: {
         responseModalities: ["IMAGE"],
-        imageConfig: {
-          aspectRatio: request.aspectRatio,
-        },
+        imageConfig: buildGeminiImageConfig(request.model, request.aspectRatio, request.playfulInteraction),
       },
     });
     const rejection = getProviderContentRejectionCode(response);

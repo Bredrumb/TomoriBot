@@ -1,4 +1,6 @@
 import { isOpenRouterGeminiModelCodename } from "@/utils/provider/openrouterModelCapabilities";
+import { getCachedOpenRouterImageResolutions } from "@/utils/cache/openrouterImageModelCache";
+import { playfulGptImageOptions } from "@/providers/utils/gptImageSize";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { log, redactLogString } from "@/utils/misc/logger";
 import { z } from "zod";
@@ -17,6 +19,7 @@ const OPENROUTER_ORIGIN = "https://openrouter.ai";
 const OPENROUTER_CHAT_URL = `${OPENROUTER_ORIGIN}/api/v1/chat/completions`;
 const OPENROUTER_IMAGES_URL = `${OPENROUTER_ORIGIN}/api/v1/images`;
 const IMAGE_ERROR_RESPONSE_MAX_BYTES = 1024 * 1024;
+const PLAYFUL_RESOLUTIONS = ["512", "768"];
 
 interface OpenRouterImageReference {
   mimeType: string;
@@ -28,6 +31,7 @@ export interface OpenRouterImageGenerationRequest {
   modelCodename: string;
   prompt: string;
   aspectRatio: string;
+  playfulInteraction?: boolean;
   referenceImages?: OpenRouterImageReference[];
   abortSignal?: AbortSignal;
 }
@@ -38,16 +42,16 @@ export interface OpenRouterImageGenerationResult {
   costUsd?: number;
 }
 
-export function usesChatCompletionsImageGeneration(modelCodename: string): boolean {
-  return isOpenRouterGeminiModelCodename(modelCodename);
-}
-
 /** @public Release-only `src/modules/supporter-billing/runtime/spendEstimates.ts` imports this. */
 export function buildOpenRouterImageRequest(
-  request: Pick<OpenRouterImageGenerationRequest, "modelCodename" | "prompt" | "aspectRatio" | "referenceImages">,
+  request: Omit<OpenRouterImageGenerationRequest, "apiKey" | "abortSignal">,
 ): { url: string; body: Record<string, unknown> } {
   const { modelCodename, prompt, aspectRatio, referenceImages } = request;
-  if (usesChatCompletionsImageGeneration(modelCodename)) {
+  const supported = request.playfulInteraction
+    ? getCachedOpenRouterImageResolutions(modelCodename, aspectRatio, referenceImages?.length ?? 0)
+    : [];
+  const resolution = PLAYFUL_RESOLUTIONS.find((tier) => supported.includes(tier));
+  if (!resolution && isOpenRouterGeminiModelCodename(modelCodename)) {
     const body = buildChatImageRequest({ model: modelCodename, prompt, aspectRatio, referenceImages });
     return {
       url: OPENROUTER_CHAT_URL,
@@ -60,12 +64,16 @@ export function buildOpenRouterImageRequest(
       },
     };
   }
+  const gptOptions =
+    request.playfulInteraction && modelCodename === "openai/gpt-image-2"
+      ? playfulGptImageOptions(aspectRatio)
+      : undefined;
   return {
     url: OPENROUTER_IMAGES_URL,
     body: {
       model: modelCodename,
       prompt,
-      aspect_ratio: aspectRatio,
+      ...(gptOptions ?? { aspect_ratio: aspectRatio, ...(resolution && { resolution }) }),
       ...(referenceImages?.length
         ? {
             input_references: referenceImages.map((image) => ({
@@ -121,48 +129,21 @@ function buildRequestFailure(
   );
 }
 
-async function generateViaChatCompletions(
+export async function generateOpenRouterImage(
   request: OpenRouterImageGenerationRequest,
 ): Promise<OpenRouterImageGenerationResult> {
   const { apiKey, modelCodename, abortSignal } = request;
   const { url, body } = buildOpenRouterImageRequest(request);
-  const response = await fetchWithProviderRequest(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    ...(abortSignal ? { signal: abortSignal } : {}),
-  });
-
-  if (!response.ok) {
-    const errorText = (await readBoundedResponse(response, IMAGE_ERROR_RESPONSE_MAX_BYTES)).toString("utf8");
-    const failure = buildRequestFailure(
-      modelCodename,
-      response.status,
-      response.statusText,
-      response.headers,
-      errorText,
-      apiKey,
-    );
-    log.warn("OpenRouter chat image request failed", failure, {
-      metadata: { model: modelCodename, status: response.status },
-    });
-    throw failure;
-  }
-
-  return readChatImageResponse(response, abortSignal);
-}
-
-async function generateViaImagesEndpoint(
-  request: OpenRouterImageGenerationRequest,
-): Promise<OpenRouterImageGenerationResult> {
-  const { apiKey, modelCodename, abortSignal } = request;
-  const { url, body } = buildOpenRouterImageRequest(request);
+  const viaChat = url === OPENROUTER_CHAT_URL;
+  log.info(
+    `[OpenRouter] Sending image request to model "${modelCodename}" via ${viaChat ? "chat/completions" : "images"} (aspect ratio: ${request.aspectRatio}, refs: ${request.referenceImages?.length ?? 0})`,
+  );
   const response = await fetchWithProviderRequest(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
-      ...buildOpenRouterAttributionHeaders(),
+      ...(!viaChat && buildOpenRouterAttributionHeaders()),
     },
     body: JSON.stringify(body),
     ...(abortSignal ? { signal: abortSignal } : {}),
@@ -178,11 +159,13 @@ async function generateViaImagesEndpoint(
       errorText,
       apiKey,
     );
-    log.warn("OpenRouter image request failed", failure, {
+    log.warn(viaChat ? "OpenRouter chat image request failed" : "OpenRouter image request failed", failure, {
       metadata: { model: modelCodename, status: response.status },
     });
     throw failure;
   }
+
+  if (viaChat) return readChatImageResponse(response, abortSignal);
 
   const result = z
     .object({
@@ -198,15 +181,4 @@ async function generateViaImagesEndpoint(
   }
 
   return { imageData: base64, mimeType: typeof first?.media_type === "string" ? first.media_type : null, costUsd };
-}
-
-export async function generateOpenRouterImage(
-  request: OpenRouterImageGenerationRequest,
-): Promise<OpenRouterImageGenerationResult> {
-  const viaChat = usesChatCompletionsImageGeneration(request.modelCodename);
-  log.info(
-    `[OpenRouter] Sending image request to model "${request.modelCodename}" via ${viaChat ? "chat/completions" : "images"} (aspect ratio: ${request.aspectRatio}, refs: ${request.referenceImages?.length ?? 0})`,
-  );
-
-  return viaChat ? await generateViaChatCompletions(request) : await generateViaImagesEndpoint(request);
 }

@@ -167,7 +167,7 @@ it("places the actor and target in order and sends separate NovelAI character pr
   expect(standard.image?.source.model).toBe("fixture/endpoint-model");
   expect(standard?.standIn).toBeUndefined();
   const [request] = generateStandard.mock.calls[0];
-  expect(request.aspectRatio).toBe("3:2");
+  expect(request).toMatchObject({ aspectRatio: "3:2", playfulInteraction: true });
   expect(request.prompt).toMatch(/Character 1.*Character 2.*\nCharacter 1: red hair, .+\nCharacter 2: green hair, .+/);
   expect(request.prompt.split(style.prompt)).toHaveLength(2);
   expect(standard.image?.prompt).not.toContain(style.prompt);
@@ -177,7 +177,7 @@ it("places the actor and target in order and sends separate NovelAI character pr
   const nai = await illustrateInteraction(context, options);
   expect(nai?.standIn).toBeUndefined();
   const [naiRequest] = generate.mock.calls[0];
-  expect(naiRequest.orientation).toBe("landscape");
+  expect(naiRequest).toMatchObject({ orientation: "landscape", playfulInteraction: true });
   expect(naiRequest.references).toEqual([]);
   expect(naiRequest.characters?.[0].prompt).toMatch(/^red hair, .+, source#kiss$/);
   expect(naiRequest.characters?.[1].prompt).toMatch(/^green hair, .+, target#kiss$/);
@@ -499,7 +499,11 @@ it("draws food alone only if neither participant has appearance tags", async () 
   const foodOnly = await illustrateInteraction(context, options);
   expect(foodOnly?.image).toBeDefined();
   expect(foodOnly?.standIn).toBeUndefined();
-  expect(generateStandard.mock.calls[0][0]).toMatchObject({ prompt: food, aspectRatio: "1:1" });
+  expect(generateStandard.mock.calls[0][0]).toMatchObject({
+    prompt: food,
+    aspectRatio: "1:1",
+    playfulInteraction: true,
+  });
   target.char_ref_url = null;
   target.physical_appearance_tags = ["blue hair"];
   const pair = await illustrateInteraction(context, options);
@@ -561,6 +565,7 @@ it("uses the playful defaults only for gestures and lets a command style take pr
   const ordinary = await new GenerateImageTool().execute({ model: custom.name, prompt: "a blue lake" }, context);
   expect(ordinary.success).toBe(true);
   expect(generateStandard.mock.calls[0][0].prompt).not.toContain(style.prompt);
+  expect(generateStandard.mock.calls[0][0].playfulInteraction).toBeFalsy();
   expect(reserve).not.toHaveBeenCalled();
 });
 

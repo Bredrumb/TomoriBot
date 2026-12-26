@@ -70,7 +70,7 @@ import { resolveNativeImageGenerationCapability } from "@/utils/provider/provide
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
 import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
 import { generateOpenRouterImage } from "@/providers/openrouter/openrouterImageGeneration";
-import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
+import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { ZAI_CODING_IMAGES_GENERATIONS_URL, ZAI_GENERAL_IMAGES_GENERATIONS_URL } from "@/providers/zai/zaiShared";
 import { resolveCredentialsWithMediaQuota } from "@/utils/quota/mediaQuotaGate";
 import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
@@ -540,6 +540,7 @@ export class GenerateImageTool extends BaseTool {
         model,
         style,
         showProviderError,
+        playfulInteraction,
       );
     }
     return this.executeStandard(
@@ -564,6 +565,7 @@ export class GenerateImageTool extends BaseTool {
     gesture?: GestureImageBuilder,
     onProviderError?: (detail: string) => void,
   ): Promise<GeneratedToolImage | ToolResult> {
+    const playfulInteraction = gesture !== undefined;
     const editMode = args.edit?.mode;
     const inpaint = !!args.edit;
     const outpaint = editMode === "outpaint";
@@ -767,6 +769,7 @@ export class GenerateImageTool extends BaseTool {
                 prompt: effectivePrompt,
                 negativePrompt: appliedNegativePrompt,
                 aspectRatio,
+                playfulInteraction,
                 referenceImages: referenceImages.length ? referenceImages : undefined,
                 inpaint,
                 maskPrompt,
@@ -800,6 +803,7 @@ export class GenerateImageTool extends BaseTool {
             prompt: effectivePrompt,
             negativePrompt: appliedNegativePrompt,
             aspectRatio,
+            playfulInteraction,
             ...(providerReferenceImages.length > 0 ? { referenceImages: providerReferenceImages } : {}),
           }),
         );
@@ -811,6 +815,7 @@ export class GenerateImageTool extends BaseTool {
             modelCodename,
             prompt: effectivePrompt,
             aspectRatio,
+            playfulInteraction,
             ...(providerReferenceImages.length > 0 ? { referenceImages: providerReferenceImages } : {}),
             ...(context.abortSignal ? { abortSignal: context.abortSignal } : {}),
           }),
@@ -828,9 +833,7 @@ export class GenerateImageTool extends BaseTool {
             message: buildGeminiImagePromptParts(effectivePrompt, providerReferenceImages),
             config: {
               responseModalities: ["IMAGE"],
-              imageConfig: {
-                aspectRatio: aspectRatio,
-              },
+              imageConfig: buildGeminiImageConfig(modelCodename, aspectRatio, playfulInteraction),
               ...(context.abortSignal ? { abortSignal: context.abortSignal } : {}),
             },
           }),
