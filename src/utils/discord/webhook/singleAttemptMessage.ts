@@ -5,7 +5,6 @@ import {
   type MessageCreateOptions,
   MessagePayload,
   makeURLSearchParams,
-  PermissionFlagsBits,
   RateLimitError,
   REST,
   type RequestData,
@@ -14,6 +13,7 @@ import {
   type WebhookMessageCreateOptions,
   type WebhookType,
 } from "discord.js";
+import { botLacksMessageHistory } from "@/utils/discord/channelReadAccess";
 import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import {
@@ -143,12 +143,7 @@ export async function sendChannelMessageOnce(
     "guildId" in channel ? channel.guildId : channel.id,
     !("guildId" in channel),
   );
-  if (
-    payload.reply?.failIfNotExists === false &&
-    "permissionsFor" in channel &&
-    channel.client.user &&
-    channel.permissionsFor(channel.client.user)?.has(PermissionFlagsBits.ReadMessageHistory) === false
-  ) {
+  if (payload.reply?.failIfNotExists === false && botLacksMessageHistory(channel)) {
     const { reply: _reply, ...standalone } = payload;
     payload = standalone;
   }

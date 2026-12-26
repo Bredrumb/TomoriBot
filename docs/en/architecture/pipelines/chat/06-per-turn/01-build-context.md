@@ -37,6 +37,11 @@ Spoken turns use the call's history and speaker limits instead.
   precedence; deleted IDs are removed, then messages sort by snowflake and trim to the turn's limit.
   Delivery recording retains webhook messages before their gateway echoes arrive.
   A delivery without a full message object drops the window so the next turn reads it from Discord.
+- When the bot lacks `Read Message History`, Discord can return an empty history while the live
+  cache still holds recent messages. Text turns and prompt inspection include a system notice in
+  the current channel context. It stays out of conversation history and short-term memory.
+  Only live turns emit the retained warning and `chat_history_permission_missing` metric, at most
+  once per cached channel every 15 minutes. Each turn checks permissions again.
 - **History freshness**: update, delete, bulk-delete, and raw reaction events record changed IDs on
   the lock entry. Changes to uncached window messages, an increased limit, a cache with a gap,
   or a deletion requiring older history take the REST path. A change arriving during a REST read

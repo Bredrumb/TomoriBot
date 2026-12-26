@@ -1,5 +1,6 @@
 import { MessageFlags, type ChatInputCommandInteraction, type Client } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
+import type { PanelReceipt } from "@/types/discord/panel";
 import { canViewPromptText } from "@/utils/text/promptInspection/delivery";
 import { getCachedAllPersonas, getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
@@ -104,17 +105,28 @@ export async function executeStatusCommand(
     const personaCategory = categories.find((category) => category.id === "persona");
     if (personaCategory) personaCategory.pages = personaPages;
 
+    let receipt: PanelReceipt | undefined;
+    if (request.persona && !requestedPersona) receipt = panelPersonaNotFoundReceipt(locale);
+    else if (request.page && !destination) receipt = panelPageNotFoundReceipt(locale);
+    else if (
+      interaction.guildId &&
+      interaction.memberPermissions?.has("ManageGuild") &&
+      interaction.appPermissions?.has("ReadMessageHistory") === false
+    ) {
+      receipt = {
+        tone: "warning",
+        heading: localizer(locale, "commands.status.history_permission_heading"),
+        detail: localizer(locale, "commands.status.history_permission_detail"),
+      };
+    }
+
     await dependencies.renderStatusPageDashboard(
       interaction,
       locale,
       categories,
       scope,
       { selectedPersonaId: selectedPersona.persona_id, personas },
-      request.persona && !requestedPersona
-        ? panelPersonaNotFoundReceipt(locale)
-        : request.page && !destination
-          ? panelPageNotFoundReceipt(locale)
-          : undefined,
+      receipt,
     );
   } catch (error) {
     log.error(`Error executing status command for scope ${scope}:`, error, {

@@ -1,9 +1,12 @@
 import { createPersona } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import { describe, expect, it } from "bun:test";
 import {
   ButtonStyle,
   ComponentType,
   MessageFlags,
+  PermissionsBitField,
   type ActionRowData,
   type ChatInputCommandInteraction,
   type Client,
@@ -35,6 +38,7 @@ type MockInteraction = {
   deferred: boolean;
   replied: boolean;
   memberPermissions?: { has(permission: "ManageGuild"): boolean };
+  appPermissions?: PermissionsBitField;
   deferReply: (options?: { flags?: MessageFlags }) => Promise<void>;
 };
 
@@ -233,6 +237,36 @@ function expectNoPageBuilderCalls(calls: DependencyCalls): void {
 }
 
 describe("executeStatusCommand", () => {
+  it.each([
+    { manager: true, canRead: false, warn: true },
+    { manager: false, canRead: false, warn: false },
+    { manager: true, canRead: true, warn: false },
+  ])("checks channel history access for manager=$manager and canRead=$canRead", async ({ manager, canRead, warn }) => {
+    await initializeLocalizer();
+    const { interaction, deferCalls } = createInteraction("guild-123");
+    interaction.memberPermissions = new PermissionsBitField(manager ? ["ManageGuild"] : []);
+    interaction.appPermissions = new PermissionsBitField(canRead ? ["ReadMessageHistory"] : ["ViewChannel"]);
+    const { dependencies, calls } = createDependencies(interaction, tomoriState);
+    await executeStatusCommand(
+      client,
+      interaction as unknown as ChatInputCommandInteraction,
+      userData,
+      "en-US",
+      dependencies,
+    );
+
+    expect(deferCalls).toEqual([{ flags: MessageFlags.Ephemeral }]);
+    expect(calls.dashboard[0][5]).toEqual(
+      warn
+        ? {
+            tone: "warning",
+            heading: localizedCopy("en-US", "commands.status.history_permission_heading"),
+            detail: localizedCopy("en-US", "commands.status.history_permission_detail"),
+          }
+        : undefined,
+    );
+  });
+
   it("applies the existing prompt policy to the initial member and administrator reply", async () => {
     for (const administrator of [false, true])
       for (const inspectionEnabled of [false, true]) {

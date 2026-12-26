@@ -1,5 +1,17 @@
-import { PermissionFlagsBits, type Guild, type GuildMember, type GuildTextBasedChannel } from "discord.js";
+import {
+  PermissionFlagsBits,
+  type Guild,
+  type GuildMember,
+  type GuildTextBasedChannel,
+  type TextBasedChannel,
+} from "discord.js";
 import type { ToolContext } from "@/types/tool/interfaces";
+import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
+
+export function botLacksMessageHistory(channel: TextBasedChannel | SendableChannel): boolean {
+  if (!("permissionsFor" in channel) || !channel.client.user) return false;
+  return channel.permissionsFor(channel.client.user)?.has(PermissionFlagsBits.ReadMessageHistory) === false;
+}
 
 export async function resolveChannelReadMembers(guild: Guild, context: ToolContext) {
   const botMember =

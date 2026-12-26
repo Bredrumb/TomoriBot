@@ -465,6 +465,19 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     );
   }
 
+  if (params.missingHistoryPermission) {
+    contextItems.push({
+      role: "user",
+      metadataTag: ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT,
+      parts: [
+        {
+          type: "text",
+          text: "[System: You lack Read Message History permission in this channel. Earlier messages may be missing. Ask for clarification if needed instead of guessing what was said. Mention this limitation only when it affects the request.]",
+        },
+      ],
+    });
+  }
+
   if (params.lookupResults) {
     contextItems.push({
       role: "user",
