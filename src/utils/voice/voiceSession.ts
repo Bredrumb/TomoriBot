@@ -346,7 +346,7 @@ export function getVoiceSession(guildId: string): VoiceSession | undefined {
 
 export async function loadVoicePersonaOrStop(session: VoiceSession) {
   const persona = await getCachedVoicePersona(session.guildId, session);
-  if (!persona) stopVoiceSession(session.guildId, session);
+  if (persona === undefined) stopVoiceSession(session.guildId, session);
   return persona;
 }
 
@@ -742,6 +742,7 @@ async function activateVoiceRoom(
     await entersState(session.connection, VoiceConnectionStatus.Ready, signal);
     signal.throwIfAborted();
     await Promise.all([screenRoomMembers(session, channel), room.nudgesEnabled && loadVoiceNudgePersona(session)]);
+    if (options && !(await getCachedVoicePersona(session.guildId, session))) return false;
     signal.throwIfAborted();
     if (Array.from(room.members.values()).includes(null)) return false;
     if (

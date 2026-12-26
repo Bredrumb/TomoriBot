@@ -66,6 +66,8 @@ import { execute as say } from "@/commands/voice/say";
 import { execute as refresh } from "@/commands/voice/refresh";
 import { execute as leave } from "@/commands/voice/leave";
 import { execute as removePersona } from "@/commands/persona/remove";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
+import { DatabaseUnavailableError } from "@/types/errors";
 import handleCommands from "@/events/interactionCreate/handleCommands";
 import restoreVoiceRoomMembers from "@/events/guildAvailable/00_voiceSession";
 import handleVoiceState from "@/events/voiceStateUpdate/voiceSession";
@@ -182,7 +184,7 @@ import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { StreamUiUpdater } from "@/utils/discord/stream/uiUpdater";
 import { clearSendFailure, noteSendFailure } from "@/utils/discord/stream/sendFailureCache";
 import * as personaBlocks from "@/utils/cache/personaUserBlockCache";
-import { clearTomoriStateCache, invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
+import { clearTomoriStateCache, getRecordedDbError, invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import * as webhookManager from "@/utils/discord/webhookManager";
 import * as singleAttemptMessage from "@/utils/discord/webhook/singleAttemptMessage";
 import * as webhooks from "@/utils/discord/webhook/webhookCore";
@@ -610,7 +612,11 @@ async function voiceJoinFixture(
     getUser: () => options.peer ?? null,
     getBoolean: (name: "diagnostics" | "stay" | "nudges") => options[name] ?? null,
     getString: (name: string) =>
-      name === "mode" ? (options.mode ?? "default") : persona.is_alter ? String(persona.persona_id) : null,
+      name === "mode"
+        ? (options.mode ?? "default")
+        : persona.is_alter && persona.persona_id
+          ? generationPersonaOptionValue(persona.persona_id)
+          : null,
   };
   const run = () =>
     join(
@@ -3474,6 +3480,17 @@ test("a text reply to the main persona plays with transcripts off", async () => 
   expect(fixture.send).not.toHaveBeenCalled();
 });
 
+test("a jailed text match leaves the only reply slot for the call persona", async () => {
+  const fixture = await textInCallFixture({ asAlter: true });
+  const { persona, alter, room, text, stream } = fixture;
+  persona.config.match_limit = 1;
+  persona.jailed_until = new Date(Date.now() + 60_000);
+  expect(await text({ content: "Mirri and Bau, look at the cat." }).run()).toBe("ignore");
+  expect(stream.mock.calls.map(([channel, , state]) => [channel.id, state.persona_id])).toEqual([
+    [room.id, alter.persona_id],
+  ]);
+});
+
 test.each(["Main", "Alter"])("a message to both personas gets only the call persona aloud (%s)", async (selected) => {
   const asAlter = selected === "Alter";
   const fixture = await textInCallFixture({ asAlter });
@@ -3569,6 +3586,44 @@ test("Live declines a server-funded join before opening either connection when q
   expect(fixture.sockets).toHaveLength(0);
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(fixture.quota).toHaveBeenCalledWith(fixture.persona.server_id, fixture.speaker.id);
+});
+
+function stubLiveConversation(serverId: number) {
+  spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
+    apiKey: "fixture",
+    ciphertext: Buffer.from("fixture"),
+    source: "personal",
+    serverId,
+    userId: 1,
+  });
+  const socket = { closed: false, close: mock(), send: mock(() => true), text: mock() };
+  spyOn(geminiLive, "openGeminiLive").mockResolvedValue(socket);
+  return socket;
+}
+
+test.each([
+  "typed",
+  "microphone",
+])("Live skips a %s request during a persona lookup outage and accepts the next request", async (input) => {
+  const f = await voiceJoinFixture({ mode: "live", withRoutes: false });
+  const socket = stubLiveConversation(f.persona.server_id);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  await f.run();
+  const session = getVoiceSession(guildId);
+  if (!session?.live) throw new Error("Live session missing");
+  invalidateTomoriStateCache(guildId);
+  spyOn(personaRepository, "loadAllForServer").mockRejectedValueOnce(new DatabaseUnavailableError("Unavailable"));
+  if (input === "typed") await f.say(f.speaker.user, "Can you hear me?");
+  else {
+    const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+    emitMicrophonePackets(session, f.speaker.id, speech);
+    await waitForStt(() => !!getRecordedDbError(guildId));
+  }
+  expect(socket.send).not.toHaveBeenCalled();
+  expect(socket.text).not.toHaveBeenCalled();
+  expect(getVoiceSession(guildId)).toBe(session);
+  await f.say(f.speaker.user, "And now?");
+  expect(socket.text).toHaveBeenCalledWith("And now?");
 });
 
 test("Live executes admitted tools as the selected Alter and correlates results and cancellations", async () => {
@@ -4528,8 +4583,8 @@ test("the voice picker uses the destination's persona list and join rechecks blo
     } as unknown as AutocompleteInteraction);
   }
   expect(respond.mock.calls.map(([choices]) => choices)).toEqual([
-    [{ name: "Mirri", value: "1" }],
-    [{ name: alter.persona_nickname, value: "2" }],
+    [{ name: "Mirri", value: generationPersonaOptionValue(1) }],
+    [{ name: alter.persona_nickname, value: generationPersonaOptionValue(2) }],
   ]);
   spyOn(personaBlocks, "getCachedActiveBlocksForUser").mockResolvedValue([
     {
@@ -4541,7 +4596,7 @@ test("the voice picker uses the destination's persona list and join rechecks blo
       expires_at: new Date(Date.now() + 60_000),
     },
   ]);
-  const receipt = await f.control(join, f.speaker, f.destination, { persona: "2" });
+  const receipt = await f.control(join, f.speaker, f.destination, { persona: generationPersonaOptionValue(2) });
   expect(noticeText(receipt.at(-1)?.args[0] as MessageCreateOptions)).toContain(
     localizedCopy("en-US", "commands.voice.join.persona_blocked"),
   );
@@ -4550,21 +4605,30 @@ test("the voice picker uses the destination's persona list and join rechecks blo
   expect(f.sendPayload).not.toHaveBeenCalled();
 });
 
-test("a unique typed name selects an Alter without picking a suggestion", async () => {
+test.each(["bau", "1"])("typing %s selects the named Alter even when another persona has that ID", async (name) => {
   const f = await voiceJoinFixture({
     persona: createPersona({
       persona_id: 2,
       is_alter: true,
-      persona_nickname: "Bau",
+      persona_nickname: name.toUpperCase(),
       speech_voice_design_prompt: "A crisp voice",
     }),
   });
-  await f.control(join, f.speaker, f.room, { persona: "bau" });
+  await f.control(join, f.speaker, f.room, { persona: name });
   expect(getVoiceSession(guildId)?.personaId).toBe(2);
 });
 
+test("a failed picker lookup reports unavailable access without starting a call", async () => {
+  const f = await voiceJoinFixture();
+  invalidateTomoriStateCache(guildId);
+  spyOn(personaRepository, "loadAllForServer").mockRejectedValueOnce(new DatabaseUnavailableError("Unavailable"));
+  const receipt = await f.control(join, f.speaker, f.room, { persona: generationPersonaOptionValue(1) });
+  expect(JSON.stringify(receipt)).toContain(localizedCopy("en-US", "commands.voice.join.access_unavailable"));
+  expect(f.sendPayload).not.toHaveBeenCalled();
+});
+
 test.each([
-  "2",
+  generationPersonaOptionValue(2),
   "1abc",
   "0",
   "Bau",
@@ -4593,7 +4657,7 @@ test("an Alter stays selected through moves and refresh and cannot switch mid-ca
     }),
   );
   for (const target of [room, destination]) {
-    const receipt = await f.control(join, speaker, target, { persona: String(f.persona.persona_id) });
+    const receipt = await f.control(join, speaker, target, { persona: generationPersonaOptionValue(1) });
     expect(JSON.stringify(receipt)).toContain(localizedCopy("en-US", "commands.voice.join.persona_change"));
     expect(session.channelId).toBe(room.id);
   }
@@ -4616,6 +4680,18 @@ test("an Alter stays selected through moves and refresh and cannot switch mid-ca
   await f.say(speaker.user, "How are you?");
   await waitForVoiceTurn(session);
   expect(session.history.at(-1)?.authorPersonaId).toBe(alter.persona_id);
+});
+
+test("a failed persona lookup skips one voice turn and keeps the call open", async () => {
+  const f = await textInCallFixture({ asAlter: true, transcripts: false });
+  invalidateTomoriStateCache(guildId);
+  spyOn(personaRepository, "loadAllForServer").mockRejectedValueOnce(new DatabaseUnavailableError("Unavailable"));
+  await f.say(f.speaker.user, "Can you hear me?");
+  expect(f.stream).not.toHaveBeenCalled();
+  expect(getVoiceSession(guildId)).toBe(f.session);
+  await f.say(f.speaker.user, "And now?");
+  await waitForVoiceTurn(f.session);
+  expect(f.session.history.at(-1)?.authorPersonaId).toBe(f.alter.persona_id);
 });
 
 test.each(["removed", "replaced"])("a %s Alter ends the call without giving Main its next turn", async (change) => {
@@ -8219,9 +8295,18 @@ test("every locale resolves the voice setup warning and has its own shared setti
       "setup_live_solo",
       "setup_live_voice",
       "setup_pipeline_heading",
+      "persona_description",
+      "persona_restricted",
+      "persona_blocked",
+      "speech_voice",
     ]) {
       expect(localizedCopy(locale, `commands.voice.join.${key}`)).toBeTruthy();
     }
+    const joined = localizedCopy(locale, "commands.voice.join.alter_joined", { persona: "Bau", room: "<#123>" });
+    expect(joined).toContain("Bau");
+    expect(joined).toContain("<#123>");
+    expect(localizedCopy(locale, "commands.config.panel.live_voice_scope")).toBeTruthy();
+    expect(localizedCopy(locale, "commands.config.panel.live_voice_browser")).toContain("/voice join mode:live");
     expect(localizedCopy(locale, "commands.capabilities.manage.voicemessage_option")).toBeTruthy();
     expect(localizedCopy(locale, "commands.config.panel.speech_transcripts_description")).toBeTruthy();
   });
@@ -8770,6 +8855,31 @@ test("replacing the selected Alter during warm-up prevents later probes and conn
   expect(fixture.transport).not.toHaveBeenCalled();
   expect(fixture.sendPayload).not.toHaveBeenCalled();
   expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.setup_changed"));
+});
+
+test.each([
+  ["default", "jailed"],
+  ["live", "removed"],
+] as const)("a %s call with nudges off cannot activate if the speaker is %s during connection", async (mode, change) => {
+  const f = await voiceJoinFixture({
+    mode,
+    nudges: false,
+    persona: createPersona({ persona_id: 2, is_alter: true, speech_voice_design_prompt: "A crisp voice" }),
+  });
+  const live = mode === "live" ? stubLiveConversation(f.persona.server_id) : undefined;
+  f.sendPayload.mockImplementationOnce(() => {
+    const remaining = [createPersona()];
+    if (change === "jailed") remaining.push({ ...f.persona, jailed_until: new Date(Date.now() + 60_000) });
+    spyOn(personaRepository, "loadAllForServer").mockResolvedValue(remaining);
+    invalidateTomoriStateCache(guildId);
+    queueMicrotask(() => f.confirmBotRoom(f.room.id));
+    return true;
+  });
+  await f.run();
+  expect(f.order).toContain("gateway-confirmed");
+  expect(getVoiceSession(guildId)).toBeUndefined();
+  expect(JSON.stringify(f.calls)).toContain(localizedCopy("en-US", "commands.voice.join.failed_description"));
+  if (live) expect(live.close).toHaveBeenCalled();
 });
 
 test.each([

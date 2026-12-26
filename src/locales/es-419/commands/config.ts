@@ -236,12 +236,12 @@ export default {
       voice_page_server_voice_value: `Nombre de voz: {name}`,
       live_voice_title: "Voz de Live",
       live_voice_choose_button: "Elegir voz de Live",
-      live_voice_scope: "Las llamadas individuales de Gemini Live usan la voz predefinida de la persona principal.",
+      live_voice_scope: "Uso este preajuste cuando eliges a esta persona para una llamada de Gemini Live.",
       live_voice_default_value: "Voz predeterminada de Google",
       live_voice_provider_required:
         "Agrega una clave de API de Gemini en `/providers` y permite que el servidor cubra el costo, o activa Google para texto en `/personal providers`.",
       live_voice_browser:
-        "Con `/voice join mode:live`, Gemini te escucha y responde en voz alta como la persona principal. El diseño y la clonación de voz se usan para generar mensajes de voz y responder en llamadas en modo Predeterminado o Mínimo.\n\n1. Abre [Gemini Live en Google AI Studio](https://aistudio.google.com/live?model=gemini-live-1).\n2. Abre el selector de voces, escucha las muestras y anota el nombre de la voz que prefieras.\n3. Vuelve a Discord, escribe el nombre (por ejemplo, `Kore`) y envía el formulario. Puedes usar minúsculas. La voz se aplicará en la próxima llamada de Live.",
+        "Con `/voice join mode:live`, Gemini te escucha y responde en voz alta como la persona que elijas. Diseño de voz y Clon de voz convierten texto en audio para los mensajes de voz y las llamadas en modo Predeterminado o Mínimo.\n\n1. Abre [Gemini Live en Google AI Studio](https://aistudio.google.com/live?model=gemini-live-1).\n2. Abre el selector de voces, escucha las muestras y anota el nombre de la voz que prefieras.\n3. Vuelve a Discord, escribe el nombre (por ejemplo, `Kore`) y envía el formulario. Puedes usar minúsculas. La voz se aplicará en la próxima llamada de Live.",
       live_voice_label: "Nombre del preajuste",
       live_voice_help: "Déjalo en blanco para usar la voz predeterminada de Gemini Live.",
       live_voice_saved: "Las nuevas llamadas de Live usarán {name}.",

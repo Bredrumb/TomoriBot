@@ -56,7 +56,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   if (!isInCurrentRoom()) return;
 
   const persona = await loadVoicePersonaOrStop(session);
-  if (!persona) return;
+  if (!persona) return persona;
   const { personaId } = session;
 
   if (

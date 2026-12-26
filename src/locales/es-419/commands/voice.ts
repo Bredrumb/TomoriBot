@@ -34,6 +34,11 @@ export default {
       live_notice_server: "Gemini Live usa la clave de Google del servidor.",
       minimal_option: `Mínimo (más rápido, sin herramientas)`,
       channel_description: `Canal de voz para la llamada (por defecto, tu canal actual)`,
+      persona_description: "Elige quién hablará en esta llamada (por defecto, la persona principal)",
+      invalid_persona: "Elige una persona de las sugerencias de `/voice join` o escribe su nombre completo.",
+      persona_change: "Termina la llamada con `/voice leave` antes de elegir otra persona.",
+      alter_joined:
+        "Estoy hablando como **{persona}** en {room}. Discord muestra el nombre y el avatar de la persona principal en el canal de voz.",
       diagnostics_description: `Publicar un informe de latencia de voz cuando el bot salga del canal`,
       stay_description: "Mantener la conexión cuando todos salgan (Predeterminado o Mínimo)",
       nudges_description: "Déjame iniciar un tema en las pausas (activo por defecto en Predeterminado y Mínimo)",
@@ -69,11 +74,11 @@ export default {
       channel_and_role_restricted:
         "Pide a un administrador que permita este canal de voz y uno de tus roles en `/config` > Comportamiento > Acceso a la activación.",
       persona_restricted:
-        "Pide a un administrador que agregue este canal de voz a la lista de la persona principal en `/config` > Comportamiento > Acceso a la activación > Personas.",
+        "Pide a un administrador que agregue este canal de voz a la lista de la persona seleccionada en `/config` > Comportamiento > Acceso a la activación > Personas.",
       caller_blacklisted:
         "Estás en la lista negra del servidor. Pide a un administrador que revise tu caso en `/moderation` > Lista negra de usuarios > Lista negra del servidor.",
       persona_blocked:
-        "Un silencio o bloqueo te impide llamar a la persona principal. Pide a un administrador que revise `/moderation` > Lista negra de usuarios > Bloqueos de usuario por persona.",
+        "Un silencio o bloqueo te impide llamar a esta persona. Pide a un administrador que revise `/moderation` > Lista negra de usuarios > Bloqueos de usuario por persona.",
       text_model: `Elige un modelo de respuesta en /config > Modelos > Cambiar modelos o /personal config > Modelos. Revisa las excepciones en /config > Persona > Excepciones.`,
       text_key: `Agrega credenciales del modelo de respuesta en /providers o /personal providers. Usa tu propio proveedor si es necesario.`,
       stt_model: `Elige un modelo de voz a texto en /config > Modelos > Cambiar modelos o /personal config > Modelos.`,
@@ -81,7 +86,7 @@ export default {
       speech_model: `Elige un modelo de Diseño de voz o Clon de voz en /config > Modelos > Cambiar modelos o /personal config > Modelos.`,
       speech_key: `Agrega credenciales del modelo de voz en /providers o /personal providers.`,
       speech_voice:
-        "Guarda una voz compatible para la persona principal en `/config` > Persona > Voz. Puedes usar una descripción, una muestra de referencia o un nombre de voz.",
+        "Guarda una voz compatible para esta persona en `/config` > Persona > Voz. Puedes usar una descripción, una muestra de referencia o un nombre de voz.",
       speech_reference_transcript: `Fish S2 Pro local necesita una muestra con transcripción de referencia. Súbela en /config > Modelos > Parámetros y voces TTS y asígnala en /config > Persona > Voz.`,
       text_endpoint: `Comprueba que pueda acceder al punto de conexión de respuesta en /providers o /personal providers.`,
       stt_endpoint: `Comprueba que pueda acceder al punto de conexión de voz a texto en /providers.`,
@@ -225,7 +230,7 @@ export default {
         cancelled: "Entrega cancelada",
         timeout: "La entrega tardó demasiado",
         room_unavailable: "Llamada no disponible",
-        persona_changed: "Cambió la persona principal",
+        persona_changed: "Cambió la persona de la llamada",
         room_empty: "Nadie pudo escuchar el recordatorio",
         recipient_left: "El destinatario salió del canal",
         recipient_deafened: "El destinatario estaba ensordecido",
@@ -326,9 +331,11 @@ export default {
       text_failed: `No pude generar una respuesta. Vuelve a intentarlo o revisa el proveedor de respuestas.`,
       text_quota:
         "El proveedor de respuestas alcanzó una cuota, un límite de solicitudes o un límite de gasto. Inténtalo cuando vuelva a estar disponible.",
-      speech_setup: `Revisa el modelo de voz y sus credenciales en /config o /personal config. La persona principal necesita una voz compatible en /config.`,
+      speech_setup:
+        "Revisa el modelo de voz y sus credenciales en /config o /personal config. La persona seleccionada necesita una voz compatible.",
       playback_failed: `No pude reproducir el audio en este canal de voz. Revisa que pueda hablar aquí y vuelve a intentarlo.`,
-      speech_failed: `No pude decir la respuesta. Revisa el proveedor de voz y la voz de la persona principal.`,
+      speech_failed:
+        "No pude decir la respuesta en voz alta. Revisa el proveedor de voz y la voz de la persona seleccionada.",
       speech_quota:
         "El proveedor de voz alcanzó una cuota, un límite de solicitudes o un límite de gasto. Inténtalo cuando vuelva a estar disponible.",
     },

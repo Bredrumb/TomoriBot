@@ -17,11 +17,11 @@ import { voiceFailureEmbed } from "@/utils/speech/voiceMessageFailure";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/utils/discord/botSendBlock";
-import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
-import { isPersonaJailed } from "@/utils/persona/personaAccess";
+import { getCachedAllPersonas, getRecordedDbError } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { getCachedUserRow } from "@/utils/cache/userCache";
-import { respondWithPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
-import { parsePersonaOptionId, resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
+import { rankedPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
+import { generationPersonaOptionValue, resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { formatPresenceActivity } from "@/utils/text/context/history";
@@ -126,18 +126,16 @@ export async function autocomplete(_client: Client, interaction: AutocompleteInt
   const active = getVoiceSession(guild.id);
   if (active && !canControlVoiceSession(active, caller)) return interaction.respond([]);
   const [personas, row] = await Promise.all([getCachedAllPersonas(guild.id), getCachedUserRow(user.id)]);
-  if (!personas.length) return interaction.respond([]);
+  if (!personas.length || getRecordedDbError(guild.id)) return interaction.respond([]);
   const access = await evaluateVoiceTriggerAccess(room, caller, row?.user_id ?? null, interaction.id, personas);
   if (access.rejectedByWhitelist) return interaction.respond([]);
-  return respondWithPersonaChoices(
-    interaction,
-    guild.id,
+  const eligible = personas.filter(
     (persona) =>
       !!persona.persona_id &&
-      !isPersonaJailed(persona) &&
-      (!active || isVoicePersona(active, persona)) &&
+      (active ? isVoicePersona(active, persona) : canPersonaSpeak(persona)) &&
       (!access.allowedPersonaIds || access.allowedPersonaIds.has(persona.persona_id)),
   );
+  return interaction.respond(rankedPersonaChoices(interaction, eligible, generationPersonaOptionValue));
 }
 
 export async function execute(
@@ -185,9 +183,9 @@ export async function execute(
   const personaOption = interaction.options.getString("persona");
   let personaId = active?.personaId;
   if (personaOption !== null) {
-    personaId =
-      parsePersonaOptionId(personaOption) ??
-      resolveSelectedPersona(await getCachedAllPersonas(guild.id), personaOption)?.persona_id;
+    const personas = await getCachedAllPersonas(guild.id);
+    if (getRecordedDbError(guild.id)) return warn("access_unavailable");
+    personaId = resolveGenerationPersona(personas, personaOption)?.persona_id;
     if (!personaId) return warn("invalid_persona");
   }
   if (active !== getVoiceSession(guild.id) || origin !== active?.room) return warn("setup_changed");
@@ -368,6 +366,7 @@ export async function execute(
         canStart() && getVoiceRoomIssues(room, member, ready.transcripts, diagnostics).length === 0 && !sendBlock();
       const warmupIssue = async () => {
         const persona = await getCachedVoicePersona(guild.id, selection);
+        if (persona === null) return "access_unavailable";
         if (!persona) {
           if (active) stopVoiceSession(guild.id, active);
           return "setup_changed";

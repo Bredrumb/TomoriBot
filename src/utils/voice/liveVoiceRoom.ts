@@ -312,6 +312,7 @@ async function admitLiveInput(
     { kind: "mic", userId: speakerId, signal: call.room.controller.signal },
     ++call.turnSeq,
   );
+  if (access === null) return;
   if (!access || !(await livePayerUnchanged(credential))) {
     if (current()) stopVoiceSession(call.guildId, call);
     return false;
@@ -857,16 +858,16 @@ export async function joinGeminiLiveRoom(
           return true;
         }).then((result) => {
           if (input !== burst) return;
-          if (typeof result === "object") {
+          if (result === undefined || typeof result === "object") {
             input = burst.ended ? undefined : "cooldown";
-            if (current()) void sendVoiceCooldownNotice(call, room, member, locale, result);
+            if (result && current()) void sendVoiceCooldownNotice(call, room, member, locale, result);
           } else if (!result) stop();
         });
       },
       async say(text) {
         if (input && input !== "cooldown") return false;
         const timing = diagnostics?.startInput("typed");
-        return admit((access) => {
+        const result = await admit((access) => {
           if (timing) timing.admitted = performance.now();
           startUtterance(access, { text, heardAt: 0, mic: false, ended: true, settled: false });
           bargeIn();
@@ -875,6 +876,7 @@ export async function joinGeminiLiveRoom(
           if (timing && !live.closed) diagnostics?.commit(timing);
           return !live.closed;
         });
+        return result ?? false;
       },
     };
     const shardLost = (id: number) => {

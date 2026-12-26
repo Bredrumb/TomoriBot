@@ -206,12 +206,12 @@ export default {
       voice_page_server_voice_value: `语音名称：{name}`,
       live_voice_title: `实时语音`,
       live_voice_choose_button: "选择实时语音",
-      live_voice_scope: "Gemini Live 一对一通话使用主人格的预设语音。",
+      live_voice_scope: "你选择这个人格进行Gemini Live通话时，我会使用这里的预设语音。",
       live_voice_default_value: "Google 默认语音",
       live_voice_provider_required:
         "请在`/providers`中添加Gemini API密钥并允许服务器付费，或在`/personal providers`中启用Google文本生成。",
       live_voice_browser:
-        "使用`/voice join mode:live`时，Gemini会听你说话，并以主人格的身份直接回答。语音设计和声音克隆用于合成语音消息，以及默认和精简模式下的通话回复。\n\n1. 在[Google AI Studio中打开Gemini Live](https://aistudio.google.com/live?model=gemini-live-1)。\n2. 打开语音列表，试听后记下喜欢的预设语音的名称。\n3. 回到这里，输入名称（例如`Kore`）并提交。名称可以用小写，下次Live通话时生效。",
+        "使用`/voice join mode:live`时，Gemini会听你说话，并用你选择的人格直接回答。语音设计和声音克隆用于合成语音消息，以及默认和精简模式下的通话回复。\n\n1. 在[Google AI Studio中打开Gemini Live](https://aistudio.google.com/live?model=gemini-live-1)。\n2. 打开语音列表，试听后记下喜欢的预设语音的名称。\n3. 回到这里，输入名称（例如`Kore`）并提交。名称可以用小写，下次Live通话时生效。",
       live_voice_label: `预设语音名称`,
       live_voice_help: `留空则使用默认的Gemini Live语音。`,
       live_voice_saved: `新的Live通话将使用 {name}。`,

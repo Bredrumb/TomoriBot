@@ -35,6 +35,27 @@ function rankPersonasByNickname<T extends { persona_nickname?: string | null }>(
   return [...exact, ...prefix, ...substring];
 }
 
+export function rankedPersonaChoices(
+  interaction: AutocompleteInteraction,
+  personas: readonly TomoriState[],
+  formatValue: (personaId: number) => string,
+  leadingChoices: readonly ApplicationCommandOptionChoiceData<string>[] = [],
+): ApplicationCommandOptionChoiceData<string>[] {
+  const focusedValue = (interaction.options.getFocused() || "").toLowerCase();
+  const leading = leadingChoices.filter((choice) => choice.name.toLowerCase().includes(focusedValue));
+  const choices = rankPersonasByNickname(personas, focusedValue).flatMap((p) =>
+    p.persona_id === undefined
+      ? []
+      : [
+          {
+            name: safeSelectOptionText(p.persona_nickname ?? "Unknown Persona", 100),
+            value: formatValue(p.persona_id),
+          },
+        ],
+  );
+  return [...leading, ...choices].slice(0, 25);
+}
+
 export async function respondWithPersonaChoices(
   interaction: AutocompleteInteraction,
   serverDiscId: string | undefined,
@@ -50,20 +71,9 @@ export async function respondWithPersonaChoices(
     }
 
     const personas = (await getCachedAllPersonas(serverDiscId)).filter(include);
-    const focusedValue = (interaction.options.getFocused() || "").toLowerCase();
-    const filtered = rankPersonasByNickname(personas, focusedValue);
-    const leading = leadingChoices.filter((choice) => choice.name.toLowerCase().includes(focusedValue));
-
+    const choices = rankedPersonaChoices(interaction, personas, String, leadingChoices);
     responded = true;
-    await interaction.respond(
-      [
-        ...leading,
-        ...filtered.map((p) => ({
-          name: safeSelectOptionText(p.persona_nickname ?? "Unknown Persona", 100),
-          value: String(p.persona_id),
-        })),
-      ].slice(0, 25),
-    );
+    await interaction.respond(choices);
   } catch {
     if (!responded) {
       try {
@@ -136,31 +146,8 @@ export async function handlePersonaAutocomplete(
 
     const eligiblePersonas = filterPersonasForTrigger(allPersonas, whitelistStatus, personalSpotlightStatus);
 
-    if (eligiblePersonas.length === 0) {
-      await interaction.respond([]);
-      return;
-    }
-
-    const focusedValue = (interaction.options.getFocused() || "").toLowerCase();
-    const filtered = rankPersonasByNickname(
-      include ? eligiblePersonas.filter(include) : eligiblePersonas,
-      focusedValue,
-    );
-
-    const limited = filtered.slice(0, 25);
-
-    const choices = limited.flatMap((p) =>
-      p.persona_id === undefined
-        ? []
-        : [
-            {
-              name: safeSelectOptionText(p.persona_nickname ?? "Unknown Persona", 100),
-              value: formatValue(p.persona_id),
-            },
-          ],
-    );
-
-    await interaction.respond(choices);
+    const personas = include ? eligiblePersonas.filter(include) : eligiblePersonas;
+    await interaction.respond(rankedPersonaChoices(interaction, personas, formatValue));
   } catch (error) {
     try {
       await interaction.respond([]);

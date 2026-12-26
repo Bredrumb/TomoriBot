@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type GuildMember, type VoiceBasedChannel } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
-import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
-import { isPersonaJailed } from "@/utils/persona/personaAccess";
+import { getCachedAllPersonas, getRecordedDbError } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
 
 export interface VoicePersonaIdentity {
@@ -13,12 +13,14 @@ export function isVoicePersona(identity: VoicePersonaIdentity, persona: TomoriSt
   return (
     persona.persona_id === identity.personaId &&
     persona.persona_lineage_id === identity.personaLineageId &&
-    !isPersonaJailed(persona)
+    canPersonaSpeak(persona)
   );
 }
 
 export async function getCachedVoicePersona(guildId: string, identity: VoicePersonaIdentity) {
-  return (await getCachedAllPersonas(guildId)).find((persona) => isVoicePersona(identity, persona));
+  const personas = await getCachedAllPersonas(guildId);
+  if (getRecordedDbError(guildId)) return null;
+  return personas.find((persona) => isVoicePersona(identity, persona));
 }
 
 export function evaluateVoiceTriggerAccess(

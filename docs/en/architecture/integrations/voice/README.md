@@ -12,13 +12,15 @@ speech through normal chat generation before playing audio in the room.
 
 All three call modes use one persona per session. On a new call, `/voice join` defaults to the main
 persona. The optional `persona` picker checks trigger access in the destination voice channel.
-Autocomplete submits a persona ID. A typed name must match exactly one persona. The bot account
+Autocomplete tags the persona ID so a typed number can still match a nickname.
+A typed name must match exactly one persona. The bot account
 keeps the main persona's name and avatar in Discord's voice roster.
 
 `VoiceSession` keeps the selected persona ID and memory lineage across moves, reconnects and
-`/voice refresh`. Turns load current settings for that identity. If the persona disappears or its
-lineage changes, the call ends and post-call extraction skips the old transcript. Changing personas
-requires a new call.
+`/voice refresh`. Room activation checks that identity again after the connection is ready.
+If the persona disappears, goes to jail or changes lineage, the call ends and post-call
+extraction skips the old transcript. A temporary roster lookup failure skips the pending turn
+and keeps an established call open. Changing personas requires a new call.
 
 ## Architecture and endpoints
 

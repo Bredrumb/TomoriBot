@@ -106,7 +106,7 @@ const extractionSchema = z.strictObject({
 });
 const responseSchema = z.toJSONSchema(extractionSchema, { target: "openapi-3.0" });
 
-function mayExtract(persona: TomoriState | undefined): persona is TomoriState & { persona_id: number } {
+function mayExtract(persona: TomoriState | null | undefined): persona is TomoriState & { persona_id: number } {
   return Boolean(persona?.persona_id && persona.persona_lineage_id && persona.config.self_teaching_enabled);
 }
 
