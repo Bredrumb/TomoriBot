@@ -128,6 +128,35 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Minimal notice refs — regression", () =>
     expect(formatMinimalNoticeBody(row)).toBeNull();
   });
 
+  it("hides both kinds of gesture reasons after 30 days even before pruning", async () => {
+    const text = "_rt_minimal_text_reason";
+    const illustrated = "_rt_minimal_illustrated_reason";
+    const body = "Thanks for the scarf!";
+    expect(await minimalNoticeRefRepository.record(text, { kind: "interaction_reason", body })).toBe(true);
+    expect(
+      await minimalNoticeRefRepository.record(illustrated, {
+        kind: "generation",
+        source: { provider: "openrouter", model: "fixture/first-model", interactionReason: body },
+        prompt: "a red scarf",
+      }),
+    ).toBe(true);
+    const ids = [text, illustrated];
+    await testSql`
+      UPDATE minimal_notice_refs SET created_at = NOW() - INTERVAL '30 days' + INTERVAL '1 minute'
+      WHERE message_disc_id = ANY(${testSql.array(ids, "TEXT")})
+    `;
+    expect((await minimalNoticeRefRepository.resolveByMessageIds(ids)).size).toBe(2);
+    await testSql`
+      UPDATE minimal_notice_refs SET created_at = created_at - INTERVAL '2 minutes'
+      WHERE message_disc_id = ANY(${testSql.array(ids, "TEXT")})
+    `;
+    const rows = await minimalNoticeRefRepository.resolveByMessageIds([...ids, MESSAGE_IDS.task]);
+    expect(rows.has(MESSAGE_IDS.task)).toBe(true);
+    expect(rows.has(text)).toBe(false);
+    expect(rows.has(illustrated)).toBe(false);
+    expect(await minimalNoticeRefRepository.pruneExpired()).toBeGreaterThanOrEqual(ids.length);
+  });
+
   it("preserves the delivered generation source when model selections change", async () => {
     const messageId = "_rt_minimal_generation";
     const source = { provider: "openrouter", model: "fixture/first-model", interactionReason: "sharing snacks" };

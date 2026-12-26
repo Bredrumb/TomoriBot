@@ -6,6 +6,8 @@ import {
 import { sql } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
 
+const RETENTION_DAYS = 30;
+
 class MinimalNoticeRefRepository {
   async record(messageDiscId: string, ref: MinimalNoticeRef): Promise<boolean> {
     try {
@@ -53,6 +55,7 @@ class MinimalNoticeRefRepository {
         LEFT JOIN reminders rem
           ON r.ref_kind = 'task' AND rem.reminder_id = r.ref_id
         WHERE r.message_disc_id = ANY(${sql.array(messageDiscIds, "TEXT")})
+          AND r.created_at > NOW() - make_interval(days => ${RETENTION_DAYS})
       `;
 
       for (const row of rows) {
@@ -69,16 +72,16 @@ class MinimalNoticeRefRepository {
     return result;
   }
 
-  async pruneOlderThanDays(retentionDays: number): Promise<number> {
+  async pruneExpired(): Promise<number> {
     try {
       const rows = await sql<Array<{ message_disc_id: string }>>`
         DELETE FROM minimal_notice_refs
-        WHERE created_at < NOW() - make_interval(days => ${retentionDays})
+        WHERE created_at <= NOW() - make_interval(days => ${RETENTION_DAYS})
         RETURNING message_disc_id
       `;
       return rows.length;
     } catch (error) {
-      log.error(`Error pruning minimal notice refs older than ${retentionDays} days:`, error);
+      log.error("Error pruning expired minimal notice refs", error);
       return 0;
     }
   }

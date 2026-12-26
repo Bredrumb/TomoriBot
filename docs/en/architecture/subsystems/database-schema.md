@@ -252,7 +252,8 @@ another server uses is kept. Shared preset art also stays. The command logs ever
   contains the scene and the snippet name. The `Reason` button reads `generation_source.interactionReason`
   for illustrated gestures. Text-only gestures store the reason in `notice_body` under `interaction_reason`.
   Voice messages without a transcript caption store their spoken text in `generation_prompt`.
-  All kinds share a 30-day retention period.
+  Reads exclude all records once they reach 30 days. Writes trigger cleanup at most once every
+  six hours per process, so expired rows can remain in an idle database.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 

@@ -190,7 +190,7 @@ describe("hideable tool notices", () => {
     spyOn(serverMemoryRepository, "updateByIdWithLineage").mockResolvedValue(memory);
     spyOn(serverMemoryRepository, "removeByIdWithLineage").mockResolvedValue(memory);
     spyOn(minimalNoticeRefRepository, "record").mockResolvedValue(true);
-    spyOn(minimalNoticeRefRepository, "pruneOlderThanDays").mockResolvedValue(0);
+    spyOn(minimalNoticeRefRepository, "pruneExpired").mockResolvedValue(0);
 
     const result = await new ManageLongTermMemoryTool().execute(
       {

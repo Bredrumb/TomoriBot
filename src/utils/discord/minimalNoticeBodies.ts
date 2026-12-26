@@ -6,8 +6,6 @@ import { classifyProtocolTitle, isMinimalTitleKind } from "@/utils/discord/embed
 import { formatMemoryWithId } from "@/utils/memory/memoryId";
 import { log } from "@/utils/misc/logger";
 
-const RETENTION_DAYS = 30;
-// Pruning piggybacks on the write path because production has no scheduled jobs.
 const PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let lastPruneAt = 0;
@@ -24,9 +22,9 @@ async function pruneIfDue(): Promise<void> {
   }
   lastPruneAt = now;
 
-  const deleted = await minimalNoticeRefRepository.pruneOlderThanDays(RETENTION_DAYS);
+  const deleted = await minimalNoticeRefRepository.pruneExpired();
   if (deleted > 0) {
-    log.info(`[MinimalNoticeRefs] Pruned ${deleted} rows older than ${RETENTION_DAYS} days`);
+    log.info(`[MinimalNoticeRefs] Pruned ${deleted} expired rows`);
   }
 }
 
