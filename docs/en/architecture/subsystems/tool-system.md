@@ -53,7 +53,10 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   `style_snippet`. Dispatch resolves the name against the current server list before reserving quota.
   Both image pipelines expand the snippet in the provider request. History and prompt attachments
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
-- `interact_with_target` attempts one illustration when the turn allows `generate_image`.
+- `interact_with_target` can illustrate a new gesture when the turn allows `generate_image`.
+  The queue carries `conditioningInteraction` to the receiving persona. If the first gesture
+  had no image and the user did not opt out, that persona gets one chance to illustrate its
+  reply. Returning a gesture sets `textOnly` for all later replies, even if the attempt fails.
   System turns that borrow a message keep gestures text-only and omit the message author
   from the receiving persona's next turn so the gesture cannot spend a bystander's quota.
   Its schema has no image options. Dispatch resolves the invoker's eligible personal or server

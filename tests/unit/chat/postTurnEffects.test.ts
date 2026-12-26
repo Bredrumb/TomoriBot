@@ -728,6 +728,30 @@ describe("persona chain bookkeeping", () => {
     expect(chain).toMatchObject({ triggerCount: 1, lastRespondedPersonaId: personaId });
   });
 
+  it("keeps the gesture tool disabled when retrying after an illustrated gesture", async () => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const incoming = context.turn.lockedTurn.admission.incoming;
+    incoming.retryCount = 0;
+    incoming.manualStreamingContextOverrides = { disableCrossChannelMessage: true };
+    Object.assign(context.streamingContext, incoming.manualStreamingContextOverrides, {
+      disableConditioningInteraction: true,
+    });
+    const retry = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+    restores.push(retry);
+    await runPostTurnEffects(context, {
+      ...emptyResponseResult,
+      streamResults: [
+        { status: "function_call", data: { name: "interact_with_target", args: { target: "Juno", action: "hug" } } },
+        { status: "empty_response", data: { finishReason: "length" } },
+      ],
+      toolResponseDelivered: true,
+    });
+    expect(retry.mock.calls[0][0].manualStreamingContextOverrides).toMatchObject({
+      disableCrossChannelMessage: true,
+      disableConditioningInteraction: true,
+    });
+  });
+
   it("counts a sticker and its retried follow-up as one persona reply", async () => {
     const { context } = makeContext({ shouldSurfaceUserErrors: false });
     const { admission } = context.turn.lockedTurn;

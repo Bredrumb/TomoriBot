@@ -6,6 +6,14 @@ const PUNISH_ACTION_KEYS = ["spank", "pinch", "bite", "squeeze", "bonk", "jail"]
 type RewardActionKey = (typeof REWARD_ACTION_KEYS)[number];
 type PunishActionKey = (typeof PUNISH_ACTION_KEYS)[number];
 export type ConditioningActionKey = RewardActionKey | PunishActionKey;
+
+export interface ConditioningInteraction {
+  actorType: "user" | "persona";
+  type: ConditioningType;
+  action: ConditioningActionKey;
+  textOnly?: boolean;
+}
+
 export const CONDITIONING_ACTION_TYPES = Object.fromEntries([
   ...REWARD_ACTION_KEYS.map((action) => [action, "reward"]),
   ...PUNISH_ACTION_KEYS.map((action) => [action, "punish"]),

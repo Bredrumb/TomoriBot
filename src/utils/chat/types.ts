@@ -1,9 +1,9 @@
-import type { ConditioningActionKey } from "@/utils/conditioning/conditioning";
+import type { ConditioningInteraction } from "@/utils/conditioning/conditioning";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import type { ProviderUsageContext } from "@/utils/provider/providerUsage";
 import type { BaseGuildTextChannel, Client, Guild, GuildMember, Message, VoiceBasedChannel, Webhook } from "discord.js";
 import type { ForcedMention } from "@/types/discord/mentions";
-import type { ConditioningType, ServerEmojiRow, ServerStickerRow, TomoriState, UserRow } from "@/types/db/schema";
+import type { ServerEmojiRow, ServerStickerRow, TomoriState, UserRow } from "@/types/db/schema";
 import type { RequestSnapshot, StructuredContextItem } from "@/types/misc/context";
 import type {
   FunctionCall,
@@ -140,12 +140,7 @@ export interface TomoriChatInput {
   sceneTurn?: SceneTurnMetadata;
   // Unprompted Natural Nudges turn: never queues and never feeds engagement stats.
   naturalNudge?: NaturalNudgeTurn;
-  conditioningInteraction?: {
-    actorType: "user" | "persona";
-    type: ConditioningType;
-    action: ConditioningActionKey;
-    textOnly?: boolean;
-  };
+  conditioningInteraction?: ConditioningInteraction;
   nudgeSceneCatcherPersonaId?: number;
   // Borrowed-trigger system turn treats the anchor message's author as a bystander, so personal keys, reunion clock,
   // and access gates never apply to them.
@@ -197,7 +192,7 @@ export interface ChatIncoming {
   sceneTurn?: SceneTurnMetadata;
   // Unprompted Natural Nudges turn: never queues and never feeds engagement stats.
   naturalNudge?: NaturalNudgeTurn;
-  conditioningInteraction?: TomoriChatInput["conditioningInteraction"];
+  conditioningInteraction?: ConditioningInteraction;
   nudgeSceneCatcherPersonaId?: number;
   // Same borrowed-trigger bystander semantics: see `TomoriChatInput.borrowsTriggerMessage`.
   borrowsTriggerMessage?: boolean;

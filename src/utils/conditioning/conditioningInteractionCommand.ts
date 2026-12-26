@@ -275,7 +275,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       target: TomoriState | string,
       targetName: string,
       footerKey: string | null,
-    ): Promise<Message> => {
+    ): Promise<{ message: Message; imageAttached: boolean }> => {
       const params = {
         locale,
         type,
@@ -293,7 +293,13 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         footerKey,
       };
       if (!generateImage) {
-        return deliverConditioningEmbed(client, interaction, locale, buildConditioningInteractionPost(params));
+        const message = await deliverConditioningEmbed(
+          client,
+          interaction,
+          locale,
+          buildConditioningInteractionPost(params),
+        );
+        return { message, imageAttached: false };
       }
       const state = typeof target === "string" ? tomoriState : target;
       let error: InteractionImageError;
@@ -327,7 +333,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
           const post = buildConditioningInteractionPost(params, illustration);
           const message = await deliverConditioningEmbed(client, interaction, locale, post);
           await recordGeneratedImage(context, message.id, illustration.image, reasonText);
-          return message;
+          return { message, imageAttached: true };
         }
         error = illustration.error;
       } else {
@@ -340,7 +346,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
       const post = buildConditioningInteractionPost(params, { error });
       const message = await deliverConditioningEmbed(client, interaction, locale, post);
       rememberInteractionImageError(message.id, error);
-      return message;
+      return { message, imageAttached: false };
     };
 
     if (targetUser) {
@@ -541,7 +547,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
           });
           return;
         }
-        const message = await deliver(selectedPersona, botName, null);
+        const { message } = await deliver(selectedPersona, botName, null);
         await triggerJailRelease(client, guildId, sentence, { userId: interaction.user.id, message });
         return;
       }
@@ -555,7 +561,7 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         actionText: food ?? null,
       });
 
-      const interactionMessage = await deliver(
+      const { message: interactionMessage, imageAttached } = await deliver(
         selectedPersona,
         botName,
         hours !== null
@@ -591,7 +597,12 @@ export function createConditioningInteractionCommand(type: ConditioningType, act
         isManuallyTriggered: true,
         restartsPersonaChain: true,
         selectedPersonaId: selectedPersona.persona_id,
-        conditioningInteraction: { actorType: "user", type, action: actionKey, textOnly: !generateImage },
+        conditioningInteraction: {
+          actorType: "user",
+          type,
+          action: actionKey,
+          textOnly: !generateImage || imageAttached,
+        },
         injectedContextItems: [
           buildConditioningInteractionEvent({
             actorName: `<@${interaction.user.id}>`,

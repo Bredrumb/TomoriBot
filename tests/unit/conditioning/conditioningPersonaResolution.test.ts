@@ -786,6 +786,38 @@ function createWebhookInteraction(send: () => Promise<unknown>) {
 }
 
 describe("conditioning delivery as the invoker", () => {
+  it("illustrates each new manual gesture and keeps the receiving persona's reply text-only", async () => {
+    stubWorkspace([MAIN, ALTER]);
+    const illustrate = track(
+      spyOn(illustrations, "illustrateInteraction").mockResolvedValue({
+        image: {
+          buffer: Buffer.from("drawing"),
+          filename: "hug.png",
+          source: { provider: "google", model: "illustrator" },
+          prompt: "hug",
+          metricKey: "illustrator",
+          referencedIdentities: [],
+        },
+      }),
+    );
+    track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    const command = createConditioningInteractionCommand("reward", "hug");
+    for (const id of ["first-hug", "second-hug"]) {
+      const { interaction, webhook } = createWebhookInteraction(async () => ({ id, channelId: "channel-1" }));
+      Object.assign(interaction, { id: `command-${id}`, appPermissions: { has: () => true } });
+      Object.assign(interaction.options, { getBoolean: () => null });
+      await command.execute(client, interaction, userData, "en-US");
+      expect(webhook.send).toHaveBeenCalledWith(expect.objectContaining({ files: [expect.anything()] }));
+      expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({ id }),
+          conditioningInteraction: expect.objectContaining({ textOnly: true }),
+        }),
+      );
+    }
+    expect(illustrate).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps a failed illustration's reason public and restricts the image provider detail to its owner", async () => {
     stubWorkspace([MAIN, ALTER]);
     const locale = "en-US";
@@ -808,6 +840,9 @@ describe("conditioning delivery as the invoker", () => {
       }),
     );
     await createConditioningInteractionCommand("reward", "hug").execute(client, interaction, createUserRow(), locale);
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({ conditioningInteraction: expect.objectContaining({ textOnly: false }) }),
+    );
     const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
     expect(post.embeds[0].data.description).toContain(reason);
     expect(post.embeds[0].data.description).toContain(

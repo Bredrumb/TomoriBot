@@ -479,7 +479,9 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     forcedMentions: incoming.forcedMentions,
     manualTriggerInvoker: incoming.manualTriggerInvoker,
     systemTriggerIdentity: incoming.systemTriggerIdentity,
-    manualStreamingContextOverrides: incoming.manualStreamingContextOverrides,
+    manualStreamingContextOverrides: context.streamingContext.disableConditioningInteraction
+      ? { ...incoming.manualStreamingContextOverrides, disableConditioningInteraction: true }
+      : incoming.manualStreamingContextOverrides,
     sceneTurn: incoming.sceneTurn,
     naturalNudge: incoming.naturalNudge,
     conditioningInteraction: incoming.conditioningInteraction,

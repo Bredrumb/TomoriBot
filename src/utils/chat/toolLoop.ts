@@ -853,7 +853,7 @@ async function executeToolCall(
       params.context.turn.lockedTurn.admission.incoming.naturalNudge?.targetUserDiscId ?? params.context.userDiscId,
     internalUserId: params.context.personalRoutingUserId ?? undefined,
     borrowsTriggerMessage: params.context.turn.lockedTurn.admission.incoming.borrowsTriggerMessage,
-    textOnlyGesture: params.context.turn.lockedTurn.admission.incoming.conditioningInteraction?.textOnly,
+    conditioningInteraction: params.context.turn.lockedTurn.admission.incoming.conditioningInteraction,
     guildId: params.context.guild?.id,
     tomoriState: params.tomoriState,
     locale: params.context.locale,

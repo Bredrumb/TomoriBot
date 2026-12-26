@@ -280,6 +280,7 @@ it.each([
   const record = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
   const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action, reason }, f.context);
   expect(result.data).toMatchObject({ image_attached: true, ...source });
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
   expect(generate).toHaveBeenCalledTimes(1);
   expect(f.channel.send).toHaveBeenCalledTimes(1);
   const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
@@ -363,11 +364,39 @@ it("keeps the author of a borrowed message out of gesture billing and the target
 it("keeps returned gestures text-only when the original command opted out of images", async () => {
   const f = fixture();
   f.actor.config.imagegen_enabled = true;
-  f.context.textOnlyGesture = true;
+  f.context.conditioningInteraction = { actorType: "user", type: "reward", action: "hug", textOnly: true };
   const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
   const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
   expect(result).toMatchObject({ success: true, responseDelivered: true });
   expect(generate).not.toHaveBeenCalled();
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
+});
+
+it.each([
+  true,
+  false,
+])("allows one reply to illustrate a plain gesture even if generation fails (success=%s)", async (success) => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.conditioningInteraction = { actorType: "persona", type: "reward", action: "hug", textOnly: false };
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue(
+      success
+        ? {
+            buffer: Buffer.from("drawing"),
+            filename: "hug.png",
+            source: { provider: "google", model: "illustrator" },
+            prompt: "hug",
+            metricKey: "illustrator",
+            referencedIdentities: [],
+          }
+        : { success: false },
+    ),
+  );
+  track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ responseDelivered: true, data: { image_attached: success } });
+  expect(generate).toHaveBeenCalledTimes(1);
   expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
 });
 
@@ -382,6 +411,7 @@ it("delivers a text gesture when the turn disallows image generation", async () 
   expect(f.record).toHaveBeenCalledTimes(1);
   expect(generate).not.toHaveBeenCalled();
   expect((f.channel.send.mock.calls[0][0] as ConditioningPost).components).toBeUndefined();
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(false);
 });
 
 it.each([
@@ -412,6 +442,7 @@ it.each([
   const result = await tool.execute({ target: "Mirri", action: "kiss", reason }, f.context);
   expect(generate).toHaveBeenCalledTimes(failure === "permission" ? 0 : 1);
   expect(result).toMatchObject({ success: true, responseDelivered: true, data: { image_attached: false } });
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(false);
   const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
   expect(post.embeds[0].data.description).toContain(reason);
   expect(post.embeds[0].data.image).toBeUndefined();
@@ -525,7 +556,7 @@ it("saves persona-attributed feedback and queues the target with the exact inter
       selectedPersonaId: 2,
       isManuallyTriggered: true,
       textQuotaSource: "system",
-      conditioningInteraction: { actorType: "persona", type: "reward", action: "feed" },
+      conditioningInteraction: { actorType: "persona", type: "reward", action: "feed", textOnly: false },
     }),
   );
   const event = queuedEvent(f.queued, 0);
