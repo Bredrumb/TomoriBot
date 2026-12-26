@@ -125,6 +125,10 @@ export function formatDateWithOffset(epochMs: number, offsetHours: number): stri
   return `${month} ${offsetDate.getUTCDate()}, ${offsetDate.getUTCFullYear()}`;
 }
 
+export function formatIsoTimeWithOffset(epochMs: number, offsetHours: number): string {
+  return new Date(epochMs + offsetHours * MILLISECONDS_PER_HOUR).toISOString().slice(11, 16);
+}
+
 function getDayOfWeek(date: Date): string {
   const dayOfWeek = date.getUTCDay();
   return Number.isNaN(dayOfWeek)

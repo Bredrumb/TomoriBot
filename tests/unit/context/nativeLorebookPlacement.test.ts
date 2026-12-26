@@ -210,7 +210,8 @@ describe("preset runtime context mapping", () => {
         identifier: `runtime_${order}`,
         name: "Runtime",
         role: "system",
-        content: "{{model}}|{{provider}}|{{input}}|{{char_version}}|{{scenario}}|{{time}}|{{isodate}}|{{isotime}}",
+        content:
+          "{{model}}|{{provider}}|{{input}}|{{char_version}}|{{scenario}}|{{time}}|{{isodate}}|{{if time:05:15-05:16}}{{isotime}}{{/if}}",
         is_marker: false,
         is_enabled: true,
         is_comment: false,
@@ -222,19 +223,13 @@ describe("preset runtime context mapping", () => {
     );
     const clockSpy = spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 9, 28, 23, 30));
     invalidateStPresetCache(SERVER_ID);
-    loadSpy?.mockResolvedValue([
-      toRow(
-        input({
-          constant: true,
-          keys: [],
-          content: "{{time}} {{input}} {{#if description}}literal{{/if}}",
-        }),
-      ),
-    ]);
+    const lore = "{{time}} {{input}} {{#if description}}literal{{/if}} {{if time:05:15-05:16}}dawn{{/if}}";
+    loadSpy?.mockResolvedValue([toRow(input({ constant: true, keys: [], content: lore }))]);
     const persona = createPersona({
       server_id: SERVER_ID,
       persona_lineage_id: LINEAGE_ID,
       llm: createLlmRow({ llm_codename: "configured-model", llm_provider: "custom" }),
+      attribute_list: ["{{if time:05:15-05:16}}{char} lights the lantern.{{/if}}"],
       reward_conditioning_enabled: false,
       punish_conditioning_enabled: false,
       config: { timezone_offset: 5.75, time_awareness_enabled: true, channel_memory_enabled: true },
@@ -257,7 +252,7 @@ describe("preset runtime context mapping", () => {
         triggererFormattedName: "Juno",
         triggererAddressTerm: "",
         tomoriNickname: "Mirri",
-        tomoriAttributes: [],
+        tomoriAttributes: persona.attribute_list,
         tomoriConfig: persona.config,
         personaLineageId: LINEAGE_ID,
         snapshot: { tomoriState: persona },
@@ -269,7 +264,8 @@ describe("preset runtime context mapping", () => {
       expect(runtime).toEqual(
         Array(2).fill("configured-model|custom|We light the lantern.|||5:15 AM|2026-10-29|05:15"),
       );
-      expect(texts.some((text) => text.includes("{{time}} {{input}} {{#if description}}literal{{/if}}"))).toBe(true);
+      expect(texts).toContain("Mirri lights the lantern.");
+      expect(texts.some((text) => text.includes(lore))).toBe(true);
     } finally {
       presetSpy.mockRestore();
       nodeSpy.mockRestore();

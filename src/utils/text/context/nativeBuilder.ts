@@ -7,7 +7,11 @@ import { personaRepository } from "@/utils/db/repositories";
 import { log } from "@/utils/misc/logger";
 import { buildLorebookContextItems } from "@/modules/lorebooks/runtime/contextItems";
 import { buildUncensorInjectionText } from "@/utils/text/uncensor";
-import { createToolPromptMacroResolver, resolvePromptCapabilityValues } from "@/utils/tools/toolPromptMacros";
+import {
+  createToolPromptMacroResolver,
+  resolvePromptCapabilityValues,
+  resolvePromptClock,
+} from "@/utils/tools/toolPromptMacros";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "./dialogueHistory";
 import { convertMentions as convertMentionsBase, type MentionMemo } from "./mentionNormalizer";
@@ -40,7 +44,10 @@ export type NativeBuildContextResult = {
   memoryInjectionDepth?: number;
 };
 
-export async function buildContextNative(params: BuildContextParams): Promise<NativeBuildContextResult> {
+export async function buildContextNative(
+  params: BuildContextParams,
+  clock = resolvePromptClock(params.tomoriConfig),
+): Promise<NativeBuildContextResult> {
   const {
     guildId,
     serverName,
@@ -161,6 +168,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
       })
     : undefined;
   const toolPromptMacroResolver = createToolPromptMacroResolver({
+    clock,
     provider: tomoriState?.llm?.llm_provider,
     capabilities: resolvePromptCapabilityValues(tomoriConfig, Boolean(tomoriState?.llm?.has_tools)),
     deliberateToolAllowedNames,

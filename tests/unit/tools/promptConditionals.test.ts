@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, describe, expect, it, spyOn } from "bun:test";
+import { beforeEach, afterEach, describe, expect, it, setSystemTime, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AssembledServerConfig } from "@/types/db/schema";
@@ -14,16 +14,14 @@ import { SPACER_TEMPLATE } from "@/utils/text/context/timeAwareness";
 import { findUnsupportedPresetMacros } from "@/utils/text/stPresetEngine";
 import {
   createToolPromptMacroResolver,
+  createToolPromptMacroResolverForState,
   type PromptCapabilityValues,
   type ToolPromptMacroContext,
   resolvePromptCapabilityValues,
   UNAVAILABLE_TOOL_TEXT,
 } from "@/utils/tools/toolPromptMacros";
-import {
-  renderPromptConditionals,
-  renderStConditionals,
-  type PromptConditionPredicate,
-} from "@/utils/tools/promptConditionals";
+import { renderPromptConditionals, renderStConditionals } from "@/utils/tools/promptConditionals";
+import { createPersona } from "../../helpers/fixtures";
 
 const ENABLED_CAPABILITIES: PromptCapabilityValues = {
   tool_use: true,
@@ -79,7 +77,7 @@ async function render(
 ): Promise<{ text: string; warnings: string[] }> {
   const warnings: string[] = [];
   const rendered = await renderPromptConditionals(text, {
-    evaluate: (predicate: PromptConditionPredicate) => values[`${predicate.namespace}:${predicate.name}`],
+    evaluate: (predicate) => ("name" in predicate ? values[`${predicate.namespace}:${predicate.name}`] : undefined),
     warn: (message) => warnings.push(message),
   });
   return { text: rendered, warnings };
@@ -141,6 +139,20 @@ describe("prompt conditionals", () => {
     expect(unclosed.warnings).toHaveLength(1);
   });
 
+  it.each([
+    "24:00-04:00",
+    "23:00-04:60",
+    "9:00-12:00",
+    "23:00",
+    "08:00-08:00",
+  ])("omits both branches of an invalid time range %s", async (range) => {
+    const block = `{{if !time:${range}}}yes{{else}}no{{/if}}`;
+    const result = await render(`before${block}after`, {});
+    expect(result.text).toBe("beforeafter");
+    expect(result.warnings).toHaveLength(1);
+    expect(findUnsupportedPresetMacros(block)).toHaveLength(1);
+  });
+
   it("does not leave an empty paragraph where a block rendered to nothing", async () => {
     const input = "intro.\n\n{{if tool:absent}}skipped{{/if}}\n\noutro.";
     const result = await render(input, {});
@@ -194,7 +206,10 @@ describe("prompt macro resolver condition integration", () => {
       totalCount: 0,
     });
   });
-  afterEach(() => loadTools.mockRestore());
+  afterEach(() => {
+    loadTools.mockRestore();
+    setSystemTime();
+  });
 
   function resolverForTools(
     names: string[],
@@ -230,6 +245,40 @@ describe("prompt macro resolver condition integration", () => {
       ...overrides,
     });
   }
+
+  it.each([
+    ["23:00-04:00", "17:14", 5.75, "out"],
+    ["23:00-04:00", "17:15", 5.75, "in"],
+    ["23:00-04:00", "18:15", 5.75, "in"],
+    ["23:00-04:00", "22:14", 5.75, "in"],
+    ["23:00-04:00", "22:15", 5.75, "out"],
+    ["09:30-12:00", "13:00", -3.5, "in"],
+    ["09:30-12:00", "15:30", -3.5, "out"],
+  ] as const)("checks %s at %s UTC with server offset %s", async (range, utc, offset, expected) => {
+    setSystemTime(new Date(`2030-01-01T${utc}:00Z`));
+    const resolver = createToolPromptMacroResolverForState(createPersona({ config: { timezone_offset: offset } }));
+    const block = `{{if time:${range}}}in{{else}}out{{/if}}`;
+    expect(await resolver.expand(block)).toBe(expected);
+    expect(loadTools).not.toHaveBeenCalled();
+  });
+
+  it("uses one clock across expansions and nests inverted ranges with capability conditions", async () => {
+    setSystemTime(new Date("2030-01-01T22:59:59Z"));
+    const resolver = createToolPromptMacroResolverForState(createPersona({ config: { tool_use_enabled: false } }));
+    const prompt = "{{if !time:23:00-04:00}}{{if !capability:tool_use}}day{{/if}}{{/if}}";
+    expect(await resolver.expand(prompt)).toBe("day");
+    setSystemTime(new Date("2030-01-01T23:00:00Z"));
+    expect(await resolver.expand(prompt)).toBe("day");
+  });
+
+  it("disables both normal and inverted time ranges when time awareness is off", async () => {
+    const resolver = createToolPromptMacroResolverForState(
+      createPersona({ config: { time_awareness_enabled: false } }),
+    );
+    expect(
+      await resolver.expand("{{if time:23:00-04:00}}night{{else}}off{{/if}}{{if !time:23:00-04:00}}day{{/if}}"),
+    ).toBe("off");
+  });
 
   it("renders the current default like the rollback fallback with the available tools", async () => {
     const migration = readFileSync(
@@ -466,6 +515,7 @@ describe("SillyTavern conditional compatibility reporting", () => {
       ),
     ).toEqual([]);
     expect(findUnsupportedPresetMacros("{{#if self_teaching}}legacy{{/if}}")).toEqual([]);
+    expect(findUnsupportedPresetMacros("{{#if time}}{{if time:23:00-04:00}}{{isotime}}{{/if}}{{/if}}")).toEqual([]);
   });
 });
 
