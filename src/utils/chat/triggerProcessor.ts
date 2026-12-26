@@ -337,7 +337,7 @@ export function determineMatchingPersonas(
 
   if (isAutoMsgHit && forcedPersonas.length === 0) {
     const autoTriggerPersona = resolveFallbackPersona(autoTriggerPersonaId);
-    return isPersonaAllowed(autoTriggerPersona) ? [autoTriggerPersona] : [];
+    if (isPersonaAllowed(autoTriggerPersona)) return [autoTriggerPersona];
   }
 
   let senderPersona: TomoriState | undefined;

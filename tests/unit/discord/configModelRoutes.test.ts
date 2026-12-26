@@ -52,7 +52,7 @@ import * as imageModels from "@/utils/provider/usableImageModels";
 import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
 import type { ConfigSwitchModelsProviderPage } from "@/utils/discord/ui/configModelsPanel";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
-import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
+import { buildConfigModalFieldId, type RawModalPayload } from "@/utils/discord/ui/configModals";
 import { buildConfigFallbackSlotId } from "@/utils/discord/ui/configModelModals";
 import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
 import {
@@ -193,7 +193,7 @@ interface Harness {
   telemetry: string[];
   readonly edits: unknown[];
   readonly replies: unknown[];
-  modals: unknown[];
+  modals: RawModalPayload[];
   checkboxValues: Record<string, string[] | undefined>;
   selectValues: Record<string, string | undefined>;
   record: (interaction: RouteInteraction) => void;
@@ -201,10 +201,16 @@ interface Harness {
 
 function makeHarness(options: HarnessOptions = {}): Harness {
   const telemetry: string[] = [];
-  const modals: unknown[] = [];
+  const modals: RawModalPayload[] = [];
   const checkboxValues: Record<string, string[] | undefined> = {};
   const selectValues: Record<string, string | undefined> = {};
   const recorder = createInteractionRecorder();
+  const enabledImages = Number(
+    Boolean(
+      (options.currentModels?.image && options.switchProviders?.image?.length !== 0) ||
+        options.currentModels?.["nai-image"],
+    ),
+  );
 
   const buildScope = (forceRefresh: boolean): ConfigScope | null => {
     if (options.unavailable) return null;
@@ -275,15 +281,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
         })),
         channelOverrides: [{ target: "<#111>", model: "gemini-2.5-flash (Google Gemini)" }],
         personaOverrides: [{ target: "**Juno**", model: "claude-sonnet-4 (OpenRouter)" }],
-        imageModels: {
-          total: 2,
-          enabled: Number(
-            Boolean(
-              (options.currentModels?.image && options.switchProviders?.image?.length !== 0) ||
-                options.currentModels?.["nai-image"],
-            ),
-          ),
-        },
+        imageModels: { total: 2, enabled: enabledImages, eligible: enabledImages },
         imageGenerationEnabled: state.config.imagegen_enabled,
         videoGenerationEnabled: state.config.videogen_enabled,
       }),
@@ -751,10 +749,12 @@ describe("config models switch page", () => {
       provider: index === 0 ? "novelai" : "openrouter",
       providerLabel: index === 0 ? "NovelAI" : "OpenRouter",
       purpose: "Scene illustration ".repeat(8),
+      imageSupports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: false },
       enabled: index === 0 || index === 50,
+      isDefault: index === 0,
     }));
     const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
-    const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(undefined);
+    const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(true);
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
     try {
       const harness = makeHarness();
@@ -785,16 +785,101 @@ describe("config models switch page", () => {
       for (const group of groups.slice(1)) harness.checkboxValues[group.custom_id] = [];
       await submit(false);
       options[0].enabled = false;
+      options[0].isDefault = false;
+      options[50].isDefault = true;
       await submit();
       options[0].enabled = true;
+      options[0].isDefault = true;
+      options[50].isDefault = false;
+      options[0].isExplicitDefault = true;
+      await submit();
+      options[0].isExplicitDefault = false;
+      options[0].isDefault = false;
+      options[50].isDefault = true;
+      options[50].isExplicitDefault = true;
       harness.checkboxValues[groups[0].custom_id] = ["10"];
       await submit();
       expect(save).not.toHaveBeenCalled();
       expect(invalidate).not.toHaveBeenCalled();
       harness.checkboxValues[groups[0].custom_id] = ["1", "2"];
       await submit();
-      expect(save).toHaveBeenCalledWith({ kind: "server", ownerId: 9 }, options.slice(1, 3), options.slice(0, 50));
+      expect(save).toHaveBeenCalledWith(
+        { kind: "server", ownerId: 9 },
+        options.slice(1, 3),
+        options
+          .slice(0, 50)
+          .map(({ provider, modelId, enabled }) => ({ provider, modelId, enabled, isExplicitDefault: false })),
+      );
       expect(invalidate).toHaveBeenCalledWith("guild-1");
+    } finally {
+      choices.mockRestore();
+      save.mockRestore();
+      invalidate.mockRestore();
+    }
+  });
+
+  it("only pins enabled text-to-image models after rechecking permission and the current default", async () => {
+    const options: imageModels.ImageModelOption[] = Array.from({ length: 4 }, (_, index) => ({
+      source: "server",
+      kind: index === 0 ? "image-nai" : "image",
+      name: index === 0 ? "nai-diffusion-5-curated" : `fixture/image-${index}`,
+      modelId: index + 1,
+      provider: index === 0 ? "novelai" : "openrouter",
+      providerLabel: index === 0 ? "NovelAI" : "OpenRouter",
+      purpose: "Scene illustration",
+      imageSupports: { txt2img: index !== 1, img2img: true, negative_prompt: false, inpaint: false },
+      enabled: index !== 2,
+      isDefault: index === 0,
+      isExplicitDefault: index === 0,
+    }));
+    const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
+    const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
+    try {
+      const harness = makeHarness();
+      const customId = buildConfigRouteId({ action: "image-models-open", locale: "en-US", start: 0, mode: "default" });
+      const open = makeInteraction({ harness, customId });
+      await dispatch(harness, open);
+      expect(open.calls).toHaveLength(0);
+      const modal = harness.modals[0];
+      const radio = modal.components[0].component;
+      if (!radio?.custom_id || !radio.options) throw new Error("Expected the default model radio group");
+      const fieldId = radio.custom_id;
+      expect(radio.type).toBe(21);
+      expect(radio.options.map((option) => [option.value, option.default])).toEqual([
+        ["auto", false],
+        ["0", true],
+        ["1", false],
+      ]);
+      expect(radio.options[2].label).toContain(options[3].name);
+      const submit = (value: string, isManager = true) => {
+        harness.selectValues[fieldId] = value;
+        return dispatch(harness, makeInteraction({ harness, customId: modal.custom_id, kind: "modal", isManager }));
+      };
+      await submit("1", false);
+      await submit("2");
+      await submit("01");
+      await submit("0");
+      options[0].isExplicitDefault = false;
+      await submit("1");
+      options[0].isExplicitDefault = true;
+      expect(save).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
+      await submit("1");
+      const expected = [
+        { provider: "novelai", modelId: 1, enabled: true, isExplicitDefault: true },
+        { provider: "openrouter", modelId: 3, enabled: false, isExplicitDefault: false },
+        { provider: "openrouter", modelId: 4, enabled: true, isExplicitDefault: false },
+      ];
+      expect(save).toHaveBeenCalledWith(
+        { kind: "server", ownerId: 9 },
+        { provider: "openrouter", modelId: 4 },
+        expected,
+      );
+      expect(invalidate).toHaveBeenCalledWith("guild-1");
+      expect(harness.telemetry).toContain("server-config.workspace.model.set");
+      await submit("auto");
+      expect(save).toHaveBeenLastCalledWith({ kind: "server", ownerId: 9 }, null, expected);
     } finally {
       choices.mockRestore();
       save.mockRestore();
@@ -2453,8 +2538,105 @@ describe("config models image generation", () => {
     }
   });
 
-  it("requires a current confirmation before deleting the selected style", async () => {
-    const styles = [style, { ...style, name: "Dusk" }];
+  it("moves the default between snippets and keeps it through a rename until cleared", async () => {
+    const dusk = { ...style, name: "Dusk" };
+    const styles: ImageStyleSnippet[] = [{ ...style, isDefault: true }, dusk];
+    const harness = makeHarness({ styles });
+    const save = spyOn(configRepository, "replaceImageStyleSnippets").mockImplementation(
+      async (_id, _previous, next) => {
+        styles.splice(0, styles.length, ...next);
+        return "success";
+      },
+    );
+    try {
+      const open = async () => {
+        const fp = computeImageStyleFingerprint(9, styles);
+        const customId = buildConfigRouteId({ action: "image-style-default-open", locale, fp });
+        const click = makeInteraction({ customId, harness });
+        await dispatch(harness, click);
+        expect(click.deferred).toBe(false);
+        const modal = harness.modals.at(-1);
+        const field = modal?.components[0].component;
+        if (!modal || !field?.custom_id) throw new Error("Missing default style picker");
+        expect(field.type).toBe(21);
+        expect(renderedText(modal)).not.toContain("watercolor");
+        const choices = field.options?.filter((option) => option.default);
+        expect(choices?.map((option) => option.label)).toEqual([
+          styles.find((entry) => entry.isDefault)?.name ?? localizedCopy(locale, "commands.config.panel.none_label"),
+        ]);
+        return { customId: modal.custom_id, field: field.custom_id };
+      };
+      const pick = async (value: string) => {
+        const { customId, field } = await open();
+        harness.selectValues[field] = value;
+        await dispatch(harness, makeInteraction({ customId, kind: "modal", harness }));
+      };
+      await pick("1");
+      expect(styles).toEqual([style, { ...dusk, isDefault: true }]);
+      expect(harness.telemetry).toContain("server-config.workspace.image-style-default.set");
+      const panel = harness.edits.at(-1);
+      const fp = computeImageStyleFingerprint(9, styles);
+      expect(
+        findComponentByCustomId(panel, buildConfigRouteId({ action: "image-style-default-open", locale, fp })),
+      ).toBeDefined();
+      const renamed = { ...dusk, name: "Sunset" };
+      await configModelOperations.changeImageStyle({
+        serverId: 9,
+        serverDiscId: "guild-1",
+        index: 1,
+        styles,
+        snippet: renamed,
+      });
+      expect(styles).toEqual([style, { ...renamed, isDefault: true }]);
+      await pick("none");
+      expect(styles).toEqual([style, renamed]);
+      await open();
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it("rejects unauthorized, stale or invalid default picks and leaves the cache alone after a failed write", async () => {
+    const styles = [style];
+    const harness = makeHarness({ styles });
+    const fp = computeImageStyleFingerprint(9, styles);
+    const customId = buildConfigRouteId({ action: "image-style-default-open", locale, fp });
+    const save = spyOn(configRepository, "replaceImageStyleSnippets").mockResolvedValue("write-failed");
+    const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
+    try {
+      await dispatch(harness, makeInteraction({ customId, harness, isManager: false }));
+      expect(harness.modals).toBeEmpty();
+      await dispatch(harness, makeInteraction({ customId, harness }));
+      const modal = harness.modals[0];
+      const field = modal.components[0].component?.custom_id;
+      if (!field) throw new Error("Missing default style field");
+      const submit = (isManager = true) =>
+        dispatch(harness, makeInteraction({ customId: modal.custom_id, kind: "modal", harness, isManager }));
+      for (const value of [undefined, "1", "00", "none"]) {
+        harness.selectValues[field] = value;
+        await submit();
+      }
+      harness.selectValues[field] = "0";
+      await submit(false);
+      styles.push({ ...style, name: "Sunrise" });
+      await submit();
+      expect(save).not.toHaveBeenCalled();
+      styles.pop();
+      await submit();
+      expect(save).toHaveBeenCalledWith(9, styles, [{ ...style, isDefault: true }]);
+      expect(invalidate).not.toHaveBeenCalled();
+      expect(harness.telemetry).toBeEmpty();
+      expect(textDisplayContents(harness.edits.at(-1)).join("\n")).toMatch(
+        localizedProse(locale, "commands.config.panel.write_failed_detail"),
+      );
+    } finally {
+      save.mockRestore();
+      invalidate.mockRestore();
+    }
+  });
+
+  it("requires a current confirmation before deleting the default style", async () => {
+    const styles: ImageStyleSnippet[] = [style, { ...style, name: "Dusk", isDefault: true }];
     const harness = makeHarness({ styles });
     const fp = computeImageStyleFingerprint(9, styles);
     const save = spyOn(configRepository, "replaceImageStyleSnippets").mockResolvedValue("success");

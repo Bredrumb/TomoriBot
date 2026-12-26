@@ -14,6 +14,16 @@ export default {
       description: `Gere uma imagem por IA do seu próprio prompt ou da cena do canal`,
       mode_description: `Escolha como criar a imagem`,
       mode_choice_manual: `Escrever meu próprio prompt`,
+      persona_description: "Escolha quem publica a imagem. Só vale para Desenhar o que está acontecendo agora.",
+      style_snippet_description: "Aplique um trecho de prompt salvo à imagem. Busque o estilo por nome ou finalidade.",
+      style_unavailable_title: "Estilo salvo indisponível",
+      persona_unavailable_title: "Persona indisponível",
+      persona_unavailable_description:
+        "Escolha uma sugestão ou digite um nome único entre as personas que você pode usar neste canal.",
+      webhook_unavailable_description:
+        "Preciso de um webhook para publicar a imagem como esta persona. Peça a um administrador para me conceder a permissão `Gerenciar webhooks` neste canal ou escolha a persona principal.",
+      persona_changed_description:
+        "Alguém removeu essa persona ou você não pode mais usá-la neste canal. Escolha outra persona.",
       mode_choice_auto: `Desenhar o que está acontecendo agora`,
       modal: {
         title: `Gerar Imagem`,
@@ -29,8 +39,8 @@ export default {
       },
       success_title: `🟢 Imagem Gerada com Sucesso!`,
       field_prompt: `Prompt`,
-      prompt_embedded_footer: `O prompt completo está armazenado nos metadados do arquivo de imagem.`,
-      prompt_attached_footer: `O prompt completo está anexado como image_prompt.txt.`,
+      prompt_embedded_footer: "Os metadados do arquivo de imagem incluem seu prompt.",
+      prompt_attached_footer: "Seu prompt está no arquivo image_prompt.txt.",
       prompt_file_negative_prompt: `Prompt negativo`,
       recovery_file_footer: `Suas entradas estão anexadas como image_generation_input.txt.`,
       recovery_reupload_references: `Envie essas imagens de referência novamente ao tentar novamente.`,
@@ -132,6 +142,9 @@ export default {
     scene: {
       model_description: `Use este modelo apenas nesta geração; deixe em branco para usar seu padrão atual`,
       description: `Gere uma curta cena de texto roteirizada entre as personas selecionadas.`,
+      persona_1_description: "Persona que fala primeiro",
+      persona_2_description: "Persona que fala em segundo lugar",
+      persona_3_description: "Persona que fala em terceiro lugar. Deixe em branco para uma cena com duas personas.",
       missing_permissions_title: `Permissões Ausentes`,
       missing_permissions_description: `Preciso de permissão para ver este canal, ler o histórico e enviar mensagens para poder gerar uma cena aqui.`,
       cooldown_active: `Os administradores deste servidor configuraram um tempo de recarga. Aguarde **{seconds}** segundos antes de usar \`/generate scene\` novamente. Este tempo de recarga é compartilhado com os gatilhos e outros comandos manuais.`,
@@ -142,6 +155,10 @@ export default {
       no_messages_description: `Nenhuma mensagem encontrada neste canal. Envie pelo menos uma mensagem antes de usar \`/generate scene\`.`,
       invalid_personas_title: `Seleção de Persona Inválida`,
       invalid_personas_description: `Escolha pelo menos duas personas diferentes. Seleções de personagens duplicados não são permitidas.`,
+      persona_unavailable_description:
+        "`{option}` não corresponde a uma persona que você pode usar neste canal. Escolha uma das sugestões.",
+      speakers_changed_description:
+        "Uma persona escolhida foi removida ou não pode mais falar aqui. Repita `/generate scene`.",
       invalid_cycles_title: `Rodadas Inválidas`,
       invalid_cycles_description: `As rodadas devem ser um número inteiro entre **1** e **{max}**.`,
       success_title: `🎬 Gerando Cena...`,

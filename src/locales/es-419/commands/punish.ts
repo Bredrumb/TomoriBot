@@ -1,10 +1,38 @@
 export default {
   punish: {
     description: `Castígame con interacciones juguetonas.`,
+    jail: {
+      description: "Simula un arresto. Con el permiso Gestionar servidor puedes silenciar a una persona por horas.",
+      hours_description:
+        "Silencio de 1 a 48 h en todo el servidor. Requiere Gestionar servidor. Omítelo si es una broma.",
+      persona_description: "Elige a la persona que quieres poner tras las rejas.",
+      user_description: "Simula el arresto de un miembro. Podrá seguir chateando.",
+      user_hours: "Solo las personas pueden cumplir una condena. Quita `hours` para simular un arresto.",
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
+      reason_description: "¿Qué hice esta vez?",
+      embed_title: "🔒 ¡Directo a la cárcel!",
+      embed_title_playful: "🚨 ¡Te atraparon!",
+      embed_title_extra: "🔐 ¡Que tiren la llave!",
+      embed_description: "{user} puso a {bot} tras las rejas.",
+      embed_description_with_reason: "{user} puso a {bot} tras las rejas: *{reason}*",
+      ignored_description: "{bot} se quita las esposas y se va.",
+      history_label: "Condena",
+      history_label_plural: "Condenas",
+      footer: "Condena de {duration}. Usa /reward pardon para adelantar la salida.",
+      duplicate_title: "Ya está en la cárcel",
+      duplicate_description: "{bot} saldrá de la cárcel {time}. Usa `/reward pardon` para adelantar su salida.",
+    },
     spank: {
       description: `¡Dame una nalgada juguetona!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🖐️ ¡Hora de la nalgada!`,
       embed_title_playful: `🖐️ ¡Compórtate!`,
@@ -19,6 +47,10 @@ export default {
       description: `¡Dame un pellizco!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🤏 ¡Hora del pellizco!`,
       embed_title_playful: `🤏 ¡Te atrapé!`,
@@ -33,6 +65,10 @@ export default {
       description: `¡Dame una mordida juguetona!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🦷 ¡Hora de morder!`,
       embed_title_playful: `🦷 ¡Ñam!`,
@@ -49,6 +85,10 @@ export default {
       description: `¡Dame un golpecito en la cabeza!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `🔨 ¡Bonk!`,
       embed_title_playful: `🔨 ¡Bonk entregado!`,
@@ -65,6 +105,10 @@ export default {
       description: `¡Dame un apachurrón!`,
       persona_description: `Selecciona la persona objetivo.`,
       user_description: `Elige un usuario para un embed de broma, sin guardar condicionamiento ni generar respuestas de IA.`,
+      generate_image_description:
+        "Por defecto, genero una imagen y uso tu cuota de imágenes. Elige false para recibir solo texto.",
+      style_snippet_description:
+        "Reemplaza el estilo predeterminado de esta imagen. Busca estilos guardados por nombre o propósito.",
       reason_description: `¿Por qué me estás castigando?`,
       embed_title: `👐 ¡Apachurre apachurre!`,
       embed_title_playful: `👐 ¡Apachurrón!`,

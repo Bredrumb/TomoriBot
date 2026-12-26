@@ -130,6 +130,7 @@ Tell the user when you cannot save a long-term memory.
 | `{{if tool:<function_name>}}` | A ferramenta ou seu grupo de ações salvo está disponível para o provedor e modelo. |
 | `{{if capability:<name>}}` | A capacidade nomeada está ativada. |
 | `{{if tool_family:url_fetch}}` | O leitor de URL integrado ou uma substituição MCP do servidor está disponível. |
+| `{{if time:HH:mm-HH:mm}}` | O horário do servidor está dentro do intervalo diário. |
 
 Prefixe a condição com `!`, como em `{{if !capability:time_awareness}}`, para testar sua
 ausência. Use no máximo um `{{else}}` por bloco e feche cada bloco com `{{/if}}`. Aninhe blocos em até
@@ -144,6 +145,31 @@ As condições de ferramentas verificam as ferramentas disponíveis quando o pro
 do `Modo de Ferramenta Deliberada`. Condições salvas como `tool:create_long_term_memory` verificam a ação correspondente da ferramenta combinada. Use `tool:interact_with_recent_message` para verificar respostas ou reações e `tool:manage_message` para verificar fixação, edição ou exclusão. As permissões do Discord são verificadas quando a ferramenta é executada. Nomes de capacidades
 desconhecidos são avaliados como falsos e produzem um aviso. A TomoriBot omite blocos malformados e deixa
 as tags condicionais como escritas se o aninhamento exceder o limite.
+
+### Intervalos de horário
+
+À noite, a predefinição de Nerine dá preferência ao sprite `drunk`. Para ver o bloco completo,
+selecione Nerine em `/config` > `Persona` > `Avançado` e escolha `Definir Prompt` em
+`Prompt da Persona`. Você pode adaptar esta versão mais curta para outra persona.
+
+```text
+{{if time:23:00-04:00}}
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
+{{/if}}
+```
+
+A TomoriBot inclui a instrução no prompt das 23:00 às 03:59 no horário do servidor. Às 04:00,
+ela deixa de incluí-la. Adicione `{{else}}` antes de `{{/if}}` para definir uma instrução para o dia.
+
+Use dois horários diferentes no formato de 24 horas, de `00:00` a `23:59`, com os zeros à esquerda.
+Se o horário final for anterior ao inicial, o intervalo passa da meia-noite. Por exemplo,
+`{{if time:09:30-12:00}}` cobre a manhã das 9h30 até o meio-dia.
+
+Defina o deslocamento fixo do servidor em relação ao UTC em `/config` > `Comportamento` >
+`Comportamento Geral` > `Mudar Fuso Horário`. Os fusos horários pessoais não afetam o intervalo.
+Se `Melhor Consciência de Tempo` estiver desativada em `/config` > `Plugins` > `Adições de Contexto`,
+tanto `time:` quanto `!time:` passam direto para `{{else}}` ou não inserem nada.
 
 ## Macros de predefinição do SillyTavern
 <!-- anchor: sillytavern-preset-macros -->
@@ -171,8 +197,8 @@ macros de identidade, escolha aleatória e ferramentas descritas acima.
 | `{{getvar::key}}` | O valor da variável, ou vazio se não estiver definida. |
 
 `<USER>` e `<BOT>` são tokens de compatibilidade que diferenciam maiúsculas e minúsculas. As cinco macros de data e hora usam
-uma leitura do relógio e o deslocamento UTC fixo do servidor. Altere o deslocamento do servidor quando o horário de
-verão mudar. Todas as cinco ficam vazias quando a Consciência de Tempo está desativada. Coloque-as em nós tardios ou
+o mesmo relógio do servidor que `{{if time:...}}`. Ajuste o deslocamento do servidor no início e no fim do horário de
+verão. Todas as cinco ficam vazias quando `Melhor Consciência de Tempo` está desativada. Coloque-as em nós tardios ou
 injetados por profundidade para manter o texto anterior elegível para o cache de prompt.
 
 ### Condicionais de predefinição
@@ -187,15 +213,15 @@ Um nome simples como `description` significa `{{description}}`. Você pode coloc
 na condição, como em `{{#if {{input}}}}`. A TomoriBot ignora maiúsculas/minúsculas e espaços ao redor quando
 testa o valor. Texto vazio, `false` e `0` são falsos. Macros de valor não reconhecidas contam como vazias.
 
-Esses blocos podem ser aninhados com [condições de ferramentas e capacidades](#conditional-prompt-blocks).
+Esses blocos podem ser aninhados com [condições de ferramentas, capacidades e horário](#conditional-prompt-blocks).
 Feche `#if` com `{{/if}}` e `#unless` com `{{/unless}}`. Um bloco de predefinição não fechado termina ao
 final de seu nó. A TomoriBot descarta tags de fechamento soltas e tags `{{else}}` soltas, e omite blocos com
 um segundo `{{else}}` ou um fechamento incompatível. O limite de 32 níveis também se aplica a blocos mistos.
 
 As condições de predefinição veem declarações de variáveis anteriores na ordem dos nós, incluindo antes no
 mesmo nó. Declarações dentro de um ramo de predefinição ignorado não têm efeito. Um `{{getvar::key}}`
-fora de uma condição vê o valor final depois que a TomoriBot visita os nós ativados. Condições de ferramentas e
-capacidades são executadas após a atribuição de variáveis.
+fora de uma condição vê o valor final depois que a TomoriBot visita os nós ativados. A TomoriBot avalia as condições
+de ferramentas, capacidades e horário depois de atribuir valores às variáveis.
 
 ## Verificar uma macro
 

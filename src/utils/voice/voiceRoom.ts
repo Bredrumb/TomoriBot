@@ -1,4 +1,50 @@
 import { ChannelType, PermissionFlagsBits, type GuildMember, type VoiceBasedChannel } from "discord.js";
+import type { TomoriState } from "@/types/db/schema";
+import { getCachedAllPersonas, getRecordedDbError } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
+import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
+
+export interface VoicePersonaIdentity {
+  readonly personaId: number;
+  readonly personaLineageId: number;
+}
+
+export function isVoicePersona(identity: VoicePersonaIdentity, persona: TomoriState): boolean {
+  return (
+    persona.persona_id === identity.personaId &&
+    persona.persona_lineage_id === identity.personaLineageId &&
+    canPersonaSpeak(persona)
+  );
+}
+
+export async function getCachedVoicePersona(guildId: string, identity: VoicePersonaIdentity) {
+  const personas = await getCachedAllPersonas(guildId);
+  if (getRecordedDbError(guildId)) return null;
+  return personas.find((persona) => isVoicePersona(identity, persona));
+}
+
+export function evaluateVoiceTriggerAccess(
+  room: VoiceBasedChannel,
+  caller: GuildMember,
+  userId: number | null,
+  messageId: string,
+  personas: TomoriState[],
+) {
+  return evaluateChatAccess({
+    isDMChannel: false,
+    isManuallyTriggered: true,
+    isSelfMessage: false,
+    isAutochatOverride: false,
+    guildDiscId: room.guild.id,
+    fallbackUserDiscId: caller.id,
+    message: { id: messageId, channelId: room.id },
+    memberRoleDiscIds: Array.from(caller.roles.cache.keys()),
+    effectiveChannelId: room.id,
+    serverId: personas[0].server_id,
+    userId,
+    allPersonas: personas,
+  });
+}
 
 const voicePermissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
 

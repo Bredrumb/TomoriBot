@@ -1,10 +1,39 @@
 export default {
   punish: {
     description: `Puna-me com interações lúdicas.`,
+    jail: {
+      description:
+        "Prenda alguém de brincadeira. Com Gerenciar Servidor, defina por quantas horas silenciar a persona.",
+      hours_description:
+        "Silencie a persona no servidor por 1 a 48 horas. Requer Gerenciar Servidor. Omita para brincar.",
+      persona_description: "Escolha uma persona para pôr atrás das grades.",
+      user_description: "Finja que prendeu um membro. Ele ainda pode conversar.",
+      user_hours: "Só personas podem cumprir pena. Remova `hours` para prender alguém de brincadeira.",
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
+      reason_description: "O que eu fiz desta vez?",
+      embed_title: "🔒 Direto para a cadeia!",
+      embed_title_playful: "🚨 Flagrante!",
+      embed_title_extra: "🔐 Joguem a chave fora!",
+      embed_description: "{user} colocou {bot} atrás das grades.",
+      embed_description_with_reason: "{user} colocou {bot} atrás das grades: *{reason}*",
+      ignored_description: "{bot} se livra das algemas e vai embora.",
+      history_label: "Pena de prisão",
+      history_label_plural: "Penas de prisão",
+      footer: "Pena de {duration}. Use /reward pardon para soltar a persona mais cedo.",
+      duplicate_title: "Já está na cadeia",
+      duplicate_description: "{bot} sai da cadeia {time}. Use `/reward pardon` para antecipar a soltura.",
+    },
     spank: {
       description: `Dê-me um tapa lúdico!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me punindo?`,
       embed_title: `🖐️ Hora da Palmada!`,
       embed_title_playful: `🖐️ Se comporta!`,
@@ -19,6 +48,10 @@ export default {
       description: `Dê-me um beliscão!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me punindo?`,
       embed_title: `🤏 Hora do Beliscão!`,
       embed_title_playful: `🤏 Te peguei!`,
@@ -33,6 +66,10 @@ export default {
       description: `Dê-me uma mordida lúdica!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me punindo?`,
       embed_title: `🦷 Hora do Lanche!`,
       embed_title_playful: `🦷 Nhac!`,
@@ -49,6 +86,10 @@ export default {
       description: `Dê-me uma pancada na cabeça!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me punindo?`,
       embed_title: `🔨 Bonk!`,
       embed_title_playful: `🔨 Bonk entregue!`,
@@ -65,6 +106,10 @@ export default {
       description: `Dê-me um apertão!`,
       persona_description: `Selecione a persona como alvo.`,
       user_description: `Escolha um usuário para uma brincadeira, sem salvar condicionamento nem gerar resposta da IA.`,
+      generate_image_description:
+        "Por padrão, gero uma imagem e uso sua cota de imagens. Escolha false para enviar só texto.",
+      style_snippet_description:
+        "Substitua o estilo padrão só nesta imagem. Busque estilos salvos por nome ou finalidade.",
       reason_description: `Por que você está me punindo?`,
       embed_title: `👐 Esmagando!`,
       embed_title_playful: `👐 Apertooo!`,

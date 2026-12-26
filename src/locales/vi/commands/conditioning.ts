@@ -3,6 +3,19 @@ export default {
     description: `Quản lý bộ nhớ điều hòa thưởng và phạt dài hạn.`,
     shared: {
       target_conflict_description: `Chọn một người dùng hoặc một persona cho tương tác này.`,
+      style_requires_image: "Giữ `generate_image` ở chế độ bật để dùng mẫu phong cách đã lưu, hoặc bỏ `style_snippet`.",
+      reason_button: "Lý do",
+      reason_unavailable: "Lý do cho hành động này không còn khả dụng.",
+      stand_in_button: "Ai thế này?",
+      stand_in_description:
+        "Nếu nhân vật chưa có thông tin ngoại hình, mình sẽ vẽ một hình người không có khuôn mặt để đại diện.",
+      user_appearance_hint: "Để đổi cách mình vẽ bạn, mở `/personal config` > **Hồ sơ** > **Ngoại hình**.",
+      persona_appearance_hint:
+        "Để đổi cách mình vẽ persona của bạn, mở `/config` > **Persona** > **Chi tiết tạo hình ảnh**.",
+      image_unavailable: "Mình không thêm được ảnh vào tương tác này.",
+      image_error_button: "Lỗi tạo ảnh",
+      image_error_expired: "Thông tin chi tiết về lỗi tạo ảnh này không còn khả dụng.",
+      image_attach_permission: "Mình cần quyền `Đính kèm tệp` để đăng ảnh trong kênh này.",
       sent_title: `Đã gửi`,
       sent_description: `Đã đăng trong kênh này dưới tên của bạn.`,
       user_footer: `{bot} sẽ nhớ chuyện này.`,

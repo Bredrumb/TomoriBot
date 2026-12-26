@@ -3,6 +3,18 @@ export default {
     description: `Manage persistent reward and punishment conditioning memories.`,
     shared: {
       target_conflict_description: `Choose either a user or a persona for this interaction.`,
+      style_requires_image: "Leave `generate_image` on to use a saved style, or remove `style_snippet`.",
+      reason_button: "Reason",
+      reason_unavailable: "The reason for this gesture is no longer available.",
+      stand_in_button: "Who's THAT?",
+      stand_in_description: "If a character does not have an appearance set, I draw a faceless stand-in.",
+      user_appearance_hint: "To change how I draw you, open `/personal config` > **Profile** > **Appearance**.",
+      persona_appearance_hint:
+        "To change how I draw your character, open `/config` > **Persona** > **Image Generation Details**.",
+      image_unavailable: "I couldn't add an image to this interaction.",
+      image_error_button: "Image Error",
+      image_error_expired: "The details for this image error are no longer available.",
+      image_attach_permission: "I need the `Attach Files` permission to post images in this channel.",
       sent_title: `Sent`,
       sent_description: `Posted in this channel under your name.`,
       user_footer: `{bot} will remember this.`,

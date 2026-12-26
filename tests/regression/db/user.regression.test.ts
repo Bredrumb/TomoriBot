@@ -1,16 +1,32 @@
-import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
 import { type ChatInputCommandInteraction, Client } from "discord.js";
 import { execute as executePersonalNuke } from "@/commands/personal/nuke";
-import { PrivacyLevel } from "@/types/db/schema";
+import { type ErrorContext, PrivacyLevel, type UserRow } from "@/types/db/schema";
+import {
+  getChannelContextNoteCacheEntry,
+  setChannelContextNoteCache,
+} from "@/utils/cache/channelContextNoteCacheStore";
+import { getCachedGuildMcpConfigs } from "@/utils/cache/guildMcpConfigCache";
+import { getPersonaSpriteCacheEntry, setPersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
 import {
   filterUnwarmedStmUsers,
   getShortTermMemoriesForUser,
   preWarmUserStmEntries,
 } from "@/utils/cache/shortTermMemoryCache";
+import { getCachedActivePreset } from "@/utils/cache/stPresetCache";
+import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
+import { cache as tomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
 import { userRepository } from "@/utils/db/repositories";
+import { buildErrorLogPayload, ErrorLogRepository } from "@/utils/db/repositories/ErrorLogRepository";
 import { sql } from "@/utils/db/client";
+import { log } from "@/utils/misc/logger";
+import { storeExpressionMedia } from "@/utils/storage/expressionStorage";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createPersona } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
@@ -111,6 +127,81 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User — regression", () => {
   describe("nukeUser", () => {
     const NUKE_DISC_ID = "_rt_user_nuke_target";
     const OTHER_DISC_ID = "_rt_user_nuke_bystander";
+    const DM_CHANNEL_ID = "_rt_nuke_dm_channel";
+
+    beforeAll(async () => {
+      await initializeLocalizer();
+    });
+
+    afterEach(async () => {
+      const ownerIds = testSql([NUKE_DISC_ID, OTHER_DISC_ID]);
+      await testSql`DELETE FROM servers WHERE server_disc_id IN ${ownerIds}`;
+      await testSql`DELETE FROM users WHERE user_disc_id IN ${ownerIds}`;
+      await testSql`DELETE FROM short_term_memories WHERE user_disc_id IN ${ownerIds}`;
+      await testSql`DELETE FROM personalization_blacklist WHERE user_disc_id IN ${ownerIds}`;
+    });
+
+    async function registerUser(userDiscId: string): Promise<UserRow & { user_id: number }> {
+      const user = await userRepository.register(userDiscId, "_rt_nuke", "en-US");
+      if (!user?.user_id) throw new Error("Expected registered user");
+      return { ...user, user_id: user.user_id };
+    }
+
+    async function insertDmSetup(ownerDiscId: string): Promise<{ serverId: number; personaId: number }> {
+      const [{ server_id: serverId }] = await testSql<[{ server_id: number }]>`
+        INSERT INTO servers (server_disc_id) VALUES (${ownerDiscId}) RETURNING server_id
+      `;
+      const personaId = await insertPersona(serverId, "_rt_dm_main", false);
+      await testSql`
+        INSERT INTO server_memories (server_id, persona_id, persona_lineage_id, content)
+        VALUES (${serverId}, ${personaId}, ${refs.personaLineageId}, '_rt_dm_fact')
+      `;
+      await testSql`
+        INSERT INTO saved_provider_configs (server_id, provider, api_key)
+        VALUES (${serverId}, 'google', ${Buffer.from("_rt_encrypted_key")})
+      `;
+      await testSql`
+        INSERT INTO server_skills (server_id, name, name_key, prompt)
+        VALUES (${serverId}, '_rt_skill', '_rt_skill', '_rt_dm_prompt')
+      `;
+      return { serverId, personaId };
+    }
+
+    async function insertPersona(serverId: number, nickname: string, isAlter: boolean): Promise<number> {
+      const [persona] = await testSql<[{ persona_id: number }]>`
+        INSERT INTO personas (server_id, persona_nickname, is_alter, persona_lineage_id)
+        VALUES (${serverId}, ${nickname}, ${isAlter}, ${refs.personaLineageId}) RETURNING persona_id
+      `;
+      return persona.persona_id;
+    }
+
+    async function countRowsByTable(serverId: number): Promise<Record<string, number>> {
+      const tables = await testSql<Array<{ table_name: string }>>`
+        SELECT table_name FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name)
+        WHERE table_schema = 'public' AND column_name = 'server_id' AND table_type = 'BASE TABLE'
+      `;
+      const counts: Record<string, number> = {};
+      for (const { table_name: table } of tables) {
+        const [{ rows }] = await testSql.unsafe(`SELECT count(*)::int AS rows FROM ${table} WHERE server_id = $1`, [
+          serverId,
+        ]);
+        if (rows > 0) counts[table] = rows;
+      }
+      return counts;
+    }
+
+    async function runPersonalNuke(user: UserRow) {
+      const { interaction, calls } = makeFakeInteraction();
+      interaction.user.id = user.user_disc_id;
+      interaction.options.getString = () => "yes";
+      await executePersonalNuke(
+        new Client({ intents: [] }),
+        interaction as unknown as ChatInputCommandInteraction,
+        user,
+        "en-US",
+      );
+      return calls;
+    }
 
     it("erases personal rows, severs server-owned ones, and keeps the opt-out", async () => {
       const [server] = await testSql<Array<{ server_id: number }>>`
@@ -157,6 +248,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User — regression", () => {
       const result = await userRepository.nukeUser(target.user_id);
       expect(result?.userDiscId).toBe(NUKE_DISC_ID);
       expect(result?.remindersDeleted).toBe(2);
+      expect(result?.dmSetup).toBeNull();
 
       expect(await userRepository.loadByDiscordId(NUKE_DISC_ID)).toBeNull();
 
@@ -211,18 +303,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User — regression", () => {
       expect(getShortTermMemoriesForUser(userDiscId)).toHaveLength(1);
       expect(filterUnwarmedStmUsers([userDiscId])).toEqual([]);
 
-      await initializeLocalizer();
-      const { interaction } = makeFakeInteraction();
-      interaction.user.id = userDiscId;
-      interaction.options.getString = () => "yes";
       const queries = spyOn(sql, "unsafe");
       try {
-        await executePersonalNuke(
-          new Client({ intents: [] }),
-          interaction as unknown as ChatInputCommandInteraction,
-          user,
-          "en-US",
-        );
+        await runPersonalNuke(user);
         expect(
           queries.mock.calls.filter(([query]) => /^\s*DELETE\s+FROM\s+short_term_memories\b/i.test(query)),
         ).toHaveLength(0);
@@ -235,6 +318,222 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User — regression", () => {
       expect(filterUnwarmedStmUsers([userDiscId])).toEqual([userDiscId]);
       await preWarmUserStmEntries(userDiscId);
       expect(getShortTermMemoriesForUser(userDiscId)).toEqual([]);
+    });
+
+    it("erases the person's DM setup and nothing from other DM setups or servers", async () => {
+      const owner = await registerUser(NUKE_DISC_ID);
+      const dm = await insertDmSetup(NUKE_DISC_ID);
+      const otherDm = await insertDmSetup(OTHER_DISC_ID);
+      await testSql`
+        INSERT INTO legacy_channel_scope_tags (source_table, row_id, server_id, channel_tags)
+        VALUES ('server_memories', -1, ${dm.serverId}, ARRAY['_rt_tag'])
+      `;
+      await testSql`
+        INSERT INTO server_memories (server_id, persona_lineage_id, user_id, content)
+        VALUES (${refs.serverId}, ${refs.personaLineageId}, ${owner.user_id}, '_rt_server_fact')
+      `;
+      await testSql`
+        INSERT INTO personalization_blacklist (server_id, user_disc_id)
+        VALUES (${dm.serverId}, ${NUKE_DISC_ID}), (${refs.serverId}, ${NUKE_DISC_ID})
+      `;
+      const readOthers = async () => [await countRowsByTable(otherDm.serverId), await countRowsByTable(refs.serverId)];
+      const others = await readOthers();
+      expect(await countRowsByTable(dm.serverId)).toMatchObject({
+        servers: 1,
+        personas: 1,
+        server_memories: 1,
+        saved_provider_configs: 1,
+        server_skills: 1,
+        legacy_channel_scope_tags: 1,
+      });
+
+      const result = await userRepository.nukeUser(owner.user_id);
+
+      expect(await countRowsByTable(dm.serverId)).toEqual({});
+      expect(await readOthers()).toEqual(others);
+      expect(await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, NUKE_DISC_ID)).toBe(true);
+      expect(result?.dmSetup).toMatchObject({ serverId: dm.serverId, personaIds: [dm.personaId] });
+
+      await testSql`DELETE FROM server_memories WHERE content = '_rt_server_fact'`;
+    });
+
+    it.each(["servers", "users"])("keeps everything when deleting from %s fails", async (table) => {
+      const owner = await registerUser(NUKE_DISC_ID);
+      const dm = await insertDmSetup(NUKE_DISC_ID);
+      await testSql`
+        INSERT INTO personal_memories (user_id, persona_lineage_id, content)
+        VALUES (${owner.user_id}, 0, '_rt_personal_fact')
+      `;
+      await testSql`
+        INSERT INTO short_term_memories (scope_kind, user_disc_id, channel_disc_id, summary)
+        VALUES ('user', ${NUKE_DISC_ID}, ${DM_CHANNEL_ID}, '_rt_dm_summary')
+      `;
+      const before = await countRowsByTable(dm.serverId);
+      await testSql.unsafe(`
+        CREATE OR REPLACE FUNCTION _rt_nuke_injected_failure() RETURNS TRIGGER AS $fn$
+        BEGIN RAISE EXCEPTION '_rt injected nuke failure'; END;
+        $fn$ LANGUAGE plpgsql;
+      `);
+      await testSql.unsafe(`
+        CREATE TRIGGER _rt_nuke_injected_failure_trg BEFORE DELETE ON ${table}
+        FOR EACH STATEMENT EXECUTE FUNCTION _rt_nuke_injected_failure();
+      `);
+
+      try {
+        await expect(userRepository.nukeUser(owner.user_id)).rejects.toThrow("_rt injected nuke failure");
+
+        expect(await countRowsByTable(dm.serverId)).toEqual(before);
+        expect(await userRepository.loadByDiscordId(NUKE_DISC_ID)).not.toBeNull();
+        expect(await testSql`SELECT 1 FROM personal_memories WHERE user_id = ${owner.user_id}`).toHaveLength(1);
+        expect(await testSql`SELECT 1 FROM short_term_memories WHERE user_disc_id = ${NUKE_DISC_ID}`).toHaveLength(1);
+      } finally {
+        await testSql.unsafe(`DROP TRIGGER IF EXISTS _rt_nuke_injected_failure_trg ON ${table}`);
+        await testSql.unsafe("DROP FUNCTION IF EXISTS _rt_nuke_injected_failure()");
+      }
+    });
+
+    it("evicts everything cached for the DM setup", async () => {
+      const owner = await registerUser(NUKE_DISC_ID);
+      const { serverId, personaId } = await insertDmSetup(NUKE_DISC_ID);
+      await testSql`
+        INSERT INTO st_presets (server_id, preset_name, raw_json, is_active) VALUES (${serverId}, '_rt_preset', '{}', true)
+      `;
+      await testSql`
+        INSERT INTO guild_mcp_servers (server_id, name, url) VALUES (${serverId}, '_rt_mcp', 'https://mcp.example.test')
+      `;
+      const persona = createPersona({ server_id: serverId, persona_id: personaId });
+      tomoriStateCache.set(NUKE_DISC_ID, { personas: [persona], mainPersona: persona, cachedAt: Date.now() });
+      setPersonaSpriteCache(personaId, []);
+      setChannelContextNoteCache(serverId, DM_CHANNEL_ID, { note: "_rt_dm_note", depth: 0 });
+      expect(await getCachedTomoriState(NUKE_DISC_ID)).not.toBeNull();
+      expect(await getCachedActivePreset(serverId)).not.toBeNull();
+      expect(await getCachedGuildMcpConfigs(serverId)).toHaveLength(1);
+
+      await runPersonalNuke(owner);
+
+      expect(await getCachedTomoriState(NUKE_DISC_ID)).toBeNull();
+      expect(getPersonaSpriteCacheEntry(personaId)).toBeUndefined();
+      expect(getChannelContextNoteCacheEntry(serverId, DM_CHANNEL_ID)).toBeUndefined();
+      expect(await getCachedActivePreset(serverId)).toBeNull();
+      expect(await getCachedGuildMcpConfigs(serverId)).toEqual([]);
+    });
+
+    it("records later errors without the erased user, persona and server", async () => {
+      const owner = await registerUser(NUKE_DISC_ID);
+      const { serverId, personaId } = await insertDmSetup(NUKE_DISC_ID);
+      await userRepository.nukeUser(owner.user_id);
+
+      const record = async (context: ErrorContext) => {
+        const payload = buildErrorLogPayload("_rt_erased_reference", undefined, context);
+        expect(await new ErrorLogRepository().insertErrorLog(payload)).toBe("written");
+        const [row] = await testSql<Array<Record<string, number | null>>>`
+          DELETE FROM error_logs WHERE error_message = '_rt_erased_reference' RETURNING user_id, persona_id, server_id
+        `;
+        return row;
+      };
+
+      expect(await record({ userId: owner.user_id, personaId, serverId })).toEqual({
+        user_id: null,
+        persona_id: null,
+        server_id: null,
+      });
+      expect(await record({ userId: refs.userId, personaId: refs.personaId, serverId: refs.serverId })).toEqual({
+        user_id: refs.userId,
+        persona_id: refs.personaId,
+        server_id: refs.serverId,
+      });
+    });
+
+    describe("stored files", () => {
+      const OWNED_IMAGES = `data/avatars/servers/${NUKE_DISC_ID}`;
+      const OTHER_IMAGES = `data/avatars/servers/${OTHER_DISC_ID}`;
+      const PRESET_IMAGES = "data/avatars/presets/_rt_nuke";
+      const createdFiles: string[] = [];
+
+      afterEach(async () => {
+        for (const file of [OWNED_IMAGES, OTHER_IMAGES, PRESET_IMAGES, ...createdFiles.splice(0)]) {
+          await rm(file, { recursive: true, force: true });
+        }
+      });
+
+      async function writeStoredFile(file: string): Promise<string> {
+        await Bun.write(file, "_rt_stored_file");
+        createdFiles.push(file);
+        return file;
+      }
+
+      it("deletes files the DM setup owns and keeps shared or foreign ones", async () => {
+        const owner = await registerUser(NUKE_DISC_ID);
+        const { serverId, personaId } = await insertDmSetup(NUKE_DISC_ID);
+        const alterId = await insertPersona(serverId, "_rt_dm_alter", true);
+        const [sampleId, foreignSampleId] = [2_000_000_001, 2_000_000_002];
+        const expressionId = randomUUID();
+        const expression = await storeExpressionMedia(serverId, expressionId, Buffer.from("_rt"), "image/png", "png");
+        createdFiles.push(`data/${expression}`);
+        const files = {
+          portrait: await writeStoredFile(`${OWNED_IMAGES}/personas/${personaId}/1.png`),
+          sprite: await writeStoredFile(`${OWNED_IMAGES}/personas/${personaId}/sprites/2.png`),
+          presetSprite: await writeStoredFile(`${PRESET_IMAGES}/avatar-3.png`),
+          foreignSprite: await writeStoredFile(`${OTHER_IMAGES}/personas/1/4.png`),
+          characterReference: await writeStoredFile(`data/charreferences/personas/${personaId}/_rt_5.png`),
+          exportedCharacterReference: await writeStoredFile(`data/charreferences/personas/${alterId}/_rt_6.png`),
+          voiceSample: await writeStoredFile(`data/voice-samples/${serverId}/${sampleId}.wav`),
+          foreignVoiceSample: await writeStoredFile(`data/voice-samples/${refs.serverId}/${foreignSampleId}.wav`),
+          expression: `data/${expression}`,
+        };
+        await testSql`UPDATE personas SET webhook_avatar_url = ${files.portrait} WHERE server_id = ${serverId}`;
+        await testSql`
+          INSERT INTO persona_sprites (persona_id, sprite_name, sprite_key, avatar_url)
+          VALUES (${personaId}, 'own', 'own', ${files.sprite}), (${personaId}, 'preset', 'preset', ${files.presetSprite}),
+                 (${personaId}, 'foreign', 'foreign', ${files.foreignSprite})
+        `;
+        await testSql`
+          INSERT INTO persona_imagegen_configs (persona_id, char_ref_url)
+          VALUES (${personaId}, ${files.characterReference}), (${alterId}, ${files.exportedCharacterReference}),
+                 (${refs.personaId}, ${files.exportedCharacterReference})
+        `;
+        await testSql`
+          INSERT INTO voice_samples (sample_id, server_id, name, file_path)
+          VALUES (${sampleId}, ${serverId}, '_rt_sample', ${files.voiceSample}),
+                 (${foreignSampleId}, ${serverId}, '_rt_foreign_sample', ${files.foreignVoiceSample})
+        `;
+        await testSql`
+          INSERT INTO custom_expressions (custom_expression_id, server_id, name, name_key, description, emotion_key,
+                                          source_kind, delivery_kind, storage_reference, mime_type, extension, byte_size)
+          VALUES (${expressionId}, ${serverId}, '_rt_wave', '_rt_wave', '_rt_wave', 'joy',
+                  'upload', 'stored', ${expression}, 'image/png', 'png', 3)
+        `;
+
+        await runPersonalNuke(owner);
+
+        const kept = [];
+        for (const [name, file] of Object.entries(files)) if (await Bun.file(file).exists()) kept.push(name);
+        expect(kept).toEqual(["presetSprite", "foreignSprite", "exportedCharacterReference", "foreignVoiceSample"]);
+        await testSql`DELETE FROM persona_imagegen_configs WHERE persona_id = ${refs.personaId}`;
+      });
+
+      it("reports success with one warning when a portrait two personas share cannot be deleted", async () => {
+        const owner = await registerUser(NUKE_DISC_ID);
+        const { serverId, personaId } = await insertDmSetup(NUKE_DISC_ID);
+        await insertPersona(serverId, "_rt_dm_alter", true);
+        const undeletable = `${OWNED_IMAGES}/personas/${personaId}/1.png`;
+        await mkdir(undeletable, { recursive: true });
+        await testSql`UPDATE personas SET webhook_avatar_url = ${undeletable} WHERE server_id = ${serverId}`;
+        const warn = spyOn(log, "warn");
+        const error = spyOn(log, "error");
+
+        try {
+          const calls = await runPersonalNuke(owner);
+
+          expect(JSON.stringify(calls)).toContain(localizedCopy("en-US", "commands.personal.nuke.success_title"));
+          expect(warn).toHaveBeenCalledTimes(1);
+          expect(error).not.toHaveBeenCalled();
+          expect(await countRowsByTable(serverId)).toEqual({});
+        } finally {
+          warn.mockRestore();
+          error.mockRestore();
+        }
+      });
     });
   });
 

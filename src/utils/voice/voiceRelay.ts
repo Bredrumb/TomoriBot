@@ -4,7 +4,7 @@ import type { ChatTurn } from "@/utils/chat/types";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
 import { matchesVoiceChannel } from "@/utils/discord/targetResolver";
-import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
+import { getVoiceRoomIssues, isVoicePersona } from "@/utils/voice/voiceRoom";
 import { canOperateVoice, getVoiceSession, isVoiceCallParticipant, isVoiceRoomReady } from "@/utils/voice/voiceSession";
 
 export type VoiceRelayOutcome = "spoken" | "interrupted" | "unavailable";
@@ -32,7 +32,6 @@ export function voiceRelayForTextTurn(turn: ChatTurn): VoiceRelay | undefined {
   const { incoming } = turn.lockedTurn.admission;
   if (
     !guild ||
-    persona.is_alter ||
     persona.config.user_byok_mode ||
     !persona.config.voice_message_enabled ||
     !persona.config.cross_channel_messaging_enabled ||
@@ -49,7 +48,7 @@ export function voiceRelayForTextTurn(turn: ChatTurn): VoiceRelay | undefined {
   )
     return;
   const session = getVoiceSession(guild.id);
-  if (!session?.onRelay || session.live) return;
+  if (!session?.onRelay || session.live || !isVoicePersona(session, persona)) return;
   const room = session.room;
   const destination = guild.channels.cache.get(room.channelId);
   if (destination?.type !== ChannelType.GuildVoice) return;
@@ -104,7 +103,7 @@ export function voiceRelayForTextTurn(turn: ChatTurn): VoiceRelay | undefined {
         text,
         signal,
         canPlay,
-        allowsPersona: (state) => state.persona_id === persona.persona_id && allowedDestination(state),
+        allowsPersona: (state) => isVoicePersona(session, state) && allowedDestination(state),
       });
       return outcome ?? "unavailable";
     },

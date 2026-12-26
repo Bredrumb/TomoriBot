@@ -4,15 +4,18 @@ import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:tes
 import {
   ChannelType,
   Collection,
-  escapeMarkdown,
   MessageFlags,
+  PermissionFlagsBits,
+  SlashCommandSubcommandBuilder,
+  type AutocompleteInteraction,
+  type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Client,
   type EmbedBuilder,
   type Message,
 } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
-import { personaRepository } from "@/utils/db/repositories";
+import { configRepository, personaRepository, userRepository } from "@/utils/db/repositories";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
@@ -20,9 +23,27 @@ import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as tomoriChatModule from "@/events/messageCreate/tomoriChat";
 import { createConditioningInteractionCommand } from "@/utils/conditioning/conditioningInteractionCommand";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { execute as executeJail } from "@/commands/punish/jail";
+import { execute as executePardon, autocomplete as autocompletePardon } from "@/commands/reward/pardon";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
+import { formatLocalizedDuration } from "@/utils/text/processors/formatters";
 import { execute as executeFeed } from "@/commands/reward/feed";
-import { createUserRow } from "../../helpers/fixtures";
+import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import { IMAGE_STYLE_LENGTHS } from "@/types/imageStyleSnippet";
+import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
+import * as illustrations from "@/utils/conditioning/conditioningImage";
+import * as userCache from "@/utils/cache/userCache";
+import * as generatedImages from "@/utils/discord/generatedImageMessage";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
+import { createConditioningInteractionRoute } from "@/utils/discord/interactions/conditioningRoutes";
+import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
+import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
+import { createPersona as createPersonaFixture, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
 import { CONDITIONING_ACTION_TYPES } from "@/utils/conditioning/conditioning";
@@ -38,14 +59,14 @@ import {
 beforeAll(async () => initializeLocalizer());
 
 function createPersona(personaId: number, lineageId: number, nickname: string, isAlter: boolean): TomoriState {
-  return {
+  return createPersonaFixture({
     persona_id: personaId,
     persona_lineage_id: lineageId,
     persona_nickname: nickname,
     is_alter: isAlter,
     server_id: 7,
     config: { autoch_disc_ids: [], autoch_persona_overrides: [], message_fetch_limit: 80 },
-  } as unknown as TomoriState;
+  });
 }
 
 const MAIN = createPersona(1, 101, "Main", false);
@@ -67,6 +88,76 @@ afterEach(() => {
 });
 
 describe("conditioning user targets", () => {
+  it("offers optional image generation and style autocomplete for every gesture after required food", () => {
+    for (const [key, type] of Object.entries(CONDITIONING_ACTION_TYPES)) {
+      const command = createConditioningInteractionCommand(type, key as ConditioningActionKey);
+      const { options } = command.configureSubcommand(new SlashCommandSubcommandBuilder()).toJSON();
+      if (key === "feed") expect(options?.[0]).toMatchObject({ name: "food", required: true });
+      if (key === "jail")
+        expect(options?.[0]).toMatchObject({
+          name: "hours",
+          required: false,
+          min_value: 1,
+          max_value: 48,
+          description: localizedCopy("en-US", "commands.punish.jail.hours_description"),
+        });
+      expect(options?.find(({ name }) => name === "generate_image")).toMatchObject({
+        description: localizedCopy("en-US", `commands.${type}.${key}.generate_image_description`),
+        required: false,
+      });
+      expect(options?.find(({ name }) => name === "style_snippet")).toMatchObject({
+        description: localizedCopy("en-US", `commands.${type}.${key}.style_snippet_description`),
+        autocomplete: true,
+        required: false,
+        max_length: IMAGE_STYLE_LENGTHS.name,
+      });
+    }
+  });
+
+  it("searches saved styles by purpose without exposing their prompt", async () => {
+    const { interaction } = makeFakeInteraction({ guildId: "guild-1" });
+    const respond = mock(async () => undefined);
+    Object.assign(interaction, { respond });
+    Object.assign(interaction.options, {
+      getFocused: (full?: boolean) => (full ? { name: "style_snippet", value: "sketch" } : "sketch"),
+    });
+    const state = createPersonaFixture();
+    track(spyOn(tomoriStateCache, "getCachedTomoriState").mockResolvedValue(state));
+    const load = track(
+      spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([
+        { name: "Ink", purpose: "Sketches", prompt: "blue hatching" },
+        { name: "Oil", purpose: "Portraits", prompt: "sketch" },
+      ]),
+    );
+    const command = createConditioningInteractionCommand("punish", "bonk");
+    await command.autocomplete(client, interaction as unknown as AutocompleteInteraction);
+    expect(load).toHaveBeenCalledWith(state.server_id);
+    expect(respond).toHaveBeenCalledWith([{ name: "Ink (Sketches)", value: "Ink" }]);
+  });
+
+  it("rejects a style when the user explicitly disables image generation before loading state or posting a gesture", async () => {
+    const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
+    Object.assign(interaction.options, {
+      getUser: () => ({ id: "target-1" }),
+      getBoolean: () => false,
+      getString: (name: string) => (name === "style_snippet" ? "Ink" : null),
+    });
+    const load = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
+    await createConditioningInteractionCommand("reward", "hug").execute(
+      client,
+      interaction as unknown as ChatInputCommandInteraction,
+      createUserRow(),
+      "en-US",
+    );
+    expect(load).not.toHaveBeenCalled();
+    expect(calls.map(({ method }) => method)).toEqual(["reply"]);
+    const reply = calls[0].args[0] as { flags: number; embeds: EmbedBuilder[] };
+    expect(reply.flags).toBe(MessageFlags.Ephemeral);
+    expect(reply.embeds[0].data.description).toBe(
+      localizedCopy("en-US", "commands.conditioning.shared.style_requires_image"),
+    );
+  });
+
   it("renders every random title variant in every locale without losing embed classification", () => {
     const random = track(spyOn(Math, "random"));
     const failures = collectCaseFailures();
@@ -95,7 +186,8 @@ describe("conditioning user targets", () => {
     }
     failures.expectNoFailures();
   });
-  it("posts user embeds with names, reasons, and food without loading personas, recording events, or triggering chat", async () => {
+  it("posts text-only user gestures without loading personas, recording events, or triggering chat", async () => {
+    const notice = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const loadSpy = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
     const recordSpy = track(spyOn(conditioningMemoryRepository, "recordEvent").mockResolvedValue(null));
     const chatSpy = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));
@@ -115,6 +207,8 @@ describe("conditioning user targets", () => {
         withReason: true,
       },
       { execute: executeFeed, key: "commands.reward.feed", member: null, name: "Bau", withReason: true },
+      { execute: executeJail, key: "commands.punish.jail", member: null, name: "Bau", withReason: true },
+      { execute: executePardon, key: "commands.reward.pardon", member: null, name: "Bau", withReason: true },
       {
         execute: createConditioningInteractionCommand("punish", "bite").execute,
         key: "commands.punish.bite",
@@ -125,10 +219,12 @@ describe("conditioning user targets", () => {
     ];
 
     for (const testCase of cases) {
+      notice.mockClear();
       const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
       Object.assign(interaction.options, {
         getUser: () => ({ id: "target-1", displayName: "Bau" }),
         getMember: () => testCase.member,
+        getBoolean: () => false,
         getString: (name: string) =>
           name === "reason" && testCase.withReason ? "  being   helpful  " : name === "food" ? "cookies" : null,
       });
@@ -136,23 +232,27 @@ describe("conditioning user targets", () => {
       await testCase.execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
 
       expect(calls.map((call) => call.method)).toEqual(["reply"]);
-      const payload = calls[0].args[0] as { embeds: EmbedBuilder[]; flags: number };
+      const payload = calls[0].args[0] as ConditioningPost & { flags: number };
       const embed = payload.embeds[0].toJSON();
       const actionKey = testCase.key.split(".").pop() as ConditioningActionKey;
       expect(
         CONDITIONING_ACTION_LOCALE_KEYS[actionKey].embed_titles.map((key) => localizedCopy("en-US", key)),
       ).toContain(embed.title ?? "");
-      const actionDescription = localizedCopy(
-        "en-US",
-        `${testCase.key}.${testCase.withReason ? "embed_description_with_reason" : "embed_description"}`,
-        {
-          user: `<@${interaction.user.id}>`,
-          bot: "<@target-1>",
-          food_text: " `cookies`",
-          reason: "being helpful",
-        },
-      );
+      const actionDescription = localizedCopy("en-US", `${testCase.key}.embed_description`, {
+        user: `<@${interaction.user.id}>`,
+        bot: "<@target-1>",
+        food_text: " `cookies`",
+      });
       expect(embed.description).toBe(actionDescription);
+      if (testCase.withReason) {
+        expect(notice).toHaveBeenCalledWith((await interaction.fetchReply()).id, {
+          kind: "interaction_reason",
+          body: "being helpful",
+        });
+      } else {
+        expect(payload.components).toBeUndefined();
+        expect(notice).not.toHaveBeenCalled();
+      }
       expect(embed.footer?.text).toBe(
         testCase.withReason
           ? localizedCopy("en-US", "commands.conditioning.shared.user_footer", { bot: testCase.name })
@@ -166,14 +266,16 @@ describe("conditioning user targets", () => {
     expect(chatSpy).not.toHaveBeenCalled();
   });
 
-  it("separates an unchanged italic reason with a colon for every action and locale while escaping user Markdown", async () => {
+  it("keeps text-only reasons in the Reason button for every action and locale", async () => {
+    track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
     const failures = collectCaseFailures();
     const reason = "because of *kindness*.";
-    const escapedReason = escapeMarkdown(reason);
     for (const locale of RUNTIME_LOCALES) {
       for (const [actionKey, keys] of Object.entries(CONDITIONING_ACTION_LOCALE_KEYS)) {
         const { interaction, calls } = makeFakeInteraction({ guild: { id: "guild-1" }, channel: { messages: {} } });
         Object.assign(interaction.options, {
+          getInteger: () => null,
+          getBoolean: () => false,
           getUser: () => ({ id: "target-1", displayName: "Mirri" }),
           getMember: () => null,
           getString: (name: string) => (name === "reason" ? `  ${reason}  ` : name === "food" ? "cookies" : null),
@@ -188,24 +290,18 @@ describe("conditioning user targets", () => {
         await execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), locale);
 
         failures.check(`${locale}/${actionKey}`, () => {
-          const payload = calls[0].args[0] as { embeds: EmbedBuilder[] };
+          const payload = calls[0].args[0] as ConditioningPost;
           const embed = payload.embeds[0].toJSON();
           expect(embed.description).toBe(
-            localizedCopy(locale, keys.embed_description_with_reason, {
+            localizedCopy(locale, keys.embed_description, {
               user: `<@${interaction.user.id}>`,
               bot: "<@target-1>",
               food_text: " `cookies`",
-              reason: escapedReason,
             }),
           );
-          const action = localizedCopy(locale, keys.embed_description, {
-            user: `<@${interaction.user.id}>`,
-            bot: "<@target-1>",
-            food_text: " `cookies`",
-          }).replace(/[.。]$/u, "");
-          const separator = ["ja", "zh-TW", "zh-CN"].includes(locale) ? "：" : ": ";
-          expect(embed.description).toBe(`${action}${separator}*${escapedReason}*`);
-          expect(embed.description).not.toContain("\n");
+          expect(payload.components?.[0].toJSON().components[0]).toMatchObject({
+            custom_id: buildConditioningRouteId({ action: "reason", locale }),
+          });
           expect(embed.footer?.text).toBe(
             localizedCopy(locale, "commands.conditioning.shared.user_footer", { bot: "Mirri" }),
           );
@@ -253,6 +349,9 @@ function createInteraction(personaOption: string | null) {
 
   const { interaction } = makeFakeInteraction({
     channel,
+    channelId: channel.id,
+    guildId: "guild-1",
+    memberPermissions: { has: (flag) => flag === PermissionFlagsBits.ManageGuild },
     guild: {
       id: "guild-1",
       members: { me: { id: "bot" }, cache: { get: () => ({ roles: { cache: [] } }) } },
@@ -260,10 +359,11 @@ function createInteraction(personaOption: string | null) {
     },
     options: {
       getString: (name: string) => (name === "persona" ? personaOption : null),
-      getBoolean: () => null,
+      getBoolean: () => false,
     },
     fetchReply: async () => ({
       id: "interaction-reply",
+      channelId: channel.id,
       createdTimestamp: Date.now(),
       url: "https://discord.com/channels/guild-1/channel-1/interaction-reply",
       channel,
@@ -327,7 +427,201 @@ function stubWorkspace(available: TomoriState[], blockedPersonaIds: number[] = [
 const userData = { user_id: 55 } as UserRow;
 const client = { user: { id: "bot" } } as unknown as Client;
 
+describe("jail and pardon", () => {
+  const releaseAt = new Date(Date.now() + 48 * 3_600_000);
+
+  it.each([
+    ["jail", 1, false, false, "general.errors.permission_denied_description"],
+    ["pardon", null, false, false, "general.errors.permission_denied_description"],
+    ["jail", 1, true, true, "commands.punish.jail.user_hours"],
+    ["jail", 0, true, false, "commands.punish.jail.hours_description"],
+    ["jail", 49, true, false, "commands.punish.jail.hours_description"],
+  ] as const)("rejects %s with hours %p, manager %p and member target %p privately", async (action, hours, manager, member, key) => {
+    const { interaction, calls } = makeFakeInteraction({
+      guild: { id: "guild-1" },
+      channel: { messages: {} },
+      memberPermissions: { has: () => manager },
+    });
+    Object.assign(interaction.options, { getInteger: () => hours, getUser: () => (member ? { id: "member" } : null) });
+    const load = track(spyOn(personaRepository, "loadState").mockResolvedValue(null));
+    const execute = action === "jail" ? executeJail : executePardon;
+    await execute(client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+    expect(load).not.toHaveBeenCalled();
+    expect(calls.map((call) => call.method)).toEqual(["reply"]);
+    const payload = calls[0].args[0] as { flags: number; embeds: EmbedBuilder[] };
+    expect(payload.flags).toBe(MessageFlags.Ephemeral);
+    expect(payload.embeds[0].data.description).toBe(localizedCopy("en-US", key));
+  });
+
+  it("lets any member make an untimed arrest with conditioning and a normal response", async () => {
+    track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
+    const record = stubWorkspace([MAIN, ALTER]);
+    record.mockResolvedValue({
+      server_id: MAIN.server_id,
+      persona_lineage_id: 102,
+      conditioning_type: "punish",
+      action_key: "jail",
+      reason_text: "hiding snacks",
+      reason_normalized: "hiding snacks",
+      user_id: userData.user_id,
+      actor_persona_id: null,
+      count: 1,
+    });
+    const { interaction, replies } = createInteraction("2");
+    Object.assign(interaction, { memberPermissions: null });
+    Object.assign(interaction.options, {
+      getInteger: () => null,
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" ? "hiding snacks" : null),
+    });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ actionKey: "jail", reason: "hiding snacks" }));
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedPersonaId: 2,
+        conditioningInteraction: { actorType: "user", type: "punish", action: "jail", textOnly: true },
+      }),
+    );
+    expect((replies[0] as ConditioningPost).embeds[0].data.footer?.text).toBe(
+      localizedCopy("en-US", "commands.conditioning.shared.punish_footer", { bot: ALTER.persona_nickname }),
+    );
+  });
+
+  it("rejects partial persona IDs before starting a sentence", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, replies } = createInteraction("2more");
+    Object.assign(interaction.options, { getInteger: () => 1 });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect((replies[0] as ConditioningPost).embeds[0].data.description).toBe(
+      localizedCopy("en-US", "general.errors.invalid_option_description"),
+    );
+  });
+
+  it.each([false, true])("jails silently with a duration footer and illustration %p", async (illustrated) => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, webhook } = createWebhookInteraction(async () => ({ id: "arrest", channelId: "channel-1" }));
+    Object.assign(interaction, { appPermissions: { has: () => true } });
+    Object.assign(interaction.options, {
+      getInteger: () => 48,
+      getBoolean: () => illustrated,
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" && illustrated ? "hiding snacks" : null),
+    });
+    const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt }));
+    const illustrate = track(
+      spyOn(illustrations, "illustrateInteraction").mockResolvedValue({
+        image: {
+          buffer: Buffer.from("drawing"),
+          filename: "arrest.png",
+          source: { provider: "google", model: "illustrator" },
+          prompt: "arrest",
+          metricKey: "illustrator",
+          referencedIdentities: [],
+        },
+      }),
+    );
+    track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    await executeJail(client, interaction, userData, "en-US");
+    expect(jail).toHaveBeenCalledWith("guild-1", 2, "channel-1", 55, 48, illustrated ? "hiding snacks" : "");
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ actionKey: "jail", personaLineageId: 102 }));
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.footer?.text).toBe(
+      localizedCopy("en-US", "commands.punish.jail.footer", {
+        duration: formatLocalizedDuration(48 * 3_600_000, "en-US"),
+      }),
+    );
+    expect(illustrate).toHaveBeenCalledTimes(illustrated ? 1 : 0);
+    expect(post.embeds[0].data.image?.url).toBe(illustrated ? "attachment://arrest.png" : undefined);
+  });
+
+  it.each([
+    "jail",
+    "pardon",
+  ])("rejects a duplicate %s before spending quota or recording conditioning", async (action) => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, calls, webhook } = createWebhookInteraction(async () => ({ id: "unexpected" }));
+    Object.assign(interaction.options, { getInteger: () => 48, getBoolean: () => true });
+    track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: false, releaseAt }));
+    track(spyOn(personaJailRepository, "release").mockResolvedValue(null));
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    await (action === "jail" ? executeJail : executePardon)(client, interaction, userData, "en-US");
+    expect(calls[0]).toMatchObject({ method: "deferReply", payload: { flags: MessageFlags.Ephemeral } });
+    expect((calls[1].payload as ConditioningPost).embeds[0].data.description).toBe(
+      localizedCopy(
+        "en-US",
+        action === "jail" ? "commands.punish.jail.duplicate_description" : "commands.reward.pardon.free_description",
+        { bot: ALTER.persona_nickname, time: `<t:${Math.floor(releaseAt.getTime() / 1000)}:R>` },
+      ),
+    );
+    expect(illustrate).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(webhook.send).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+  });
+
+  it("suggests only jailed accessible personas and releases the selected persona without a reward memory", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction } = createInteraction("2");
+    const respond = mock(async () => undefined);
+    Object.assign(interaction, { respond });
+    Object.assign(interaction.options, { getFocused: (full: boolean) => (full ? { name: "persona" } : "") });
+    track(spyOn(tomoriStateCache, "getCachedTomoriState").mockResolvedValue(MAIN));
+    track(
+      spyOn(tomoriStateCache, "getCachedAllPersonas")
+        .mockResolvedValueOnce([MAIN, { ...ALTER, jailed_until: releaseAt }, { ...HIDDEN, jailed_until: releaseAt }])
+        .mockResolvedValue([MAIN, ALTER]),
+    );
+    track(spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow()));
+    await autocompletePardon(client, interaction as unknown as AutocompleteInteraction);
+    expect(respond).toHaveBeenCalledWith([{ name: ALTER.persona_nickname, value: "2" }]);
+    track(
+      spyOn(personaJailRepository, "release").mockResolvedValue({
+        persona_id: 2,
+        channel_disc_id: interaction.channelId,
+        jailed_by_disc_id: "warden",
+        reason: "hiding snacks",
+        jailed_at: new Date(releaseAt.getTime() - 48 * 3_600_000),
+        release_at: releaseAt,
+        released_at: new Date(releaseAt.getTime() - 45 * 3_600_000),
+      }),
+    );
+    await executePardon(client, interaction, userData, "en-US");
+    expect(record).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledTimes(1);
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedPersonaId: 2,
+        message: expect.objectContaining({ channelId: interaction.channelId }),
+        manualSystemPrompt: expect.stringMatching(/user-1.*3.*2.*warden.*hiding snacks/),
+      }),
+    );
+  });
+});
+
 describe("conditioning persona resolution", () => {
+  it("rejects a deleted style before saving conditioning, generating an image or starting chat", async () => {
+    const record = stubWorkspace([MAIN, ALTER]);
+    const { interaction, replies } = createInteraction("2");
+    Object.assign(interaction.options, {
+      getBoolean: (name: string) => name === "generate_image",
+      getString: (name: string) => (name === "style_snippet" ? "Ink" : name === "persona" ? "2" : null),
+    });
+    track(spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]));
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    await createConditioningInteractionCommand("reward", "hug").execute(client, interaction, createUserRow(), "en-US");
+    expect(record).not.toHaveBeenCalled();
+    expect(illustrate).not.toHaveBeenCalled();
+    expect(tomoriChatModule.tomoriChat).not.toHaveBeenCalled();
+    expect(replies).toHaveLength(1);
+    expect((replies[0] as { embeds: EmbedBuilder[] }).embeds[0].data.description).toBe(
+      localizedCopy("en-US", "tools.generate_image.style_unavailable"),
+    );
+  });
+
   it("acknowledges before persona reads and conditioning writes", async () => {
     const record = stubWorkspace([MAIN, ALTER]);
     const { interaction } = createInteraction("2");
@@ -363,7 +657,7 @@ describe("conditioning persona resolution", () => {
       expect(chatSpy.mock.calls.at(-1)?.[0]).toMatchObject({
         message: { id: "interaction-reply" },
         selectedPersonaId: 2,
-        conditioningInteraction: { actorType: "user", type },
+        conditioningInteraction: { actorType: "user", type, textOnly: true },
       });
       const item = chatSpy.mock.calls.at(-1)?.[0].injectedContextItems?.[0];
       const text = item?.parts.map((part) => (part.type === "text" ? part.text : "")).join("") ?? "";
@@ -494,6 +788,173 @@ function createWebhookInteraction(send: () => Promise<unknown>) {
 }
 
 describe("conditioning delivery as the invoker", () => {
+  it("illustrates each new manual gesture and keeps the receiving persona's reply text-only", async () => {
+    stubWorkspace([MAIN, ALTER]);
+    const illustrate = track(
+      spyOn(illustrations, "illustrateInteraction").mockResolvedValue({
+        image: {
+          buffer: Buffer.from("drawing"),
+          filename: "hug.png",
+          source: { provider: "google", model: "illustrator" },
+          prompt: "hug",
+          metricKey: "illustrator",
+          referencedIdentities: [],
+        },
+      }),
+    );
+    track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    const command = createConditioningInteractionCommand("reward", "hug");
+    for (const id of ["first-hug", "second-hug"]) {
+      const { interaction, webhook } = createWebhookInteraction(async () => ({ id, channelId: "channel-1" }));
+      Object.assign(interaction, { id: `command-${id}`, appPermissions: { has: () => true } });
+      Object.assign(interaction.options, { getBoolean: () => null });
+      await command.execute(client, interaction, userData, "en-US");
+      expect(webhook.send).toHaveBeenCalledWith(expect.objectContaining({ files: [expect.anything()] }));
+      expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({ id }),
+          conditioningInteraction: expect.objectContaining({ textOnly: true }),
+        }),
+      );
+    }
+    expect(illustrate).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers Reason next to Image Error and restricts the image provider detail to its owner", async () => {
+    stubWorkspace([MAIN, ALTER]);
+    const notice = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
+    const locale = "en-US";
+    const reason = "sharing snacks";
+    const raw = "private upstream diagnostic";
+    const id = "300000000000000003";
+    const { interaction, webhook, calls } = createWebhookInteraction(async () => ({ id, channelId: "channel-1" }));
+    Object.assign(interaction, { appPermissions: { has: () => true } });
+    Object.assign(interaction.options, {
+      getBoolean: (key: string) => key === "generate_image",
+      getString: (key: string) => (key === "persona" ? "2" : key === "reason" ? reason : null),
+    });
+    track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(null));
+    track(
+      spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (_input, context, onDetail) => {
+        onDetail?.(
+          buildRestrictedErrorDetail(raw, { textCredentialSource: "personal", triggererDiscId: context.userId }),
+        );
+        return createProviderToolFailure(new Error(raw), { locale, provider: "google", credentialScope: "personal" });
+      }),
+    );
+    await createConditioningInteractionCommand("reward", "hug").execute(client, interaction, createUserRow(), locale);
+    expect(tomoriChatModule.tomoriChat).toHaveBeenCalledWith(
+      expect.objectContaining({ conditioningInteraction: expect.objectContaining({ textOnly: false }) }),
+    );
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.description).not.toContain(reason);
+    expect(notice).toHaveBeenCalledWith(id, { kind: "interaction_reason", body: reason });
+    expect(post.embeds[0].data.description).toContain(
+      localizedCopy(locale, "commands.conditioning.shared.image_unavailable"),
+    );
+    expect(post.embeds[0].data.image).toBeUndefined();
+    expect(post.files).toBeUndefined();
+    expect(post.withComponents).toBe(true);
+    expect(JSON.stringify({ post, calls })).not.toContain(raw);
+    const [reasonButton, button] = post.components?.[0].toJSON().components ?? [];
+    expect(reasonButton).toMatchObject({
+      custom_id: buildConditioningRouteId({ action: "reason", locale }),
+      label: localizedCopy(locale, "commands.conditioning.shared.reason_button"),
+    });
+    if (!button || !("custom_id" in button)) throw new Error("Missing image error button");
+    expect(button.label).toBe(localizedCopy(locale, "commands.conditioning.shared.image_error_button"));
+
+    const registry = new InteractionRouteRegistry([createConditioningInteractionRoute()]);
+    for (const viewer of [interaction.user.id, "other-viewer"]) {
+      const click = createRouteInteraction({ customId: button.custom_id, isManager: false });
+      click.user.id = viewer;
+      Object.assign(click.message, { id });
+      const detail = createRouteInteraction({ customId: "error_full_detail", isManager: false });
+      detail.user.id = viewer;
+      const open = detail as unknown as ButtonInteraction;
+      const handlers: Array<(interaction: ButtonInteraction) => Promise<void>> = [];
+      click.fetchReply = async () => ({
+        id: "error-reply",
+        createdTimestamp: Date.now(),
+        createMessageComponentCollector: ({ filter }: { filter: (interaction: ButtonInteraction) => boolean }) => ({
+          on(event: string, listener: (interaction: ButtonInteraction) => Promise<void>) {
+            if (event === "collect" && filter(open)) handlers.push(listener);
+          },
+        }),
+      });
+      await registry.dispatch(client, click as unknown as ButtonInteraction);
+      expect(click.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+      const reply = click.replies[0] as ConditioningPost;
+      expect(reply.embeds[0].data.description).toBeTruthy();
+      expect(JSON.stringify(reply)).not.toContain(raw);
+      expect(reply.components?.[0].toJSON().components).toContainEqual(
+        expect.objectContaining({
+          custom_id: detail.customId,
+          label: localizedCopy(locale, "genai.error_detail.button"),
+        }),
+      );
+      expect(handlers).toHaveLength(1);
+      await handlers[0](open);
+      if (viewer === interaction.user.id) {
+        expect(detail.calls[0].method).toBe("showModal");
+        expect(JSON.stringify(detail.calls[0].payload)).toContain(raw);
+      } else {
+        expect(detail.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+        expect(JSON.stringify(detail.calls)).not.toContain(raw);
+      }
+    }
+  });
+
+  it("illustrates food by default with the invoker's credentials and chosen style", async () => {
+    const actor = createUserRow();
+    const target = createUserRow({ user_disc_id: "200000000000000003" });
+    const { interaction, webhook, calls } = createWebhookInteraction(async () => ({ id: "illustration" }));
+    Object.assign(interaction.options, {
+      getBoolean: () => null,
+      getString: (name: string) => (name === "food" ? "cookies" : name === "style_snippet" ? "ink" : null),
+      getUser: () => ({ id: target.user_disc_id, displayName: "Juno" }),
+      getMember: () => null,
+    });
+    Object.assign(interaction, {
+      appPermissions: { has: (permission: bigint) => permission === PermissionFlagsBits.AttachFiles },
+    });
+    track(spyOn(personaRepository, "loadState").mockResolvedValue(createPersonaFixture()));
+    track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(target));
+    track(
+      spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([
+        { name: "Ink", purpose: "Sketches", prompt: "blue hatching" },
+      ]),
+    );
+    const illustrate = track(spyOn(illustrations, "illustrateInteraction"));
+    const record = track(spyOn(conditioningMemoryRepository, "recordEvent").mockResolvedValue(null));
+    const chat = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));
+    const usage = track(spyOn(generatedImages, "recordGeneratedImage").mockResolvedValue(undefined));
+    const generate = track(
+      spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({
+        buffer: Buffer.from("drawing"),
+        filename: "art.png",
+        source: { provider: "google", model: "illustrator" },
+        prompt: "cookies",
+        metricKey: "illustrator",
+        referencedIdentities: [],
+      }),
+    );
+    await executeFeed(client, interaction, actor, "en-US");
+    expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+    expect(illustrate.mock.calls[0][1].styleSnippet).toBe("Ink");
+    const [request, context] = generate.mock.calls[0];
+    expect(request).not.toHaveProperty("model");
+    expect(context.userId).toBe(interaction.user.id);
+    expect(context.internalUserId).toBe(actor.user_id);
+    const post = (webhook.send.mock.calls[0] as unknown[])[0] as ConditioningPost;
+    expect(post.embeds[0].data.image?.url).toBe("attachment://art.png");
+    expect(post.files?.[0].name).toBe("art.png");
+    expect(post.components).toBeUndefined();
+    expect(usage.mock.calls[0][1]).toBe("illustration");
+    expect(record).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
+  });
+
   it("posts through a deleted single-use webhook credited to the invoker and anchors the turn to it", async () => {
     stubWorkspace([MAIN, ALTER]);
     const chatSpy = track(spyOn(tomoriChatModule, "tomoriChat").mockResolvedValue("run"));

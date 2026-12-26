@@ -13,8 +13,8 @@ async function getLoadedCommandData() {
   return commandDataCache;
 }
 
-const PUNISH_ACTIONS = ["bite", "bonk", "pinch", "spank", "squeeze"];
-const REWARD_ACTIONS = ["feed", "headpat", "hug", "kiss", "tickle"];
+const PUNISH_ACTIONS = ["bite", "bonk", "jail", "pinch", "spank", "squeeze"];
+const REWARD_ACTIONS = ["feed", "headpat", "hug", "kiss", "pardon", "tickle"];
 
 describe("commandLoader autocomplete registration", () => {
   it("registers an autocomplete handler for every conditioning action", async () => {

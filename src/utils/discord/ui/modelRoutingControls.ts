@@ -4,6 +4,7 @@ import {
   type SelectMenuComponentOptionData,
   type StringSelectMenuComponentData,
 } from "discord.js";
+import type { LlmRow } from "@/types/db/schema";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { localizer } from "@/utils/text/localizer";
@@ -85,6 +86,13 @@ export interface ModelRoutingControlInput {
   directProviderLimit?: number;
   encodeProviderValue?(provider: string): string;
   disabled: boolean;
+}
+
+export function formatModelOverrideModelSummary(model: Pick<LlmRow, "llm_provider" | "llm_codename">): string {
+  return safeSelectOptionText(
+    formatModelSelectionLabel(model.llm_codename, getProviderDisplayName(model.llm_provider), ""),
+    100,
+  );
 }
 
 export function formatModelSelectionLabel(

@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `面板已过期`,
       unavailable_heading: `不可用`,
+      modal_timeout_detail: "我没能及时加载表单。请重试。",
       empty_heading: `暂无内容`,
       no_changes_heading: `无变更`,
       limit_heading: `已达上限`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `已隐藏另外 {count} 个字符。按下 {action} 查看剩余内容。`,
     },
     pagination: {
+      range: "{first}-{last}",
       page_info: `第 {current} 页，共 {total} 页`,
       previous: `← 上一页`,
       next: `下一页 →`,
@@ -192,6 +194,10 @@ export default {
     expand_task_button: `查看完整提醒`,
     expand_task_title: `完整提醒内容`,
     reminder_triggered_title: `🟡 提醒已触发（发送失败）`,
+    reminder_jail_title: "提醒",
+    reminder_jail_description: "设置这条提醒的人格正在关禁闭，所以我自动发出了这条提醒。",
+    task_jail_title: "已跳过定时任务",
+    task_jail_description: "你指定的人格正在关禁闭，没能执行这次定时任务。",
     task_triggered_title: `🟡 定时任务已触发（发送失败）`,
     triggered_description: `**提醒 ID：** \`{reminder_id}\`\n**原始内容：**`,
     triggered_footer_one_time: `生成一直失败，所以这里原样显示提醒内容。这个一次性提醒已经完成并被删除。`,

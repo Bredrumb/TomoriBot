@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `Panel desactualizado`,
       unavailable_heading: `No disponible`,
+      modal_timeout_detail: `No pude cargar el formulario a tiempo. Inténtalo de nuevo.`,
       empty_heading: `Nada por aquí`,
       no_changes_heading: `Sin cambios`,
       limit_heading: `Límite alcanzado`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `{count} caracteres más ocultos. Presiona {action} para ver el resto.`,
     },
     pagination: {
+      range: `{first}-{last}`,
       page_info: `Página {current} de {total}`,
       previous: `← Anterior`,
       next: `Siguiente →`,
@@ -191,6 +193,11 @@ export default {
     expand_task_button: `Mostrar tarea completa`,
     expand_task_title: `Contenido completo de la tarea`,
     reminder_triggered_title: `🟡 Recordatorio activado (entrega fallida)`,
+    reminder_jail_title: "Recordatorio",
+    reminder_jail_description:
+      "La persona que programó este recordatorio está en la cárcel, así que te lo envío automáticamente.",
+    task_jail_title: "Tarea omitida",
+    task_jail_description: "La persona con la que programaste esta tarea está en la cárcel y no pudo ejecutarla.",
     task_triggered_title: `🟡 Tarea activada (entrega fallida)`,
     triggered_description: `**ID de elemento programado:** \`{reminder_id}\`\n**Contenido original:**`,
     triggered_footer_one_time: `La generación falló continuamente, por lo que el contenido programado se muestra sin cambios. Esta programación única está completa y ha sido eliminada.`,

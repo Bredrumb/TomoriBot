@@ -6,6 +6,17 @@ sidebar:
 
 TomoriBot puede generar imágenes a partir de una descripción o editando una imagen de referencia. Pregúntale en el chat o usa `/generate image`. Para la generación manual con [NovelAI](/features/integrations/novelai/#image-generation), usa `/novelai generate image`.
 
+:::tip
+Si TomoriBot no genera la imagen que le pides en el chat, prueba `Escribir mi propia idea` en
+`/generate image`. Esta opción llama directamente al modelo de imagen, incluso si el modelo
+de chat no puede usar herramientas.
+:::
+
+Con `Dibujar lo que está pasando ahora`, usa `persona` para elegir quién planifica y publica
+la imagen. Si dejas el campo en blanco, la publica la persona principal. Si no puedes usarla
+en este canal, TomoriBot elige la primera persona disponible. La opción `Escribir mi propia idea`
+ignora `persona`.
+
 ## Qué puede hacer
 
 - **Texto a imagen**: genera una imagen a partir de una descripción.
@@ -36,13 +47,35 @@ Cada fuente de etiqueta se puede editar en su lugar con un modal precargado:
 - **`/personal config`**: tus propias etiquetas de apariencia, que se aplican cada vez que una generación de imágenes hace referencia a ti. Te sigue en todos los servidores (consulta [Personalización](/es-419/features/knowledge/personalization/)).
 - **`/config` > `Modelos` > `Valores de imagen`**: use `Editar positivo` y `Editar negativo` para configurar etiquetas predeterminadas agregadas o alejadas de cada generación. Las etiquetas negativas solo se aplican cuando el backend admite mensajes negativos. Al enviar un cuadro vacío se restablecen los valores predeterminados integrados.
 
+Por defecto, TomoriBot intenta ilustrar los gestos juguetones del chat y de `/reward` y `/punish`.
+Para omitir la imagen, elige `false` en `generate_image` al ejecutar el comando. Esto también
+se aplica si una persona te devuelve el gesto. Cada intercambio incluye como máximo una imagen.
+Si el primer gesto no tiene imagen y dejaste activada la opción, la primera respuesta puede
+agregar una. Cada comando nuevo inicia otro intercambio.
+
+- Abre `/providers` o `/personal providers` y elige `Cambiar modelo de imagen predeterminado`.
+  Con `Automático`, TomoriBot usa el modelo de texto a imagen que hayas activado más recientemente.
+- En `/config` > `Modelos` > `Valores de imagen`, elige `Cambiar fragmento de estilo predeterminado`.
+  Para usar otro estilo en un solo gesto, búscalo por nombre o propósito en `style_snippet`.
+
+Estos ajustes solo se aplican a los gestos. Cada imagen generada con la clave del servidor
+consume una unidad de tu cuota de imágenes.
+
+Si no tienes etiquetas de apariencia ni una imagen de referencia válida, TomoriBot puede
+enviar tu avatar de Discord al proveedor de imágenes. Para evitarlo, elige el nivel de
+privacidad `Completo`.
+
 ## Fragmentos de estilo
 <!-- anchor: style-snippets -->
 
-Pide un estilo guardado por su nombre. Por ejemplo, «Dibuja una estación tranquila con el estilo
-Tarde de lluvia». TomoriBot también puede elegir un estilo según su descripción. Usa un solo
-fragmento por imagen y lo agrega a las etiquetas positivas predeterminadas del servidor. Esto
-funciona tanto en el chat como en la generación automática de imágenes.
+En ambos modos de `/generate image`, usa `style_snippet` para buscar estilos guardados por nombre
+o propósito. Elige uno y describe la escena. Con `Escribir mi propia idea`, TomoriBot aplica el
+fragmento directamente a tu prompt.
+
+En el chat puedes pedirle «Dibuja una estación tranquila con el estilo Tarde de lluvia».
+TomoriBot también puede elegir un estilo según su descripción en el chat o si dejas
+`style_snippet` en blanco en el modo automático. En ambos casos, agrega el fragmento a las
+etiquetas positivas predeterminadas del servidor.
 
 Los administradores del servidor pueden guardar hasta 24 estilos en `/config` > `Modelos` >
 `Valores de imagen`. Cualquier miembro del servidor puede usarlos. Los nombres conservan las

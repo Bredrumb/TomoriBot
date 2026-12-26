@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**47**。可执行的斜杠指令：**97**。
+顶层指令组：**47**。可执行的斜杠指令：**99**。
 
 ## `/booru`
 
@@ -181,14 +181,6 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/memories` | 查看和管理服务器记忆、文档、世界书和短期记忆。 |
 
-## `/model`
-
-管理这个服务器的默认 AI 模型。
-
-| 指令 | 摘要 |
-|---|---|
-| `/model override remove` | 移除频道和人格的模型覆盖。 |
-
 ## `/moderation`
 
 管理成员权限、黑名单和生成配额。
@@ -232,6 +224,14 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/nuke` | 彻底清空所有服务器数据。之后需要重新运行 /setup。 |
 
+## `/overrides`
+
+查找并移除这个服务器的频道和人格覆盖设置。
+
+| 指令 | 摘要 |
+|---|---|
+| `/overrides` | 查找并移除这个服务器的频道和人格覆盖设置。 |
+
 ## `/persona`
 
 管理人格预设集
@@ -255,7 +255,7 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | `/personal language` | 选择 TomoriBot 与你对话时使用的语言。 |
 | `/personal memories` | 管理你的个人长期记忆和短期对话上下文。 |
 | `/personal message-proxy` | 为你的账号选择支持的消息代理服务。 |
-| `/personal nuke` | 抹除 TomoriBot 在所有服务器里存着的关于你的一切。 |
+| `/personal nuke` | 抹除你在所有服务器的个人数据和私信配置（人格、记忆、文档、提示词和密钥）。 |
 | `/personal providers` | 管理你的个人提供方凭据、端点和模型目录。 |
 
 ## `/ping`
@@ -282,6 +282,7 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/punish bite` | 俏皮地咬我一口！ |
 | `/punish bonk` | 敲我的头一下！ |
+| `/punish jail` | 来场模拟逮捕！服务器管理员还可以设置时长，暂时禁止人格发言。 |
 | `/punish pinch` | 捏我一下！ |
 | `/punish spank` | 俏皮地打我一下！ |
 | `/punish squeeze` | 捏捏我！ |
@@ -330,6 +331,7 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | `/reward headpat` | 摸摸我的头！ |
 | `/reward hug` | 抱抱我！ |
 | `/reward kiss` | 亲我一下！ |
+| `/reward pardon` | 假装赦免一名成员。服务器管理员还可以提前把人格从小黑屋里放出来。 |
 | `/reward tickle` | 挠我痒痒！ |
 
 ## `/roll`

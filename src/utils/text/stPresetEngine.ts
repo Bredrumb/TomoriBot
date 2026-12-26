@@ -3,7 +3,7 @@
 
 import type { StPresetNodeRow } from "@/types/db/schema";
 import { log } from "@/utils/misc/logger";
-import { formatDateWithOffset, formatTimeWithOffset } from "@/utils/text/timezoneHelper";
+import { formatDateWithOffset, formatIsoTimeWithOffset, formatTimeWithOffset } from "@/utils/text/timezoneHelper";
 import { flattenConditionals, renderStConditionals } from "@/utils/tools/promptConditionals";
 
 export interface MacroContext {
@@ -196,12 +196,11 @@ const RUNTIME_MACRO_REGEX = /\{\{(time|date|weekday|isotime|isodate|model|provid
 const CLOCK_ONLY: Intl.DateTimeFormatOptions = { year: undefined, month: undefined, day: undefined };
 
 function formatTemporalMacro(name: string, nowMs: number, offsetHours: number): string {
-  const shiftedIso = new Date(nowMs + offsetHours * MILLISECONDS_PER_HOUR).toISOString();
   switch (name) {
     case "isodate":
-      return shiftedIso.slice(0, 10);
+      return new Date(nowMs + offsetHours * MILLISECONDS_PER_HOUR).toISOString().slice(0, 10);
     case "isotime":
-      return shiftedIso.slice(11, 16);
+      return formatIsoTimeWithOffset(nowMs, offsetHours);
     case "date":
       return formatDateWithOffset(nowMs, offsetHours);
     case "weekday":

@@ -487,6 +487,23 @@ export function isSharedPresetAssetReference(reference?: string | null): boolean
   return false;
 }
 
+// Personas can point at another persona's image or at Discord's CDN, so only the upload location proves the owner.
+export function isPersonaImageOwnedByServer(
+  reference: string,
+  serverDiscId: string,
+  config: AvatarStorageConfig | null = getAvatarStorageConfig(),
+): boolean {
+  const target = reference.trim();
+  if (/^https?:\/\//i.test(target)) {
+    if (!config) return false;
+    const ownerPrefix = `${config.prefix}/servers/${serverDiscId}/personas/`;
+    return extractKeyFromAvatarUrl(config, target)?.startsWith(ownerPrefix) ?? false;
+  }
+
+  const ownerDirectory = path.join(LOCAL_AVATAR_BASE_DIR, "servers", serverDiscId, "personas") + path.sep;
+  return resolveLocalAvatarPath(target)?.startsWith(ownerDirectory) ?? false;
+}
+
 export async function deletePersonaAvatarFromStorage(reference: string): Promise<boolean> {
   const target = reference.trim();
   if (!target) {

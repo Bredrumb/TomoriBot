@@ -26,6 +26,26 @@ const imageOptions = {
   imageParams: resolveNaiImageParams(createPersona().config),
 };
 
+test.each([
+  ["nai-diffusion-5-full", "landscape", 768, 512, true],
+  ["nai-diffusion-4-5-curated", "square", 640, 640, true],
+  ["nai-diffusion-5-full", "landscape", 1216, 832, false],
+  ["nai-diffusion-4-5-curated", "square", 1024, 1024, false],
+  ["nai-diffusion-3-furry", "landscape", 1216, 832, true],
+] as const)("requests %s %s at %d x %d", async (model, orientation, width, height, playfulInteraction) => {
+  const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } })
+    .png()
+    .toBuffer();
+  const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(await zipResponse({ "image.png": png }));
+  try {
+    await generateNovelAiImage({ ...imageOptions, model, orientation, playfulInteraction });
+    const { parameters } = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    expect(parameters).toMatchObject({ width, height });
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
 test("encodes each V5 reference role alongside the corresponding image and keeps character layout separate", async () => {
   const roles = ["character", "outfit", "style", "character_style"] as const;
   const references = await Promise.all(

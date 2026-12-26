@@ -12,6 +12,7 @@ import type { TomoriState, UserRow } from "../../types/db/schema";
 import { personaRepository } from "@/utils/db/repositories";
 import { deletePersonaAvatarFromStorage } from "../../utils/storage/avatarStorage";
 import { respondWithPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
+import { getVoiceSession, stopVoiceSession } from "@/utils/voice/voiceSession";
 import { parsePersonaOptionId } from "@/utils/persona/personaOptionValue";
 
 function isDuplicateTaggedName(name: string): boolean {
@@ -119,6 +120,9 @@ export async function execute(
       });
       return;
     }
+
+    const session = getVoiceSession(interaction.guild.id);
+    if (session?.personaId === personaId) stopVoiceSession(interaction.guild.id, session);
 
     if (personaToRemove.webhook_avatar_url) {
       await deletePersonaAvatarFromStorage(personaToRemove.webhook_avatar_url);

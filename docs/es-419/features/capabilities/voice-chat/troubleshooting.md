@@ -27,12 +27,12 @@ para los moderadores.
   `/config` > `Comportamiento` >
   [Acceso a la activación](/features/setup-administration/server-moderation/#trigger-access). Si
   el servidor limita los canales, la lista debe incluir el canal de voz aunque ejecutes
-  `/voice join` desde un canal de texto permitido. Si la persona principal tiene su propia
+  `/voice join` desde un canal de texto permitido. Si la persona elegida tiene su propia
   lista en `Personas`, agrega el canal de voz ahí también. Si el servidor limita los roles,
   necesitas tener uno de los permitidos. Los límites siguen vigentes aunque actives `Responder siempre`.
 - **Solo tu cuenta está bloqueada.** Pídele a un administrador del servidor que revise en
   `/moderation` > `Lista negra de usuarios` si tu cuenta está en la lista negra del servidor o
-  si la persona principal te silenció o bloqueó.
+  si la persona a la que quieres llamar te silenció o bloqueó.
 - **La privacidad bloquea la llamada.** Todos los participantes deben elegir `Parcial` o
   `Ninguno` en `/personal config` > `Privacidad`. Quienes prefieran conservar el nivel
   `Completo` pueden salir del canal de voz antes de que comience la llamada.

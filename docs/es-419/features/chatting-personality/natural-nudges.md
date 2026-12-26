@@ -52,11 +52,14 @@ Las intervenciones espontáneas esperan hasta que un canal haya estado en silenc
 
 Abre `/nudge-studio` (requiere `Administrar servidor`) para explorar cada categoría. El punto de color muestra si una intervención está activada, si le falta un requisito o si está desactivada. Cada fila termina con su origen: `Integrada`, `Personalizada del servidor` o `Para <persona>` en caso de pertenecer a una persona. Las categorías con más de 12 filas continúan en páginas siguientes.
 
-`Alternar disponibilidad...` elige qué personas pueden usar una intervención:
+Usa `Cambiar disponibilidad...` para elegir qué personas pueden usar una intervención integrada
+o personalizada del servidor. Si tienes más de 50 personas, elige un rango de nombres. Cada
+página muestra hasta 50 personas. Al guardar, solo cambia el acceso de las personas de esa
+página. Para cambiar de página sin guardar, cierra la lista de casillas.
 
-- **Todas marcadas:** cualquier persona en el canal puede usarla, incluidas las que añadas más adelante.
-- **Algunas marcadas:** solo esas personas pueden usarla. Las personas nuevas quedan fuera hasta que las marques.
-- **Ninguna marcada:** la intervención queda desactivada.
+Solo las personas marcadas pueden usar la intervención. Si marcas a todas las personas de todas
+las páginas, las que agregues después también podrán usarla. La intervención se desactiva
+cuando desmarcas a la última persona del servidor.
 
 Una intervención que pertenece a una persona tiene una sola casilla de verificación, `Disponible para <persona>`, ya que solo su dueña puede usarla. Desmarcarla la desactiva sin eliminarla.
 

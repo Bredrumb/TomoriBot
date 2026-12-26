@@ -18,7 +18,11 @@ Los grupos de todo el servidor se restablecen automáticamente en un intervalo c
 
 Qué cuenta:
 
-- **Texto** cuenta respuestas, no costo. Cada mensaje que el bot responde consume una unidad, sin importar cuántos pasos de herramientas tome la respuesta, incluso si no envía texto o alguien la detiene con `/kill` una vez que el modelo comenzó a responder. Si la solicitud al modelo falla por completo o se detiene antes de que el modelo responda, la unidad se reembolsa. Cada ejecución de una tarea programada de un miembro consume una de las unidades de ese miembro.
+- **Texto** consume una unidad por cada mensaje que el bot responde, sin importar el costo ni
+  cuántas veces use herramientas. Cuenta incluso si no envía texto o si alguien lo detiene con
+  `/kill` después de que el modelo empieza a responder. Si la solicitud al modelo falla por completo
+  o se detiene antes de que responda, se devuelve la unidad. Cada ejecución de una tarea programada
+  consume una unidad del miembro que la programó.
 - **Imágenes y videos** consumen una unidad en cuanto el proveedor acepta la solicitud, incluso si el resultado se detiene o es demasiado grande para publicarse, porque el proveedor igual lo cobra.
 
 ## BYOK de usuario (trae tu propia clave)
@@ -39,7 +43,8 @@ También puede iniciar un servidor sin un proveedor de texto del lado del servid
 Abre `/config` > `Comportamiento` > `Acceso a la activación` para elegir quién puede activar a TomoriBot y en dónde.
 
 - **Canales** limita las respuestas a los canales que elijas. También puedes reemplazar el enfriamiento del servidor para cada canal.
-- **Personas** limita una persona específica a los canales seleccionados. Esos canales también deben estar permitidos por el servidor.
+- **Personas** limita una persona a los canales de texto o de voz que elijas. Incluye cada canal
+  de voz donde los miembros puedan llamar a esa persona. El servidor también debe permitir esos canales.
 - **Roles** permite que los miembros con cualquiera de los roles seleccionados activen respuestas.
 
 Una lista vacía no agrega ninguna restricción. Si solo permites `#chat` y el rol `Readers`, los miembros necesitan ese rol y deben estar en `#chat`. Una persona limitada a `#games` no puede responder hasta que ambas listas compartan un canal.

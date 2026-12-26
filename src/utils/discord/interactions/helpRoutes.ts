@@ -9,6 +9,7 @@ import {
   resolveHelpSelection,
 } from "@/utils/discord/ui/helpDashboard";
 import { deliverGuardedPanel } from "@/utils/discord/interactions/panelController";
+import { restorePanelSelect } from "@/utils/discord/ui/panel";
 
 function resolveLocale(locale?: string | null, guildLocale?: string | null): string {
   return locale ?? guildLocale ?? "en-US";
@@ -87,6 +88,7 @@ export const helpInteractionRoute: GlobalInteractionRoute = {
         throw new Error(`Invalid help provider selection: ${providerId ?? "missing"}`);
       }
       await interaction.showModal(buildProviderGuideModal(locale, providerId));
+      await restorePanelSelect(interaction);
       return;
     }
 

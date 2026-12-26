@@ -17,7 +17,7 @@ three layers:
 2. `src/utils/text/presetContextBuilder.ts`: decomposes native context blocks into tagged buckets and
    rebuilds the prompt according to the preset's declared node sequence.
 3. `src/utils/text/stPresetEngine.ts`: expands variables and content macros. Reassembly then uses
-   `toolPromptMacroResolver` for capability and tool conditionals, followed by mention conversion.
+   `toolPromptMacroResolver` for capability, tool, and time conditions, followed by mention conversion.
 
 ```mermaid
 flowchart TD
@@ -117,8 +117,8 @@ declarations from their kept text in source order. Conditions see only declarati
 including earlier declarations in the same node. The selected text is saved: evaluating it again
 against the final variable map could select a different branch from the one whose declarations ran.
 
-TomoriBot capability and tool blocks are re-emitted for the later async pass. Their branches keep
-the existing variable-collection behavior because tool availability is not evaluated in this pass.
+The engine preserves TomoriBot `{{if ...}}` blocks for reassembly, so both branches can set variables
+even when a time range excludes one branch from the final prompt.
 
 ### Pass 2: Value expansion
 
@@ -127,7 +127,7 @@ random choices, dice rolls, compatibility placeholders, and trimming. Expanding 
 description or personality in body text suppresses its native marker. Testing one in a condition
 does not suppress that marker.
 
-Reassembly then calls `toolPromptMacroResolver.expand` to select capability and tool branches and
+Reassembly then calls `toolPromptMacroResolver.expand` to select TomoriBot branches and
 expand tool names. `convertMentions` runs last for identity placeholders (`user`, `char`, and `bot`).
 These passes operate on custom preset nodes; lorebook entries keep their identity-only conversion.
 
@@ -144,11 +144,9 @@ malformed blocks and inspect macros in both branches and conditions.
 
 ### Runtime values and ceilings
 
-`context/builder.ts` captures one clock reading per preset build and passes it with the configured
-model, provider, and server UTC offset. All five temporal macros use that reading and offset, and
-resolve empty when time awareness is off. They use English display formats; ISO forms use
-`YYYY-MM-DD` and `HH:mm`. The [macro catalog](/features/prompt-macros/#sillytavern-preset-macros)
-lists the author-facing values and prompt-cache placement advice.
+`context/builder.ts` shares one clock reading and server UTC offset across native prompts,
+preset time conditions, and the five [date and time macros](/features/prompt-macros/#sillytavern-preset-macros).
+With time awareness off, the macros expand to empty text and time conditions take the false branch.
 
 `model` reports the configured codename, so randomizer picks and provider fallback models are not
 reflected. Supporting an effective model requires threading the resolved request model through
@@ -179,9 +177,6 @@ TomoriBot adapts SillyTavern presets to its architecture:
 
 - **Single-character focus:** Contexts model one active persona per turn. Multi-character group RP
   macros (`{{group}}`) are unsupported.
-- **Dynamic knowledge retrieval:** `worldInfoBefore` and `worldInfoAfter` carry activated lorebook
-  entries and retrieved document chunks. Keyword activation runs in native assembly, so the buckets
-  hold only the entries that activated this turn.
 - **Regex post-processing:** SillyTavern output regex scripts are unsupported; provider responses
   stream directly to Discord without regex transforms.
 - **HTML tags:** Discord does not render HTML markup. Preset nodes containing HTML tags raise a
@@ -197,7 +192,7 @@ TomoriBot adapts SillyTavern presets to its architecture:
 - `src/modules/lorebooks/runtime/contextItems.ts`: Activated lore blocks and identity conversion.
 - `src/utils/text/stPresetEngine.ts`: `resolvePresetMacros` for branch selection, variables, and value expansion.
 - `src/utils/tools/promptConditionals.ts`: the shared tree and `renderStConditionals`.
-- `src/utils/tools/toolPromptMacros.ts`: capability and tool evaluation.
+- `src/utils/tools/toolPromptMacros.ts`: capability, tool, and time evaluation.
 - `src/utils/db/repositories/PresetRepository.ts`: preset persistence and post-write invalidation.
 - `src/utils/stPreset/stPresetOperations.ts`: Domain operations and database mutations.
 - `src/utils/stPreset/stPresetImportParser.ts`: SillyTavern JSON validation and node extraction.

@@ -1,10 +1,34 @@
 export default {
   reward: {
+    pardon: {
+      description: "遊びでメンバーに恩赦を与えます。サーバー管理者は刑期の途中でペルソナを釈放できます。",
+      persona_description: "牢屋にいるペルソナから釈放する相手を選んでください。",
+      user_description: "遊びで恩赦を与えるメンバーを選んでください。権限は変わりません。",
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
+      reason_description: "どうして許してくれるの？",
+      embed_title: "🔓 やっと自由だ！",
+      embed_title_playful: "🗝️ いい子にしてたから釈放！",
+      embed_title_extra: "📜 恩赦が出たよ！",
+      embed_description: "{user}は{bot}を牢屋から出しました。",
+      embed_description_with_reason: "{user}は{bot}を牢屋から出しました：*{reason}*",
+      ignored_description: "{bot}は鍵に目もくれず、また鉄格子の本数を数え始めました。",
+      history_label: "恩赦",
+      history_label_plural: "恩赦",
+      free_title: "すでに自由の身です",
+      free_description: "{bot}は牢屋にいません。",
+    },
     description: `私へのご褒美インタラクション。`,
     headpat: {
       description: `ヘッドパットして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしてご褒美をくれるの？`,
       embed_title: `🫳 ヘッドパット・タイム！`,
       embed_title_playful: `🫳 よしよし！`,
@@ -21,6 +45,10 @@ export default {
       description: `ハグして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしてご褒美をくれるの？`,
       embed_title: `🤗 ハグ・タイム！`,
       embed_title_playful: `🤗 ぎゅーっ！`,
@@ -37,6 +65,10 @@ export default {
       description: `キスして応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしてご褒美をくれるの？`,
       embed_title: `💋 キス・タイム！`,
       embed_title_playful: `💋 ちゅっ！`,
@@ -53,6 +85,10 @@ export default {
       description: `くすぐって応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしてご褒美をくれるの？`,
       embed_title: `🤭 くすぐり・タイム！`,
       embed_title_playful: `🤭 くすぐったい！`,
@@ -67,6 +103,10 @@ export default {
       description: `美味しいものを食べさせて応答をトリガーします。`,
       persona_description: `対象のペルソナを選択してください。`,
       user_description: `遊びの埋め込みを送るユーザーを選択します。記憶の保存やAIの返信はありません。`,
+      generate_image_description:
+        "デフォルトではあなたの画像生成クォータを使って画像を生成します。falseを選ぶとテキストのみになります。",
+      style_snippet_description:
+        "この画像だけデフォルトのスタイルを変更できます。保存済みのスタイルを名前や用途で検索してください。",
       reason_description: `どうしてご褒美をくれるの？`,
       food_description: `何を食べさせますか？`,
       embed_title: `🍴 スナック・タイム！`,

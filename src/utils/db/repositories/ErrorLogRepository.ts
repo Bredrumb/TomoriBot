@@ -87,12 +87,15 @@ export class ErrorLogRepository {
     // Called through a local so `this` stays undefined at the call site, matching a bare `sql`.
     const run = this.executor;
     try {
+      // A deleted user, persona or server becomes NULL here because its dead ID would reject the whole row.
       await run`
         INSERT INTO error_logs (
           persona_id, user_id, server_id,
           error_type, error_message, stack_trace, error_metadata
         ) VALUES (
-          ${payload.persona_id}, ${payload.user_id}, ${payload.server_id},
+          (SELECT persona_id FROM personas WHERE persona_id = ${payload.persona_id}),
+          (SELECT user_id FROM users WHERE user_id = ${payload.user_id}),
+          (SELECT server_id FROM servers WHERE server_id = ${payload.server_id}),
           ${payload.error_type}, ${payload.error_message}, ${payload.stack_trace},
           ${payload.error_metadata}
         )

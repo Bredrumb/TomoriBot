@@ -9,8 +9,8 @@ export default {
       description: `Manage your personal provider credentials, endpoints, and model catalogs.`,
     },
     nuke: {
-      description: `Erase everything TomoriBot stores about you, in every server.`,
-      confirmation_description: `Confirm you want to permanently erase your personal data. This cannot be undone.`,
+      description: `Erase your data in every server and your DM setup (personas, memories, documents, prompts, keys).`,
+      confirmation_description: `Confirm erasing your data and DM setup. This cannot be undone. You need /setup to chat in DMs again.`,
       confirmation_choice_yes: `Yes, erase my data`,
       confirmation_choice_no: `No, cancel`,
       cancelled_title: `Erasure Cancelled`,
@@ -19,6 +19,8 @@ export default {
       no_data_description: `TomoriBot has no stored record for you.`,
       success_title: `Personal Data Erased`,
       success_description: `Erased in every server: personal memories, your personalization settings and naming preferences, spotlights, your saved provider keys, personal endpoints and registered models, your usage statistics, and **{reminders_deleted}** reminder(s) you created or that were set for you.
+
+If you had set up TomoriBot in your DMs, that setup is gone too, including its personas, memories, documents, prompts and saved keys. Run \`/setup\` to chat in your DMs again.
 
 Persona conditioning you contributed through \`/reward\` and \`/punish\` was also removed, so affected personas may behave differently for everyone in those servers.
 

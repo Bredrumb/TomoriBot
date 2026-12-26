@@ -34,6 +34,11 @@ export default {
       live_notice_server: `Gemini LiveはサーバーのGoogleキーを使っています。`,
       minimal_option: `最小（高速ですがツールは使えません）`,
       channel_description: `参加先のボイスチャンネル（省略すると現在のチャンネル）`,
+      persona_description: "この通話で話すペルソナを選択（省略するとメインペルソナ）",
+      invalid_persona: "`/voice join`の候補からペルソナを選ぶか、名前を省略せずに入力してください。",
+      persona_change: "別のペルソナを選ぶ前に、`/voice leave`で通話を終了してください。",
+      alter_joined:
+        "{room}で**{persona}**として話しています。Discordのボイスチャンネルにはメインペルソナの名前とアバターが表示されます。",
       diagnostics_description: `ボットの退出時に音声遅延レポートを投稿`,
       stay_description: "全員が退出しても接続を維持（デフォルトまたは最小）",
       nudges_description: "会話が途切れたときに私から話題を出す（デフォルトと最小では初期設定で有効）",
@@ -58,6 +63,7 @@ export default {
       caller_privacy:
         "プライバシーが「完全」です。ボイスチャットを使うには `/personal config` >「プライバシー」で「部分的」か「なし」を選んでください。",
       persona_missing: `/configでメインペルソナを設定してください。`,
+      persona_jailed: "このペルソナは牢屋にいます。別のペルソナを選ぶか、釈放されるまでお待ちください。",
       permission_disabled: `サーバー管理者に/config の「プラグイン」>「利用可能なツール」でボイスメッセージとボイスチャットを有効にするよう依頼してください。`,
       room_restricted: "このボイスチャンネルに参加できません。サーバー管理者に権限の確認を依頼してください。",
       access_unavailable: "サーバーでの権限を確認できませんでした。少し待ってから `/voice join` をやり直してください。",
@@ -68,11 +74,11 @@ export default {
       channel_and_role_restricted:
         "サーバー管理者に `/config` >「動作」>「トリガーの制限」でこのボイスチャンネルとあなたのロールのいずれかを許可してもらってください。",
       persona_restricted:
-        "サーバー管理者に `/config` >「動作」>「トリガーの制限」>「ペルソナ」でメインペルソナのリストにこのボイスチャンネルを追加してもらってください。",
+        "サーバー管理者に `/config` >「動作」>「トリガーの制限」>「ペルソナ」で選択したペルソナのリストにこのボイスチャンネルを追加してもらってください。",
       caller_blacklisted:
         "このサーバーのブラックリストに登録されています。サーバー管理者に `/moderation` >「ユーザーブラックリスト」>「サーバーブラックリスト」の確認を依頼してください。",
       persona_blocked:
-        "ミュートまたはブロックによりメインペルソナと通話できません。サーバー管理者に `/moderation` >「ユーザーブラックリスト」>「ペルソナのユーザーブロック」の確認を依頼してください。",
+        "ミュートまたはブロックにより、このペルソナと通話できません。サーバー管理者に `/moderation` >「ユーザーブラックリスト」>「ペルソナのユーザーブロック」の確認を依頼してください。",
       text_model: `/configの「モデル」>「モデルの切り替え」または/personal configの「モデル」で応答モデルを選択してください。/configの「ペルソナ」>「上書き設定」でモデルの上書き設定も確認してください。`,
       text_key: `/providersまたは/personal providersで応答モデルの認証情報を追加してください。このサーバーで個人プロバイダーが必要な場合は、自分のプロバイダーを使用してください。`,
       stt_model: `/config の「モデル」>「モデルの切り替え」または/personal config の「モデル」で音声認識モデルを選択してください。`,
@@ -80,7 +86,7 @@ export default {
       speech_model: `/config の「モデル」>「モデルの切り替え」または/personal config の「モデル」でボイスデザインまたはボイスクローンのモデルを選択してください。`,
       speech_key: `/providersまたは/personal providersで音声モデルの認証情報を追加してください。`,
       speech_voice:
-        "`/config`の「ペルソナ」>「音声」で、声の説明、参照サンプル、名前付きの音声のうち、対応するものをメインペルソナに設定して保存してください。",
+        "`/config`の「ペルソナ」>「音声」で、声の説明、参照サンプル、名前付きの音声のうち、対応するものをこのペルソナに設定して保存してください。",
       speech_reference_transcript: `ローカルのFish S2 Proには参照クリップの文字起こしが必要です。/config の「モデル」>「TTSパラメーターと音声」で「参照書き起こし」を入力してサンプルをアップロードし、「ペルソナ」>「音声」で割り当ててください。`,
       text_endpoint: `/providersまたは/personal providersで、私が応答エンドポイントに接続できるか確認してください。`,
       stt_endpoint: `/providersで、私が音声認識エンドポイントに接続できるか確認してください。`,
@@ -207,7 +213,7 @@ export default {
         cancelled: `配信をキャンセル`,
         timeout: `配信がタイムアウト`,
         room_unavailable: `通話を利用できない`,
-        persona_changed: `メインペルソナが変更された`,
+        persona_changed: `通話のペルソナが変更された`,
         room_empty: `リマインダーを聞ける人がいない`,
         recipient_left: `受信者がチャンネルから退出`,
         recipient_deafened: `受信者がスピーカーミュート中`,
@@ -305,9 +311,9 @@ export default {
       text_failed: `応答を生成できませんでした。もう一度試すか、応答プロバイダーを確認してください。`,
       text_quota:
         "応答プロバイダーの使用枠、リクエスト頻度、費用のいずれかの上限に達しました。再び利用できるようになったらお試しください。",
-      speech_setup: `/configまたは/personal configで音声モデルと認証情報を確認してください。メインペルソナには/configで対応する音声を設定する必要があります。`,
+      speech_setup: `/configまたは/personal configで音声モデルと認証情報を確認してください。選択したペルソナには対応する音声を設定する必要があります。`,
       playback_failed: `このボイスチャンネルで音声を再生できませんでした。ここで私が発言できることを確認して、もう一度お試しください。`,
-      speech_failed: `応答を音声で伝えられませんでした。音声プロバイダーとメインペルソナの音声を確認してください。`,
+      speech_failed: `応答を音声で伝えられませんでした。音声プロバイダーと選択したペルソナの音声を確認してください。`,
       speech_quota:
         "音声プロバイダーの使用枠、リクエスト頻度、費用のいずれかの上限に達しました。再び利用できるようになったらお試しください。",
     },

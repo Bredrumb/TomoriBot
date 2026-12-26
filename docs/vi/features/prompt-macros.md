@@ -110,12 +110,39 @@ Tell the user when you cannot save a long-term memory.
 | `{{if tool:<function_name>}}` | Công cụ hoặc nhóm hành động đã lưu của nó khả dụng cho nhà cung cấp và model. |
 | `{{if capability:<name>}}` | Tính năng được nêu tên đang bật. |
 | `{{if tool_family:url_fetch}}` | Trình đọc URL tích hợp hoặc công cụ thay thế từ máy chủ MCP khả dụng. |
+| `{{if time:HH:mm-HH:mm}}` | Giờ hiện tại của máy chủ nằm trong khung giờ hằng ngày đã đặt. |
 
 Thêm dấu `!` vào trước điều kiện, như `{{if !capability:time_awareness}}`, để kiểm tra trạng thái vắng mặt của nó. Mỗi khối dùng tối đa một `{{else}}` và đóng từng khối bằng `{{/if}}`. Có thể lồng khối tới 32 cấp. Dùng các khối lồng nhau khi có nhiều yêu cầu.
 
 Các tên tính năng được hỗ trợ là `tool_use`, `self_teaching`, `personal_memories`, `emoji_usage`, `sticker_usage`, `web_search`, `manage_message`, `thread_creation`, `image_generation`, `video_generation`, `voice_message`, `user_blocking`, `short_term_memory` và `time_awareness`. `tool_use` là sai khi model đang hoạt động không thể gọi công cụ.
 
 Điều kiện công cụ kiểm tra các công cụ khả dụng tại thời điểm lắp ráp prompt, bao gồm các hạn chế từ `Chế độ công cụ có chủ ý`. Các điều kiện đã lưu như `tool:create_long_term_memory` kiểm tra hành động tương ứng của công cụ đã gộp. Dùng `tool:interact_with_recent_message` để kiểm tra khả năng trả lời hoặc phản ứng, và `tool:manage_message` để kiểm tra khả năng ghim, sửa hoặc xóa. Quyền Discord được kiểm tra khi công cụ chạy. Tên tính năng không xác định được đánh giá là sai và tạo ra cảnh báo. TomoriBot lược bỏ các khối sai định dạng và giữ nguyên thẻ điều kiện như đã viết nếu mức lồng vượt quá giới hạn.
+
+### Khung giờ
+
+Preset của Nerine ưu tiên sprite `drunk` vào ban đêm. Để xem toàn bộ khối điều kiện, hãy chọn
+Nerine trong `/config` > `Persona` > `Nâng cao` rồi chọn `Đặt prompt` trong mục `Prompt persona`.
+Bạn có thể chỉnh sửa ví dụ rút gọn dưới đây để dùng cho một persona khác.
+
+```text
+{{if time:23:00-04:00}}
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
+{{/if}}
+```
+
+TomoriBot thêm chỉ dẫn này vào prompt từ 23:00 đến hết 03:59 theo giờ máy chủ.
+Từ 04:00, TomoriBot bỏ qua chỉ dẫn này. Để thêm chỉ dẫn cho ban ngày, hãy chèn
+`{{else}}` trước `{{/if}}`.
+
+Dùng hai mốc giờ khác nhau theo định dạng 24 giờ, từ `00:00` đến `23:59`, ghi đủ cả số 0
+ở đầu. Nếu giờ kết thúc sớm hơn giờ bắt đầu, khung giờ sẽ kéo dài qua nửa đêm.
+Ví dụ, `{{if time:09:30-12:00}}` áp dụng từ 9 giờ 30 sáng đến trước 12 giờ trưa.
+
+Đặt độ lệch UTC cố định của máy chủ trong `/config` > `Hành vi` > `Hành vi chung` > `Đổi múi giờ`.
+Múi giờ cá nhân không ảnh hưởng đến điều kiện này. Nếu bạn tắt `Nhận biết thời gian tốt hơn`
+trong `/config` > `Plugin` > `Bổ sung ngữ cảnh`, cả `time:` và `!time:` đều chuyển sang nhánh
+`{{else}}` hoặc không chèn gì nếu thiếu nhánh đó.
 
 ## Macro preset SillyTavern
 <!-- anchor: sillytavern-preset-macros -->
@@ -141,7 +168,7 @@ Các macro bổ sung này hoạt động bên trong các node preset SillyTavern
 | `{{setvar::key::value}}`, `{{addvar::key::value}}` | Đặt hoặc nối thêm văn bản vào một biến dùng chung qua các node của preset. |
 | `{{getvar::key}}` | Giá trị của biến, hoặc trống nếu chưa đặt. |
 
-`<USER>` và `<BOT>` là các token tương thích phân biệt chữ hoa thường. Năm macro ngày và giờ dùng chung một giá trị đồng hồ và độ lệch UTC cố định của máy chủ. Hãy đổi độ lệch máy chủ khi giờ mùa hè thay đổi. Cả năm macro đều trống khi `Nhận biết thời gian tốt hơn` tắt. Hãy đặt chúng trong các node ở cuối hoặc node tiêm sâu để giữ cho phần văn bản phía trước đủ điều kiện dùng bộ nhớ đệm prompt.
+`<USER>` và `<BOT>` là các token tương thích phân biệt chữ hoa thường. Năm macro ngày và giờ dùng cùng giờ máy chủ với `{{if time:...}}`. Hãy điều chỉnh độ lệch UTC của máy chủ khi bắt đầu hoặc kết thúc giờ mùa hè. Cả năm macro đều trống khi bạn tắt `Nhận biết thời gian tốt hơn`. Hãy đặt chúng trong các node ở cuối hoặc node tiêm sâu để giữ cho phần văn bản phía trước đủ điều kiện dùng bộ nhớ đệm prompt.
 
 ### Điều kiện preset
 <!-- anchor: preset-conditionals -->
@@ -153,10 +180,10 @@ Các macro bổ sung này hoạt động bên trong các node preset SillyTavern
 
 Một tên trần như `description` có nghĩa là `{{description}}`. Bạn có thể đặt trực tiếp macro giá trị vào điều kiện, như `{{#if {{input}}}}`. TomoriBot bỏ qua chữ hoa thường và khoảng trắng xung quanh khi kiểm tra giá trị. Văn bản trống, `false` và `0` là sai. Các macro giá trị không được nhận diện được tính là trống.
 
-Các khối này có thể lồng nhau cùng với [điều kiện công cụ và tính năng](#conditional-prompt-blocks).
+Bạn có thể lồng các khối này với [điều kiện về công cụ, tính năng và thời gian](#conditional-prompt-blocks).
 Đóng `#if` bằng `{{/if}}` và `#unless` bằng `{{/unless}}`. Khối preset chưa đóng sẽ kết thúc ở cuối node của nó. TomoriBot bỏ các thẻ đóng và thẻ `{{else}}` thừa, đồng thời lược bỏ các khối có `{{else}}` thứ hai hoặc thẻ đóng không khớp. Giới hạn 32 cấp cũng áp dụng cho các khối trộn lẫn.
 
-Điều kiện preset nhìn thấy các khai báo biến nằm trước đó theo thứ tự node, kể cả phần nằm trước trong cùng node. Khai báo nằm trong nhánh preset bị bỏ qua không có tác dụng. Một `{{getvar::key}}` nằm ngoài điều kiện thấy giá trị cuối cùng sau khi TomoriBot duyệt qua các node đang bật. Điều kiện công cụ và tính năng chạy sau phần gán biến.
+Điều kiện preset nhìn thấy các khai báo biến nằm trước đó theo thứ tự node, kể cả phần nằm trước trong cùng node. Khai báo nằm trong nhánh preset bị bỏ qua không có tác dụng. Một `{{getvar::key}}` nằm ngoài điều kiện thấy giá trị cuối cùng sau khi TomoriBot duyệt qua các node đang bật. TomoriBot kiểm tra các điều kiện về công cụ, tính năng và thời gian sau khi gán biến.
 
 ## Kiểm tra macro
 

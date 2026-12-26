@@ -1,5 +1,6 @@
 import type { NaiImageReference } from "@/utils/image/naiImageGeneration";
-import { imageStyleNameKey, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
+import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
+import { buildStyledImagePrompt, resolveImageStyleSnippet } from "@/utils/image/imageStyle";
 import { imageQuotaFailure } from "@/utils/image/imageQuotaFailure";
 import {
   imageReferenceLimit,
@@ -24,7 +25,9 @@ import {
   reportProviderUsage,
   type ProviderUsageContext,
 } from "@/utils/provider/providerUsage";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import type { RestrictedDetailModal } from "@/types/discord/embed";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
 import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 
 import { AttachmentBuilder, type Channel } from "discord.js";
@@ -34,7 +37,7 @@ import sharp from "sharp";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 import { resolveAvatarByIdentity, type ResolvedAvatarData } from "@/utils/discord/avatarResolver";
-import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
+import { sendGeneratedImage, type GeneratedToolImage } from "@/utils/discord/generatedImageMessage";
 import { imagePromptWithStyleName, prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
 import type { GeneratedMediaSource } from "@/utils/discord/generatedMediaMetadata";
 import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
@@ -61,13 +64,13 @@ import {
 import { releaseImageQuota, reserveImageQuota, type ImageQuotaClaim } from "@/utils/quota/imageQuotaManager";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
 import type { QuotaReservation } from "@/utils/db/repositories/QuotaRepository";
-import { configRepository, statRepository } from "@/utils/db/repositories";
+import { configRepository } from "@/utils/db/repositories";
 import { resolveProviderFeatureImplementation } from "@/utils/provider/providerInfoRegistry";
 import { resolveNativeImageGenerationCapability } from "@/utils/provider/providerCapabilityResolver";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
 import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
 import { generateOpenRouterImage } from "@/providers/openrouter/openrouterImageGeneration";
-import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
+import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { ZAI_CODING_IMAGES_GENERATIONS_URL, ZAI_GENERAL_IMAGES_GENERATIONS_URL } from "@/providers/zai/zaiShared";
 import { resolveCredentialsWithMediaQuota } from "@/utils/quota/mediaQuotaGate";
 import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
@@ -82,6 +85,7 @@ import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema"
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { loadCharRefAsBase64 } from "@/utils/storage/charrefStorage";
+import { loadStoredPersonaAvatarBuffer } from "@/utils/storage/avatarStorage";
 
 const IMAGE_REFERENCE_MAX_TOTAL_BYTES = Number.parseInt(process.env.IMAGE_REFERENCE_MAX_TOTAL_BYTES ?? "6291456", 10);
 const IMAGE_REFERENCE_TINY_MAX_BYTES = 950_000;
@@ -90,6 +94,10 @@ const IMAGE_REFERENCE_MAX_SINGLE_BYTES = Number.parseInt(process.env.IMAGE_REFER
 type ReferenceRequest = Omit<NonNullable<ImageRequest["references"]>[number], "role"> & {
   role?: NaiImageReference["role"];
 };
+
+interface GestureImageBuilder {
+  build: (model: ImageToolModel, loadedTargets?: readonly string[]) => Omit<ImageRequest, "model">;
+}
 
 function imageReferences(request: ImageRequest, novelAi: boolean): ReferenceRequest[] {
   if (request.edit) return [{ target: request.edit.media_id, index: request.edit.index }];
@@ -238,27 +246,6 @@ export class GenerateImageTool extends BaseTool {
     return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 3).trimEnd()}...` : cleaned;
   }
 
-  private buildEffectivePrompt(
-    prompt: string,
-    styleTags: readonly string[],
-    inpaint: boolean,
-    snippet?: string,
-  ): string {
-    const cleanedPrompt = prompt.trim();
-    const cleanedStyleTags = styleTags.map((tag) => tag.trim()).filter((tag) => tag.length > 0);
-    if (snippet) cleanedStyleTags.push(snippet);
-    if (cleanedStyleTags.length === 0) {
-      return cleanedPrompt;
-    }
-
-    const styleGuidance = cleanedStyleTags.join(", ");
-    if (inpaint) {
-      return `Image style guidance to preserve/apply where compatible: ${styleGuidance}\n\nLocal edit request: ${cleanedPrompt}`;
-    }
-
-    return `Image style guidance: ${styleGuidance}\n\nUser request: ${cleanedPrompt}`;
-  }
-
   private buildEffectiveNegativePrompt(tags: readonly string[] | null | undefined): string | undefined {
     const cleanedTags = tags?.map((tag) => tag.trim()).filter((tag) => tag.length > 0) ?? [];
     return cleanedTags.length > 0 ? cleanedTags.join(", ") : undefined;
@@ -268,14 +255,21 @@ export class GenerateImageTool extends BaseTool {
     refs: ReferenceRequest[],
     context: ToolContext,
     mode: "standard" | "edit" | "novelai",
+    gesture?: { limit: number; targets: string[] },
   ): Promise<ImageReference[] | ToolResult> {
     const images: ImageReference[] = [];
     let remaining = IMAGE_REFERENCE_MAX_TOTAL_BYTES;
     for (const [i, ref] of refs.entries()) {
       context.abortSignal?.throwIfAborted();
+      if (gesture && images.length >= gesture.limit) break;
       try {
-        const image = await this.resolveReference(ref, context, mode === "edit");
-        const maxBytes = Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, Math.floor(remaining / (refs.length - i)));
+        const image =
+          gesture && ref.source !== "sheet"
+            ? await this.resolveGestureAvatar(ref, context)
+            : await this.resolveReference(ref, context, mode === "edit");
+        if (!image) continue;
+        const slots = Math.min(refs.length - i, (gesture?.limit ?? Infinity) - images.length);
+        const maxBytes = Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, Math.floor(remaining / slots));
         const raw = Buffer.from(image.data, "base64");
         if (mode === "novelai") {
           const png = await normalizeNaiReferenceImage(raw);
@@ -294,16 +288,63 @@ export class GenerateImageTool extends BaseTool {
         }
         const bytes = Buffer.byteLength(image.data, "base64");
         if (bytes > Math.min(remaining, IMAGE_REFERENCE_MAX_SINGLE_BYTES)) {
+          if (gesture) continue;
           return { success: false, error: localizer(context.locale, "tools.generate_image.references_too_large") };
         }
         remaining -= bytes;
         images.push(image);
+        gesture?.targets.push(ref.target);
       } catch {
         context.abortSignal?.throwIfAborted();
+        if (gesture) continue;
         return { success: false, error: localizer(context.locale, "tools.generate_image.invalid_reference") };
       }
     }
     return images;
+  }
+
+  private async resolveGestureAvatar(ref: ReferenceRequest, context: ToolContext): Promise<ImageReference | null> {
+    if (!("guild" in context.channel) || context.channel.guild.id !== context.guildId) return null;
+    const options = { size: 1024, extension: "png", forceStatic: true } as const;
+    if (ref.target.startsWith("persona:")) {
+      const persona = (await getCachedAllPersonas(context.guildId)).find(
+        (p) => `persona:${p.persona_id}` === ref.target,
+      );
+      if (!persona?.persona_id) return null;
+      const sheet =
+        ref.source === "auto" && persona.char_ref_url
+          ? await loadCharRefAsBase64(persona.char_ref_url, "personas", persona.persona_id).catch(() => null)
+          : null;
+      const avatar = persona.is_alter
+        ? persona.webhook_avatar_url
+        : (context.channel.guild.members.me?.avatarURL(options) ?? context.client.user?.avatarURL(options));
+      const data = sheet ?? (avatar && (await loadStoredPersonaAvatarBuffer(avatar))?.toString("base64"));
+      if (!data) return null;
+      return { data, mimeType: "image/png", identityName: persona.persona_nickname, usedCharacterReference: !!sheet };
+    }
+    if (ref.source === "auto") {
+      const user = await getCachedUserRow(ref.target);
+      if (!user || user.privacy_level === PrivacyLevel.FULL) return null;
+      if (user.char_ref_url) {
+        const sheet = await loadCharRefAsBase64(user.char_ref_url, "users", ref.target).catch(() => null);
+        if (sheet)
+          return {
+            data: sheet,
+            mimeType: "image/png",
+            identityName: user.user_nickname ?? undefined,
+            usedCharacterReference: true,
+          };
+      }
+    }
+    const member = await context.channel.guild.members.fetch(ref.target);
+    const url = member.avatarURL(options) ?? member.user.avatarURL(options);
+    if (!url) return null;
+    return {
+      data: await this.fetchAndConvertImageToBase64(url, context.abortSignal),
+      mimeType: "image/png",
+      identityName: member.user.username,
+      usedCharacterReference: false,
+    };
   }
 
   private async resolveReference(
@@ -393,8 +434,6 @@ export class GenerateImageTool extends BaseTool {
   }
 
   async execute(args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
-    if (!this.isEnabled(context))
-      return { success: false, error: localizer(context.locale, "tools.generate_image.disabled") };
     const parsed = imageRequest.safeParse(args);
     if (!parsed.success)
       return {
@@ -403,14 +442,50 @@ export class GenerateImageTool extends BaseTool {
           details: parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join(", "),
         }),
       };
-    const request = parsed.data;
+    const startedAtMs = Date.now();
+    const image = await this.generate(parsed.data, context);
+    if (!("buffer" in image)) return image;
+    if (context.abortSignal?.aborted) return { success: false, error: "Image generation was cancelled." };
+    try {
+      const sentMessage = await sendGeneratedImage(context, image, Date.now() - startedAtMs);
+      let message =
+        image.source.provider === "novelai"
+          ? localizer(context.locale, "tools.generate_image_nai.sent", { id: sentMessage.id })
+          : `Successfully generated and sent image to Discord (message ID: ${sentMessage.id}). The image has been created based on your prompt${
+              parsed.data.references || parsed.data.edit ? " and the reference image(s)" : ""
+            }.`;
+      if (image.userRemaining !== undefined) {
+        message += ` ${localizer(context.locale, "tools.generate_image.quota_remaining", {
+          remaining: image.userRemaining.toString(),
+        })}`;
+      }
+      return {
+        success: true,
+        message,
+        data: image.source,
+        endTurn: context.streamContext?.endTurnAfterTools?.includes(this.name) ?? false,
+      };
+    } catch (error) {
+      if (error instanceof DiscordDeliveryError) return mediaDeliveryFailure(context, error.outcome);
+      throw error;
+    }
+  }
+
+  async generate(
+    input: ImageRequest | GestureImageBuilder,
+    context: ToolContext,
+    onProviderError?: (detail: RestrictedDetailModal) => void,
+  ): Promise<GeneratedToolImage | ToolResult> {
+    if (!this.isEnabled(context))
+      return { success: false, error: localizer(context.locale, "tools.generate_image.disabled") };
     const userDiscId = context.userId || context.message?.author.id;
     if (!userDiscId)
       return { success: false, error: localizer(context.locale, "tools.generate_image.missing_requester") };
+    const playfulInteraction = "build" in input;
     const models = await resolveImageToolModels(
       context.tomoriState.server_id,
       context.internalUserId ?? null,
-      context.streamContext?.imageToolState?.selection,
+      playfulInteraction ? undefined : context.streamContext?.imageToolState?.selection,
       context.streamContext?.imageToolState?.hasImages,
     ).catch((error) => {
       log.error("Failed to load usable image models", error, { serverId: context.tomoriState.server_id });
@@ -418,12 +493,18 @@ export class GenerateImageTool extends BaseTool {
     });
     if (!models.length) return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
     const aliases = imageModelAliases(models);
-    const model = models[aliases.indexOf(request.model)];
+    const model = playfulInteraction
+      ? (models.find((choice) => choice.isDefault && choice.textToImage) ?? models.find((choice) => choice.textToImage))
+      : models[aliases.indexOf(input.model)];
+    if (!model && playfulInteraction)
+      return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
     if (!model)
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_image.select_model", { models: aliases.join(", ") }),
       };
+    const request = playfulInteraction ? { model: model.name, ...input.build(model) } : input;
+    if (context.abortSignal?.aborted || context.isExecutionCancelled?.()) return { success: false };
     const invalid = unsupportedImageRequest(request, model);
     if (invalid) {
       const alternatives = aliases.filter((_, index) => !unsupportedImageRequest(request, models[index]));
@@ -438,15 +519,13 @@ export class GenerateImageTool extends BaseTool {
     }
     let style: ImageStyleSnippet | undefined;
     if (request.style_snippet) {
-      const key = imageStyleNameKey(request.style_snippet);
-      const styles = await configRepository.loadImageStyleSnippets(context.tomoriState.server_id).catch((error) => {
-        log.error("Failed to load image style snippets", error, { serverId: context.tomoriState.server_id });
-        return null;
-      });
-      if (!styles)
-        return { success: false, error: localizer(context.locale, "tools.generate_image.style_read_failed") };
-      style = styles.find(({ name }) => imageStyleNameKey(name) === key);
-      if (!style) return { success: false, error: localizer(context.locale, "tools.generate_image.style_unavailable") };
+      const resolved = await resolveImageStyleSnippet(context.tomoriState.server_id, request.style_snippet);
+      if ("errorKey" in resolved) return { success: false, error: localizer(context.locale, resolved.errorKey) };
+      style = resolved;
+    } else if (playfulInteraction) {
+      style = (await configRepository.loadImageStyleSnippets(context.tomoriState.server_id)).find(
+        (entry) => entry.isDefault,
+      );
     }
     if (request.edit) {
       const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(request.edit.media_id);
@@ -455,11 +534,17 @@ export class GenerateImageTool extends BaseTool {
     }
     const references = imageReferences(request, model.kind === "image-nai");
     const limit = imageReferenceLimit(model);
-    if (request.references && references.length > limit)
+    if (request.references && references.length > limit && !playfulInteraction)
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_image.reference_limit", { count: limit }),
       };
+    const showProviderError =
+      onProviderError &&
+      ((detail: string) =>
+        onProviderError(
+          buildRestrictedErrorDetail(detail, { textCredentialSource: model.source, triggererDiscId: context.userId }),
+        ));
     if (model.kind === "image-nai") {
       if (referencesSeveralNaiIdentities(references))
         return { success: false, error: localizer(context.locale, "tools.generate_image.nai_identity_blend") };
@@ -471,9 +556,20 @@ export class GenerateImageTool extends BaseTool {
         refs.map((ref) => ({ ...ref, role: ref.role ?? "character" })),
         model,
         style,
+        showProviderError,
+        playfulInteraction,
       );
     }
-    return this.executeStandard(request, context, model, userDiscId, references, style);
+    return this.executeStandard(
+      request,
+      context,
+      model,
+      userDiscId,
+      references,
+      style,
+      playfulInteraction ? input : undefined,
+      showProviderError,
+    );
   }
 
   private async executeStandard(
@@ -483,25 +579,17 @@ export class GenerateImageTool extends BaseTool {
     userDiscId: string,
     references: ReferenceRequest[],
     style?: ImageStyleSnippet,
-  ): Promise<ToolResult> {
-    const startedAtMs = Date.now();
-    const prompt = standardImagePrompt(args, references);
+    gesture?: GestureImageBuilder,
+    onProviderError?: (detail: string) => void,
+  ): Promise<GeneratedToolImage | ToolResult> {
+    const playfulInteraction = gesture !== undefined;
     const editMode = args.edit?.mode;
     const inpaint = !!args.edit;
     const outpaint = editMode === "outpaint";
-    let aspectRatio: string = args.aspect_ratio ?? "1:1";
     const maskPrompt = args.edit?.target ?? (outpaint ? "main foreground object" : null);
     const inpaintPreset = args.edit?.preset;
     const inpaintMode = editMode === "inpaint" ? "normal" : editMode;
     const outpaintAmount = args.edit?.amount;
-    const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
-    const effectivePrompt = this.buildEffectivePrompt(
-      prompt,
-      context.tomoriState.config.image_default_positive_tags ?? [],
-      inpaint,
-      style?.prompt,
-    );
-    const displayPrompt = style ? imagePromptWithStyleName(context.locale, prompt, style.name) : effectivePrompt;
     const appliedNegativePrompt = model.negativePrompt
       ? this.buildEffectiveNegativePrompt([
           ...(context.tomoriState.config.image_default_negative_tags ?? []),
@@ -513,6 +601,8 @@ export class GenerateImageTool extends BaseTool {
     let usageContext: ProviderUsageContext | undefined;
     let quotaReservation: QuotaReservation | null = null;
     let providerRequested = false;
+    let failedRequest: unknown;
+    let apiKey = "";
     let quotaSpent = false;
     let generationRoute:
       | { provider: string; modelId: number; model: string; credentialSource: "server" | "personal" }
@@ -567,11 +657,29 @@ export class GenerateImageTool extends BaseTool {
 
       log.info(`Using diffusion model: ${modelCodename} for image generation`);
 
-      const apiKey = creds.apiKey;
+      apiKey = creds.apiKey;
       usageContext = creds.usageContext;
       const executionProvider = creds.provider;
-      const referenceImages = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
+      const loadedTargets: string[] = [];
+      const referenceImages = await this.resolveReferences(
+        references,
+        context,
+        inpaint ? "edit" : "standard",
+        gesture ? { targets: loadedTargets, limit: imageReferenceLimit(model) } : undefined,
+      );
       if (!Array.isArray(referenceImages)) return referenceImages;
+      const rebuilt =
+        gesture && loadedTargets.length !== references.length ? gesture.build(model, loadedTargets) : undefined;
+      const prompt = rebuilt?.prompt ?? standardImagePrompt(args, references);
+      let aspectRatio: string = rebuilt?.aspect_ratio ?? args.aspect_ratio ?? "1:1";
+      const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
+      const effectivePrompt = buildStyledImagePrompt(
+        prompt,
+        context.tomoriState.config.image_default_positive_tags ?? [],
+        inpaint,
+        style?.prompt,
+      );
+      const displayPrompt = style ? imagePromptWithStyleName(context.locale, prompt, style.name) : effectivePrompt;
       if (inpaint && !args.aspect_ratio && referenceImages.length > 0) {
         const referenceAspectRatio = await this.inferReferenceImageAspectRatio(referenceImages[0]);
         if (referenceAspectRatio) {
@@ -644,7 +752,6 @@ export class GenerateImageTool extends BaseTool {
 
       log.info(`Generating image with ${executionProvider} via ${displayModelName} (aspect ratio: ${aspectRatio})`);
       let generatedImageData: string | null = null;
-      const referenceImagesUsed = providerReferenceImages.length > 0;
 
       const imageGenerationImplementation = resolveProviderFeatureImplementation(executionProvider, "imageGeneration");
       const nativeImageProvider =
@@ -655,7 +762,10 @@ export class GenerateImageTool extends BaseTool {
       const submitToProvider = <T>(request: () => Promise<T>): Promise<T> => {
         context.abortSignal?.throwIfAborted();
         providerRequested = true;
-        return withProviderUsageContext(usageContext, request);
+        return withProviderUsageContext(usageContext, request).catch((error) => {
+          failedRequest = error;
+          throw error;
+        });
       };
       if (creds.customEndpoint) {
         const endpoint = creds.customEndpoint;
@@ -675,6 +785,7 @@ export class GenerateImageTool extends BaseTool {
                 prompt: effectivePrompt,
                 negativePrompt: appliedNegativePrompt,
                 aspectRatio,
+                playfulInteraction,
                 referenceImages: referenceImages.length ? referenceImages : undefined,
                 inpaint,
                 maskPrompt,
@@ -708,6 +819,7 @@ export class GenerateImageTool extends BaseTool {
             prompt: effectivePrompt,
             negativePrompt: appliedNegativePrompt,
             aspectRatio,
+            playfulInteraction,
             ...(providerReferenceImages.length > 0 ? { referenceImages: providerReferenceImages } : {}),
           }),
         );
@@ -719,6 +831,7 @@ export class GenerateImageTool extends BaseTool {
             modelCodename,
             prompt: effectivePrompt,
             aspectRatio,
+            playfulInteraction,
             ...(providerReferenceImages.length > 0 ? { referenceImages: providerReferenceImages } : {}),
             ...(context.abortSignal ? { abortSignal: context.abortSignal } : {}),
           }),
@@ -736,9 +849,7 @@ export class GenerateImageTool extends BaseTool {
             message: buildGeminiImagePromptParts(effectivePrompt, providerReferenceImages),
             config: {
               responseModalities: ["IMAGE"],
-              imageConfig: {
-                aspectRatio: aspectRatio,
-              },
+              imageConfig: buildGeminiImageConfig(modelCodename, aspectRatio, playfulInteraction),
               ...(context.abortSignal ? { abortSignal: context.abortSignal } : {}),
             },
           }),
@@ -791,10 +902,17 @@ export class GenerateImageTool extends BaseTool {
       }
 
       if (!generatedImageData) {
-        return {
-          success: false,
-          error: "No image data received from API. The generation may have been blocked or failed.",
-        };
+        await reportProviderFailure({
+          summary: "Image generation returned no data",
+          errorType: "ImageGenerationFailed",
+          error: new Error("Missing image data"),
+          expected: false,
+          dimensions: { operation: "image-generation", provider: executionProvider },
+          metadata: generationRoute,
+          serverId: context.tomoriState.server_id,
+          userId: context.internalUserId,
+        });
+        return { success: false, error: localizer(context.locale, "commands.generate.image.error_no_image") };
       }
       quotaSpent = true;
 
@@ -809,53 +927,16 @@ export class GenerateImageTool extends BaseTool {
         context.locale,
         appliedNegativePrompt,
       );
-      const attachmentFilename = `${args.nsfw === true ? "SPOILER_" : ""}generated_${Date.now()}.${preparedImage.extension}`;
-      const attachment = new AttachmentBuilder(preparedImage.buffer, {
-        name: attachmentFilename,
-      });
-
-      const sentMessage = await sendGeneratedImage(
-        context,
-        attachment,
-        attachmentFilename,
-        Date.now() - startedAtMs,
-        generationSource,
-        displayPrompt,
-        referencedIdentityNames,
-        preparedImage.promptAttachment,
-      );
-
-      log.success("Successfully generated and sent image to Discord");
-
-      // Record canonical generation telemetry for all providers; quotas enforce limits only.
-      if (context.internalUserId) {
-        statRepository.recordStat({
-          serverId: context.tomoriState.server_id,
-          userId: context.internalUserId,
-          lineageId: context.tomoriState.persona_lineage_id ?? 0,
-          metric: "image_generated",
-          metricKey: modelCodename,
-          credentialProvider: usageContext?.credentialProvider,
-        });
-      }
-
-      let successMessage = `Successfully generated and sent image to Discord (message ID: ${sentMessage.id}). The image has been created based on your prompt${
-        referenceImagesUsed ? " and the reference image(s)" : ""
-      }.`;
-
-      if (quotaCheck.userRemaining !== undefined) {
-        const remainingText = localizer(context.locale, "tools.generate_image.quota_remaining", {
-          remaining: quotaCheck.userRemaining.toString(),
-        });
-        successMessage += ` ${remainingText}`;
-      }
-
       return {
-        success: true,
-        message: successMessage,
-        data: generationSource,
-        // Omit imageMetadata because Discord CDN URLs return 403 when external providers such as OpenRouter fetch them.
-        endTurn: context.streamContext?.endTurnAfterTools?.includes(this.name) ?? false,
+        buffer: preparedImage.buffer,
+        filename: `${args.nsfw === true ? "SPOILER_" : ""}generated_${Date.now()}.${preparedImage.extension}`,
+        promptAttachment: preparedImage.promptAttachment,
+        source: generationSource,
+        prompt: displayPrompt,
+        referencedIdentities: referencedIdentityNames,
+        metricKey: modelCodename,
+        credentialProvider: usageContext?.credentialProvider,
+        userRemaining: quotaCheck.userRemaining,
       };
     } catch (error) {
       if (error instanceof GenerationModelUnavailableError)
@@ -867,7 +948,6 @@ export class GenerateImageTool extends BaseTool {
           message: localizer(context.locale, "tools.generate_image.quota_unavailable"),
         };
       }
-      if (error instanceof DiscordDeliveryError) return mediaDeliveryFailure(context, error.outcome);
       const denied = findProviderRequestDeniedError(error, usageContext);
       if (denied) return notifyProviderToolFailure(context, denied);
       if (context.abortSignal?.aborted) {
@@ -915,8 +995,11 @@ export class GenerateImageTool extends BaseTool {
                 : "none",
         },
         metadata: generationRoute,
+        redactValues: [apiKey],
       });
 
+      if (providerRequested && error === failedRequest && !context.isExecutionCancelled?.())
+        onProviderError?.(redactProviderDetail(errorMessage, apiKey));
       return toolFailure;
     } finally {
       if (quotaReservation && !quotaSpent) {

@@ -38,6 +38,7 @@ const ABSORBED_KEYS_BY_ROOT: Record<string, readonly string[]> = {
     "sprites.remove",
   ],
   model: [
+    "override.remove",
     "text",
     "vision",
     "embedding",
@@ -82,29 +83,25 @@ const ABSORBED_KEYS_BY_ROOT: Record<string, readonly string[]> = {
   tool: ["status"],
 };
 
-const DISSOLVED_ROOTS = ["capabilities", "speech", "mcps", "st-presets", "memory", "server"];
+const DISSOLVED_ROOTS = ["capabilities", "speech", "mcps", "st-presets", "memory", "server", "model"];
 
 const RETAINED_KEYS_BY_ROOT: Record<string, readonly string[]> = {
   persona: ["create", "default", "export", "generate", "import", "remove"],
-  model: ["override.remove"],
   conditioning: ["manage", "remove"],
   tool: ["delete.turn", "estimate.cost", "prompt.snapshot"],
   novelai: ["generate.image"],
 };
 
 describe("Config command registration", () => {
-  it("retains /model override remove with its manager permission", async () => {
+  it("registers /overrides as a guild manager panel with an optional page", async () => {
     const { registrationData, executionMap } = await loadCommandData();
-    const modelCommand = registrationData.find((command) => command.name === "model") as unknown as
-      | RegistrationPayload
-      | undefined;
-
-    expect(modelCommand).toBeDefined();
-    if (!modelCommand) return;
-
-    expect(modelCommand.contexts).toBeUndefined();
-    expect(modelCommand.default_member_permissions).toBe("32");
-    expect([...(executionMap.get("model") ?? new Map()).keys()]).toContain("override.remove");
+    const command = registrationData.find((command) => command.name === "overrides") as RegistrationPayload | undefined;
+    expect(command?.contexts).toEqual([0]);
+    expect(command?.default_member_permissions).toBe("32");
+    expect(command?.options).toEqual([
+      expect.objectContaining({ name: "page", type: ApplicationCommandOptionType.String, autocomplete: true }),
+    ]);
+    expect([...(executionMap.get("overrides") ?? new Map()).keys()]).toEqual([ROOT_COMMAND_EXECUTION_KEY]);
   });
 
   it("registers /config with Manage Guild permission while retaining DM availability", async () => {

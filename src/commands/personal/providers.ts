@@ -1,12 +1,7 @@
-import {
-  MessageFlags,
-  type ChatInputCommandInteraction,
-  type Client,
-  type SlashCommandSubcommandBuilder,
-} from "discord.js";
+import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
+import { executeProvidersCommand } from "@/commands/providers";
 import type { UserRow } from "@/types/db/schema";
 import { buildInitialPersonalProvidersPanel } from "@/utils/discord/interactions/providersRoutes";
-import { deliverGuardedPanel } from "@/utils/discord/interactions/panelController";
 import { localizer } from "@/utils/text/localizer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
@@ -18,9 +13,5 @@ export async function execute(
   _userData: UserRow,
   locale: string,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await deliverGuardedPanel(interaction, await buildInitialPersonalProvidersPanel(interaction, locale), {
-    method: "editReply",
-    locale,
-  });
+  await executeProvidersCommand(interaction, locale, buildInitialPersonalProvidersPanel);
 }

@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `Lưu tóm tắt thành tài liệu`,
     save_as_doc_name_label: `Tên tài liệu`,
     save_as_doc_name_description: `Tên cho tài liệu này trong kho lưu trữ (tối đa 64 ký tự).`,
+    save_as_doc_persona_question: "Persona nào được dùng tài liệu này?",
     save_as_doc_persona_label: `Persona`,
     save_as_doc_persona_description: `Persona có thể dùng tài liệu này. Giữ Tất cả persona để chia sẻ trên toàn máy chủ.`,
     save_as_doc_persona_all: `Tất cả persona`,

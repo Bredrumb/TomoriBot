@@ -5,7 +5,7 @@ import { DEFAULT_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
 import { SPEECH_SCRIPT_MARKUPS } from "@/utils/provider/customSpeechEndpointSettings";
 import { StickerFormatType } from "discord.js";
 import { z } from "zod";
-import { generatedMediaSourceSchema, type GeneratedMediaSource } from "@/types/provider/generationModels";
+import { generatedMediaSourceSchema } from "@/types/provider/generationModels";
 import { EmotionKey } from "@/types/misc/emotions";
 import { SUPPORTED_PARAM_VALUES, isSupportedParamValue, type SupportedParamValue } from "@/constants/supportedParams";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_VALUES } from "@/constants/thinkingLevels";
@@ -198,10 +198,15 @@ export type PersonaSpriteMessageRow = z.infer<typeof personaSpriteMessageSchema>
 const MINIMAL_NOTICE_REF_KINDS = ["server_memory", "personal_memory", "task"] as const;
 type MinimalNoticeRefKind = (typeof MINIMAL_NOTICE_REF_KINDS)[number];
 
+const generationNoticeSourceSchema = generatedMediaSourceSchema.extend({
+  interactionReason: z.string().min(1).optional(),
+});
+
 export type MinimalNoticeRef =
   | { kind: MinimalNoticeRefKind; id: number }
   | { kind: "danbooru_tags"; body: string }
-  | { kind: "generation"; source: GeneratedMediaSource; prompt: string }
+  | { kind: "interaction_reason"; body: string }
+  | { kind: "generation"; source: z.infer<typeof generationNoticeSourceSchema>; prompt: string }
   | { kind: "voice"; spokenText: string };
 
 const resolvedMinimalNoticeBaseSchema = z.object({
@@ -225,9 +230,16 @@ export const resolvedMinimalNoticeRefSchema = z.discriminatedUnion("ref_kind", [
     notice_body: z.string(),
   }),
   resolvedMinimalNoticeBaseSchema.extend({
+    ref_kind: z.literal("interaction_reason"),
+    ref_id: z.null(),
+    generation_source: z.null(),
+    generation_prompt: z.null(),
+    notice_body: z.string().min(1),
+  }),
+  resolvedMinimalNoticeBaseSchema.extend({
     ref_kind: z.literal("generation"),
     ref_id: z.null(),
-    generation_source: generatedMediaSourceSchema,
+    generation_source: generationNoticeSourceSchema,
     generation_prompt: z.string().nullable(),
   }),
   resolvedMinimalNoticeBaseSchema.extend({
@@ -1705,6 +1717,7 @@ export type RandomTriggerRow = z.infer<typeof randomTriggerSchema>;
 
 export type TomoriState = TomoriRow &
   PersonaScopedConfigState & {
+    jailed_until?: Date | null;
     config: AssembledServerConfig;
     llm: LlmRow;
     trigger_words: string[];
@@ -1728,6 +1741,7 @@ export type TomoriState = TomoriRow &
   };
 
 export const tomoriStateSchema = tomoriSchema.merge(personaScopedConfigStateSchema).extend({
+  jailed_until: z.date().nullish(),
   config: assembledServerConfigSchema,
   llm: llmSchema,
   trigger_words: z.array(z.string()).default([]),

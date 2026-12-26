@@ -53,6 +53,7 @@ import {
 } from "@/modules/natural-nudges/runtime/tuning";
 import { isChannelProcessingLocked, tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { isDeliveredTurnResult } from "@/utils/chat/postTurnEffects";
 import type { GenerationTurnResult } from "@/utils/chat/types";
 import { resolvePersonaForMessage, verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
@@ -327,6 +328,7 @@ async function loadSpeakers(
   ]);
   const speakers = personas.filter(
     (persona) =>
+      canPersonaSpeak(persona) &&
       (configs.get(persona.persona_id)?.talkativeness ?? 0) > 0 &&
       whitelistRepository.isPersonaAllowedByWhitelistStatus(whitelist, persona.persona_id),
   );

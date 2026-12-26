@@ -45,12 +45,13 @@ Directives and deferred short-term memory items are kept out of `contextItems` s
 Several contributors import shared text and state utilities:
 
 - **`convertMentions`** (`src/utils/text/context/mentionNormalizer.ts`): Normalizes `<@id>`, `<#id>`, `<@&id>`, and macro placeholders (`{bot}`, `{user}`) into readable names. It respects user privacy levels and blacklist settings. In dialogue message bodies, it preserves `{bot}` and `{user}` literals to avoid clobbering raw prompts.
-- **`toolPromptMacroResolver`** (`src/utils/tools/toolPromptMacros.ts`): Evaluates `{{if capability:...}}` and `{{if tool:...}}` conditionals, and substitutes provider-specific tool function names (such as `{memory_tool}` or `{sticker_tool}`) based on active model capabilities and deliberate tool allowlists.
+- **`toolPromptMacroResolver`** selects [prompt branches](/architecture/pipelines/context-build/02-native-assembly/01-prompt-items/)
+  by server time, capabilities, and tool availability, then expands tool names.
 - **`history.ts`** (`src/utils/text/context/history.ts`): Provides media window filtering, timestamp formatting, image limit tracking (`MEDIA_IMAGE_MESSAGE_LIMIT`), and user presence formatting for participant cards.
 
 ## Source pointers
 
 - `src/utils/text/context/nativeBuilder.ts`: `buildContextNative` pipeline orchestrator.
 - `src/utils/text/context/mentionNormalizer.ts`: Discord mention normalization and placeholder substitution.
-- `src/utils/tools/toolPromptMacros.ts`: tool name and capability macro evaluation.
+- `src/utils/tools/toolPromptMacros.ts` evaluates conditions and expands tool names.
 - `src/utils/text/context/history.ts`: shared history filtering and presence formatting helpers.

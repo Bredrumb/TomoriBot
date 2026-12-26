@@ -298,7 +298,7 @@ const serverTriggerBehaviorConfigExportSchema = z.object({
 
 const serverNovelaiImagegenConfigExportSchema = z.object({
   image_style_snippets: imageStyleSnippetsSchema
-    .refine((styles) => !styles.some((style) => Object.values(style).some(containsCredential)))
+    .refine((styles) => !styles.some(({ name, purpose, prompt }) => [name, purpose, prompt].some(containsCredential)))
     .optional(),
   image_default_positive_tags: z.array(z.string()).optional(),
   image_default_negative_tags: z.array(z.string()).optional(),

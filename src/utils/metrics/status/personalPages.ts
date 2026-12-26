@@ -2,6 +2,8 @@ import type { ChatInputCommandInteraction } from "discord.js";
 import type { CustomEndpointRow, UserRow, UserSavedProviderConfigRow } from "@/types/db/schema";
 import type { SummaryEmbedOptions } from "@/types/discord/embed";
 import { llmProviderRepo, personalMemoryRepository, serverScheduleRepository } from "@/utils/db/repositories";
+import { formatImageModelDefault, summarizeImageModels } from "@/utils/discord/ui/imageModelPicker";
+import { loadImageModelOptions, type ImageModelOption } from "@/utils/provider/usableImageModels";
 import { ColorCode } from "@/utils/misc/logger";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { formatBooleanLocalized } from "@/utils/text/processors/formatters";
@@ -59,13 +61,15 @@ export async function buildPersonalStatusPages(
   let globalPersonalMemoryList: string[] = [];
   let userSavedProviderConfigs: UserSavedProviderConfigRow[] = [];
   let userCustomEndpoints: CustomEndpointRow[] = [];
+  let imageModels: ImageModelOption[] = [];
   if (userData.user_id) {
-    [globalPersonalMemoryList, userSavedProviderConfigs, userCustomEndpoints] = await Promise.all([
+    [globalPersonalMemoryList, userSavedProviderConfigs, userCustomEndpoints, imageModels] = await Promise.all([
       personalMemoryRepository
         .loadForUserLineage(userData.user_id, 0, false)
         .then((rows) => rows.map((row) => row.content)),
       llmProviderRepo.loadUserSavedProviderConfigs(userData.user_id),
       llmProviderRepo.loadCustomEndpointsForUser(userData.user_id),
+      loadImageModelOptions({ kind: "personal", ownerId: userData.user_id }, true),
     ]);
   }
 
@@ -171,6 +175,11 @@ export async function buildPersonalStatusPages(
         nameKey: "commands.status.field_personal_providers_with_count",
         nameVars: { count: userSavedProviderConfigs.length },
         value: userSavedProvidersValue,
+        inline: false,
+      },
+      {
+        nameKey: "commands.config.panel.image_style_default_label",
+        value: formatImageModelDefault(locale, summarizeImageModels(imageModels)),
         inline: false,
       },
       {

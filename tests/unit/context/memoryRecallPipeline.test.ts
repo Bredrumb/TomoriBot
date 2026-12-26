@@ -7,10 +7,13 @@ import * as ragAvailability from "@/utils/db/ragAvailability";
 import { llmModelRepo, ragRepository, serverMemoryRepository } from "@/utils/db/repositories";
 import { memoryDecayRepository } from "@/utils/db/repositories/MemoryDecayRepository";
 import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
+import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as capabilities from "@/utils/provider/providerCapabilityResolver";
 import * as spriteCache from "@/utils/cache/personaSpriteCache";
+import * as stm from "@/utils/cache/shortTermMemoryCache";
 import * as presetCache from "@/utils/cache/stPresetCache";
+import * as userCache from "@/utils/cache/userCache";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { log } from "@/utils/misc/logger";
 import { memoryGuard } from "@/utils/security/rateLimiter";
@@ -22,7 +25,7 @@ import type { BuildContextParams } from "@/utils/text/context/types";
 import { formatMemoryWithId } from "@/utils/memory/memoryId";
 import { MEMORY_RECALL_TIMEOUT_MS } from "@/utils/memory/memoryDecay";
 import { charsToTokensText } from "@/utils/text/tokenEstimate";
-import { createPersona } from "../../helpers/fixtures";
+import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { useEnvSandbox } from "../../helpers/env";
 
 useEnvSandbox(["MEMORY_DECAY_ENABLED"]);
@@ -519,5 +522,44 @@ describe("memory recall pipeline", () => {
     spies.score.mockResolvedValue([{ kind: "personal", id: 9, similarity: 0.5 }]);
     const recalled = await recall.finish();
     expect(text(recalled.item)).toContain(line);
+  });
+
+  it("gives a DM reply the short-term memory saved in that DM", async () => {
+    const ownerId = "444444444444444444";
+    const channelId = "222222222222222290";
+    const buildParams = params();
+    const owner = createUserRow({ user_disc_id: ownerId });
+    using _user = spyOn(userCache, "getCachedUserRow").mockResolvedValue(owner);
+    using _config = spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+    using _categories = spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+    stm.warmUserStmRows(
+      [ownerId],
+      [
+        {
+          scope_kind: "user",
+          user_disc_id: ownerId,
+          channel_disc_id: channelId,
+          persona_id: 1,
+          summary: "The lantern is still missing.",
+          categories: {},
+          turns_since_refresh: 0,
+          last_refreshed_turn: 0,
+        },
+      ],
+    );
+    try {
+      const built = await buildContext({
+        ...buildParams,
+        guildId: ownerId,
+        channelId,
+        isDMChannel: true,
+        snapshot: { ...buildParams.snapshot, triggererUserRow: owner },
+      });
+      expect((built.memoryInjectionItems ?? []).map(text)).toContainEqual(
+        expect.stringContaining("The lantern is still missing."),
+      );
+    } finally {
+      stm.invalidateShortTermMemory(ownerId, channelId, 1);
+    }
   });
 });

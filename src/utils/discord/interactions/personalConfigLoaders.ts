@@ -1,3 +1,4 @@
+import { summarizeImageModels } from "@/utils/discord/ui/imageModelPicker";
 import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import type { ChatInputCommandInteraction } from "discord.js";
 import type { FallbackModelRef, TomoriState, UserRow, UserSavedProviderConfigRow } from "@/types/db/schema";
@@ -542,7 +543,7 @@ export async function loadPersonalModelDisplayInfo(
 
   return {
     routingRows,
-    imageModels: { total: imageModels.length, enabled: imageModels.filter((model) => model.enabled).length },
+    imageModels: summarizeImageModels(imageModels),
     availableCapabilities: ["text", "vision", "embedding", "video", "speech_design", "speech_clone", "transcription"],
     eligibleProvidersForCapability,
     parametersProviders: textProviderNames,

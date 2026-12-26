@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **97**.
+Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **99**.
 
 ## `/booru`
 
@@ -181,14 +181,6 @@ Inspecione e gerencie memórias do servidor, documentos, lorebooks e memória de
 |---|---|
 | `/memories` | Inspecione e gerencie memórias do servidor, documentos, lorebooks e memória de curto prazo. |
 
-## `/model`
-
-Gerencia os modelos de IA padrão deste servidor.
-
-| Comando | Resumo |
-|---|---|
-| `/model override remove` | Remove substituições de modelos de canais e personas. |
-
 ## `/moderation`
 
 Gerencie permissões de membros, a lista negra e as cotas de geração.
@@ -232,6 +224,14 @@ Apagar totalmente os dados do servidor. Requer executar /setup novamente depois.
 |---|---|
 | `/nuke` | Apagar totalmente os dados do servidor. Requer executar /setup novamente depois. |
 
+## `/overrides`
+
+Encontre e remova substituições de canais e personas deste servidor.
+
+| Comando | Resumo |
+|---|---|
+| `/overrides` | Encontre e remova substituições de canais e personas deste servidor. |
+
 ## `/persona`
 
 Gerenciar predefinições de personalidade
@@ -255,7 +255,7 @@ Gerencie suas configurações pessoais
 | `/personal language` | Escolha o idioma em que a TomoriBot fala com você. |
 | `/personal memories` | Gerencie suas memórias pessoais de longo prazo e contexto conversacional de curto prazo. |
 | `/personal message-proxy` | Escolha um serviço de proxy de mensagens compatível para sua conta. |
-| `/personal nuke` | Apague tudo que o TomoriBot armazena sobre você, em todos os servidores. |
+| `/personal nuke` | Apague seus dados de todos os servidores e das DMs (personas, memórias, documentos, prompts, chaves) |
 | `/personal providers` | Gerencie suas credenciais de provedor pessoais, endpoints e catálogos de modelos. |
 
 ## `/ping`
@@ -282,6 +282,7 @@ Puna-me com interações lúdicas.
 |---|---|
 | `/punish bite` | Dê-me uma mordida lúdica! |
 | `/punish bonk` | Dê-me uma pancada na cabeça! |
+| `/punish jail` | Prenda alguém de brincadeira. Com Gerenciar Servidor, defina por quantas horas silenciar a persona. |
 | `/punish pinch` | Dê-me um beliscão! |
 | `/punish spank` | Dê-me um tapa lúdico! |
 | `/punish squeeze` | Dê-me um apertão! |
@@ -330,6 +331,7 @@ Recompense-me com interações divertidas.
 | `/reward headpat` | Dê-me um cafuné! |
 | `/reward hug` | Dê-me um abraço! |
 | `/reward kiss` | Dê-me um beijo! |
+| `/reward pardon` | Perdoe um membro de brincadeira. Com Gerenciar Servidor, solte uma persona antes do fim da pena. |
 | `/reward tickle` | Faça cócegas em mim! |
 
 ## `/roll`

@@ -2481,39 +2481,49 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     return chain.length ? chain : undefined;
   }
 
+  // Materialize before the optional joins because inflated row estimates can trigger JIT for a single persona.
+  private loadWorkspacePersonaRows(serverDiscId: string, mainOnly: boolean) {
+    return sql<Record<string, unknown>[]>`
+      WITH workspace_personas AS MATERIALIZED (
+        SELECT p.* FROM personas p
+        JOIN servers s ON p.server_id = s.server_id
+        WHERE s.server_disc_id = ${serverDiscId}
+      )
+      SELECT
+        t.*,
+        pj.release_at AS jailed_until,
+        pcnc.context_note AS split_context_note,
+        pcnc.context_note_depth AS split_context_note_depth,
+        pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
+        pvc.speech_voice_id AS split_speech_voice_id,
+        pvc.speech_voice_name AS split_speech_voice_name,
+        pvc.gemini_live_voice_name AS split_live_voice_name,
+        pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
+        pvc.inherited_voice_design_prompt AS split_inherited_voice_design_prompt,
+        pvc.keep_preset_voice_reference AS split_keep_preset_voice_reference,
+        pvc.voice_source_priority AS split_voice_source_priority,
+        pic.physical_appearance_tags AS split_physical_appearance_tags,
+        pic.char_ref_url AS split_char_ref_url,
+        ptc.nai_attg_author AS split_nai_attg_author,
+        ptc.nai_attg_title AS split_nai_attg_title,
+        ptc.nai_attg_tags AS split_nai_attg_tags,
+        ptc.nai_attg_genre AS split_nai_attg_genre,
+        ptc.nai_attg_stars AS split_nai_attg_stars
+      FROM workspace_personas t
+      LEFT JOIN persona_jails pj ON pj.persona_id = t.persona_id
+      LEFT JOIN persona_context_note_configs pcnc ON pcnc.persona_id = t.persona_id
+      LEFT JOIN persona_voice_configs pvc ON pvc.persona_id = t.persona_id
+      LEFT JOIN persona_imagegen_configs pic ON pic.persona_id = t.persona_id
+      LEFT JOIN persona_textgen_configs ptc ON ptc.persona_id = t.persona_id
+      ORDER BY t.is_alter ASC, t.updated_at DESC NULLS LAST, t.persona_id DESC
+      LIMIT ${mainOnly ? 1 : null}
+    `;
+  }
+
   private async loadTomoriState(serverDiscId: string): Promise<TomoriState | null> {
     try {
       const tomoriRows = await withTransientDbRetry(
-        () => sql`
-        SELECT
-          t.*,
-          pcnc.context_note AS split_context_note,
-          pcnc.context_note_depth AS split_context_note_depth,
-          pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
-          pvc.speech_voice_id AS split_speech_voice_id,
-          pvc.speech_voice_name AS split_speech_voice_name,
-          pvc.gemini_live_voice_name AS split_live_voice_name,
-          pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
-          pvc.inherited_voice_design_prompt AS split_inherited_voice_design_prompt,
-          pvc.keep_preset_voice_reference AS split_keep_preset_voice_reference,
-          pvc.voice_source_priority AS split_voice_source_priority,
-          pic.physical_appearance_tags AS split_physical_appearance_tags,
-          pic.char_ref_url AS split_char_ref_url,
-          ptc.nai_attg_author AS split_nai_attg_author,
-          ptc.nai_attg_title AS split_nai_attg_title,
-          ptc.nai_attg_tags AS split_nai_attg_tags,
-          ptc.nai_attg_genre AS split_nai_attg_genre,
-          ptc.nai_attg_stars AS split_nai_attg_stars
-        FROM personas t
-        JOIN servers s ON t.server_id = s.server_id
-        LEFT JOIN persona_context_note_configs pcnc ON pcnc.persona_id = t.persona_id
-        LEFT JOIN persona_voice_configs pvc ON pvc.persona_id = t.persona_id
-        LEFT JOIN persona_imagegen_configs pic ON pic.persona_id = t.persona_id
-        LEFT JOIN persona_textgen_configs ptc ON ptc.persona_id = t.persona_id
-        WHERE s.server_disc_id = ${serverDiscId}
-        ORDER BY t.is_alter ASC, t.updated_at DESC NULLS LAST, t.persona_id DESC
-        LIMIT 1
-      `,
+        () => this.loadWorkspacePersonaRows(serverDiscId, true),
         "load main persona row",
       );
 
@@ -2521,7 +2531,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         log.warn(`No Tomori instance found for server ${serverDiscId}`);
         return null;
       }
-      const tomoriData = this.withPersonaSplitConfigFields(tomoriRows[0] as Record<string, unknown>);
+      const tomoriData = this.withPersonaSplitConfigFields(tomoriRows[0]);
 
       // biome-ignore lint/style/noNonNullAssertion: Row existence checked above, ID is guaranteed by DB schema.
       const personaId = tomoriData.persona_id!;
@@ -2767,44 +2777,14 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
   private async loadAllPersonasForServer(serverDiscId: string): Promise<TomoriState[]> {
     try {
       return await withTransientDbRetry(async () => {
-        const tomoriRows = await sql`
-            SELECT
-              t.*,
-              pcnc.context_note AS split_context_note,
-              pcnc.context_note_depth AS split_context_note_depth,
-              pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
-              pvc.speech_voice_id AS split_speech_voice_id,
-              pvc.speech_voice_name AS split_speech_voice_name,
-          pvc.gemini_live_voice_name AS split_live_voice_name,
-              pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
-              pvc.inherited_voice_design_prompt AS split_inherited_voice_design_prompt,
-              pvc.keep_preset_voice_reference AS split_keep_preset_voice_reference,
-          pvc.voice_source_priority AS split_voice_source_priority,
-              pic.physical_appearance_tags AS split_physical_appearance_tags,
-              pic.char_ref_url AS split_char_ref_url,
-              ptc.nai_attg_author AS split_nai_attg_author,
-              ptc.nai_attg_title AS split_nai_attg_title,
-              ptc.nai_attg_tags AS split_nai_attg_tags,
-              ptc.nai_attg_genre AS split_nai_attg_genre,
-              ptc.nai_attg_stars AS split_nai_attg_stars
-            FROM personas t
-            JOIN servers s ON t.server_id = s.server_id
-            LEFT JOIN persona_context_note_configs pcnc ON pcnc.persona_id = t.persona_id
-            LEFT JOIN persona_voice_configs pvc ON pvc.persona_id = t.persona_id
-            LEFT JOIN persona_imagegen_configs pic ON pic.persona_id = t.persona_id
-            LEFT JOIN persona_textgen_configs ptc ON ptc.persona_id = t.persona_id
-            WHERE s.server_disc_id = ${serverDiscId}
-            ORDER BY t.is_alter ASC, t.updated_at DESC NULLS LAST, t.persona_id DESC
-          `;
+        const tomoriRows = await this.loadWorkspacePersonaRows(serverDiscId, false);
 
         if (!tomoriRows.length) {
           log.warn(`No personas found for server ${serverDiscId}`);
           return [];
         }
 
-        const typedTomoriRows: Array<TomoriRow & PersonaScopedConfigFields> = tomoriRows.map((row: unknown) =>
-          this.withPersonaSplitConfigFields(row as Record<string, unknown>),
-        );
+        const typedTomoriRows = tomoriRows.map((row) => this.withPersonaSplitConfigFields(row));
         const serverId = typedTomoriRows[0].server_id;
         const pointerPresetsByPersonaId = await this.loadPointerPresetsForRows(typedTomoriRows);
         const personaNamingConfigs = await userNamingRepository.loadPersonaConfigs(

@@ -1,6 +1,7 @@
 import { voiceLorebookRows } from "@/utils/cache/voiceContextRows";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { type HumanizerSettings, humanizerSettingsFromDegree } from "@/constants/humanizer";
+import type { SQL } from "bun";
 import type { Guild, GuildEmoji, Sticker } from "discord.js";
 import type { ServerEmojiRow, ServerStickerRow, SetupConfig, SetupResult } from "@/types/db/schema";
 import { serverEmojiSchema, serverStickerSchema, setupConfigSchema, setupResultSchema } from "@/types/db/schema";
@@ -75,6 +76,15 @@ export type ManagedDiscordWebhookRow = {
   created_at?: Date;
   updated_at?: Date;
 };
+
+export interface DeletedDmSetup {
+  serverId: number;
+  personaIds: number[];
+  personaImages: string[];
+  characterReferences: Array<{ reference: string; used_elsewhere: boolean }>;
+  voiceSamples: Array<{ sample_id: number; file_path: string; has_zonos_references: boolean }>;
+  expressionMedia: Array<{ custom_expression_id: string; storage_reference: string }>;
+}
 
 interface ServerAssetSyncStatus {
   lastUpdated: Date | null;
@@ -2304,6 +2314,55 @@ class ServerRepository implements IRepository<ServerExportShape> {
       log.error(`[Nuke] Failed to nuke server ${serverId} (preserve=${options.preservePersonas})`, error);
       throw error;
     }
+  }
+
+  // Matches the owner's Discord ID alone because is_dm_channel defaults to false and nothing enforces it.
+  async deleteDmSetup(userDiscId: string, tx: SQL): Promise<DeletedDmSetup | null> {
+    const [server] = await tx<Array<{ server_id: number }>>`
+      SELECT server_id FROM servers WHERE server_disc_id = ${userDiscId} FOR UPDATE
+    `;
+    if (!server) return null;
+    const serverId = server.server_id;
+
+    const personas = await tx<Array<{ persona_id: number }>>`
+      SELECT persona_id FROM personas WHERE server_id = ${serverId} FOR UPDATE
+    `;
+    const personaImages = await tx<Array<{ reference: string }>>`
+      SELECT webhook_avatar_url AS reference FROM personas
+      WHERE server_id = ${serverId} AND webhook_avatar_url <> ''
+      UNION
+      SELECT s.avatar_url FROM persona_sprites s JOIN personas p USING (persona_id) WHERE p.server_id = ${serverId}
+    `;
+    // Exported persona cards carry this URL, so a persona imported into another server can still depend on the file.
+    const characterReferences = await tx<DeletedDmSetup["characterReferences"]>`
+      SELECT DISTINCT own.char_ref_url AS reference, EXISTS (
+        SELECT 1 FROM persona_imagegen_configs other JOIN personas p USING (persona_id)
+        WHERE other.char_ref_url = own.char_ref_url AND p.server_id <> ${serverId}
+      ) AS used_elsewhere
+      FROM persona_imagegen_configs own JOIN personas p USING (persona_id)
+      WHERE p.server_id = ${serverId} AND own.char_ref_url <> ''
+    `;
+    const voiceSamples = await tx<DeletedDmSetup["voiceSamples"]>`
+      SELECT sample_id, file_path, has_zonos_references FROM voice_samples
+      WHERE server_id = ${serverId} AND file_path <> ''
+    `;
+    const expressionMedia = await tx<DeletedDmSetup["expressionMedia"]>`
+      SELECT custom_expression_id, storage_reference FROM custom_expressions
+      WHERE server_id = ${serverId} AND storage_reference IS NOT NULL
+    `;
+
+    // This table has no foreign key to servers, so the cascade would leave its rows behind.
+    await tx`DELETE FROM legacy_channel_scope_tags WHERE server_id = ${serverId}`;
+    await tx`DELETE FROM servers WHERE server_id = ${serverId}`;
+
+    return {
+      serverId,
+      personaIds: personas.map((persona) => persona.persona_id),
+      personaImages: personaImages.map((image) => image.reference),
+      characterReferences,
+      voiceSamples,
+      expressionMedia,
+    };
   }
 
   private async sqlUpsertWelcomeConfigs(serverId: number, row: ServerWelcomeConfigsRow): Promise<void> {

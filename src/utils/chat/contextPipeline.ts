@@ -614,7 +614,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
         if (item.messageId !== message.id) return item;
         const historyItem = builtContextItems.find((entry) => entry.messageId === message.id);
         const parts = await Promise.all(
-          (historyItem?.parts ?? item.parts).map(async (part, index) => {
+          [...item.parts, ...(historyItem?.parts.slice(1) ?? [])].map(async (part, index) => {
             if (part.type !== "text" || index !== 0) return part;
             const text = await convertMentions(
               normalizeTailDirective(part.text),
@@ -642,7 +642,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
                 turn.requestSnapshot,
                 "preserve",
               );
-        return { ...item, parts, completionText };
+        return { ...item, parts, completionText, mediaDescriptors: historyItem?.mediaDescriptors };
       }),
     );
     builtContextItems = builtContextItems.filter((item) => item.messageId !== message.id);

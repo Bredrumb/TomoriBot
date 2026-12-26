@@ -26,6 +26,7 @@ import { runToolLoop } from "@/utils/chat/toolLoop";
 import {
   determineMatchingPersonas,
   hasExplicitCrossPersonaTrigger,
+  isAutochatCounterHit,
   isSelfTriggerMessage,
 } from "@/utils/chat/triggerProcessor";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
@@ -1039,7 +1040,32 @@ describe("chat regression harness", () => {
     expect(StreamOrchestrator.hasStopRequest(channelId)).toBe(false);
   });
 
-  it("exposes the executing tool name to /kill and clears it once the tool call settles", async () => {
+  it.each([
+    { name: "generate_image", args: {}, active: "generate_image" },
+    {
+      name: "interact_with_target",
+      args: { action: "hug", target: "Juno" },
+      active: "generate_image",
+    },
+    {
+      name: "interact_with_target",
+      args: { action: "hug", target: "Juno" },
+      active: "interact_with_target",
+      disabled: true,
+    },
+    {
+      name: "interact_with_target",
+      args: { action: "hug", target: "Juno" },
+      active: "interact_with_target",
+      textOnly: true,
+    },
+  ])("exposes $active to /kill during $name and clears it when the tool settles", async ({
+    name,
+    args,
+    active,
+    disabled,
+    textOnly,
+  }) => {
     const client = makeClient();
     const fixture = conversations[0];
     const message = makeMessage(fixture, client);
@@ -1049,6 +1075,7 @@ describe("chat regression harness", () => {
       isAlter: false,
       triggers: ["tomori"],
     });
+    tomoriState.config.imagegen_enabled = !disabled;
     const lockEntry = getOrCreateChannelLockEntry(channelId, guildId);
     acquireChannelLockForTurn(lockEntry, {
       messageId: message.id,
@@ -1064,11 +1091,11 @@ describe("chat regression harness", () => {
     });
     const provider = {
       streamToDiscord: async (): Promise<StreamResult> =>
-        ({ status: "function_call", data: { name: "generate_image", args: {} } }) as StreamResult,
+        ({ status: "function_call", data: { name, args } }) as StreamResult,
       getInfo: () => ({ name: "google" }),
     } as unknown as LLMProvider;
     const context = {
-      turn: { lockedTurn: { channelId, admission: { incoming: {} } } },
+      turn: { lockedTurn: { channelId, admission: { incoming: { conditioningInteraction: { textOnly } } } } },
       client,
       message,
       channel: message.channel,
@@ -1089,7 +1116,7 @@ describe("chat regression harness", () => {
       });
 
       expect(result.status).toBe("stopped_by_user");
-      expect(toolNameDuringExecution).toBe("generate_image");
+      expect(toolNameDuringExecution).toBe(active);
       expect(getChannelActiveToolName(channelId)).toBeUndefined();
     } finally {
       executeToolSpy.mockRestore();
@@ -1233,6 +1260,47 @@ describe("chat regression harness", () => {
     expect(
       determineMatchingPersonas(message, personas, client, null, false, null, false, false, false, 2, null, true, null),
     ).toEqual([]);
+  });
+
+  it("keeps an explicit trigger when the last autochat hit belongs to a jailed speaker", () => {
+    const client = makeClient();
+    const fixture = conversations[0];
+    const message = makeMessage(
+      {
+        ...fixture,
+        message: { ...fixture.message, content: "Juno, have you seen it?", mentionedUserIds: [] },
+      },
+      client,
+    );
+    const main = createPersona({
+      jailed_until: new Date(Date.now() + 60_000),
+      autoch_counter: 3,
+      autoch_next_target: 3,
+      config: { autoch_disc_ids: [channelId], autoch_threshold: 3, autoch_threshold_max: 3 },
+    });
+    const alter = createPersona({ persona_id: 2, is_alter: true, persona_nickname: "Juno", trigger_words: ["juno"] });
+    const hit = isAutochatCounterHit(main, channelId);
+    expect(hit).toBe(true);
+    const roster = [main, alter];
+    const allowed = new Set([2]);
+    expect(shouldBotReply(message, main, roster, { allowedPersonaIds: allowed, referencedMessage: null })).toBe(true);
+    expect(
+      determineMatchingPersonas(
+        message,
+        roster,
+        client,
+        null,
+        false,
+        null,
+        false,
+        hit,
+        false,
+        null,
+        null,
+        false,
+        allowed,
+      ),
+    ).toEqual([alter]);
   });
 
   it("advances the auto-trigger counter during pre-lock admission and admits when the threshold hits", async () => {

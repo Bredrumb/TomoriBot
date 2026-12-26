@@ -56,8 +56,7 @@ All Discord interactions arrive at `src/events/interactionCreate/handleCommands.
 
 1. **Autocomplete:** If `interaction.isAutocomplete()` is true, routes to `runAutocompleteCommand()`.
 2. **Chat-input slash commands:** If `interaction.isChatInputCommand()` is true, routes to `runChatInputCommand()`:
-   - Acknowledges `/help`, `/config`, and `/setup` with an ephemeral deferred reply before command loading or database work; their entry points render panels and edit that reply.
-   - Defers `/voice join` ephemerally before command loading and database checks. The join handler edits that reply with readiness or setup feedback.
+   - Matches the full command path against `READ_ONLY_PANEL_COMMANDS`. These panels, `/setup`, `/expressions manage` and `/voice join` defer privately before command loading or database checks. The handler edits that reply, including for permission denials and cooldowns.
    - Resolves category, group, and subcommand names into an execution key.
    - Evaluates server blacklist status; an unreadable status blocks execution with the temporary database error, while a confirmed blacklist entry receives the blacklist warning.
    - Checks category cooldown in `cooldownRepository`, scaling duration with `COMMAND_COOLDOWN_SCALE`.
@@ -79,7 +78,7 @@ Global dispatch mechanics:
 - `src/utils/discord/interactions/router.ts` checks the registered route list.
 - Unmatched IDs return `false`, allowing invocation-scoped collectors to process the interaction instead.
 - Outdated route versions receive a localized stale-panel notice with instructions to re-invoke the command.
-- If Discord rejects an expired interaction token, the router logs a warning and ends the attempt.
+- If Discord reports an expired or already acknowledged interaction, the router logs a warning and stops. A second callback cannot acknowledge the same click.
 - Deferred panel branches call `beginPanelInteraction()` in `src/utils/discord/interactions/panelController.ts`. This helper calls `deferUpdate()` before authorization or state loading, preventing asynchronous database reads from exceeding Discord's acknowledgement deadline. Branches that open modals remain outside `beginPanelInteraction()` because `showModal()` must serve as the primary acknowledgement.
 
 Trigger Access lives under `/config` > Behavior. Its list controls and modals use the same
@@ -117,6 +116,23 @@ Panels also count refusals that return a status such as `{ status: "write-failed
 - Failure metrics emit to two destinations: structured host logs via `log.metric`, and the database via `metricSampleRepository.recordSample("panel_failure", fields)`. The database write is non-blocking.
 - Metric aggregation groups on the machine `reason` key rather than localized heading text, so failures across different languages aggregate into uniform defect categories.
 
+## Saved server overrides
+
+`/overrides` opens a private, guild-only panel for members with Manage Server. The overview
+counts each saved setting once, including explicit values that match a server default. It counts
+distinct channels and personas separately. The editors stay in `/config`.
+
+`ServerOverrideRepository` reads the saved channel and persona settings directly. Inherited
+values, personal preferences and per-invocation model choices do not appear. A failed read
+offers a retry and disables removal. Each interaction checks permission and reloads the server.
+
+The model checklist starts with every entry on the displayed page checked. A single-use snapshot
+binds the unchecked positions to the targets and models that the user saw. Other settings require
+a confirmation tied to the saved value. The repository checks the expected values during the
+write, rolls back a batch if any selected value changed, then invalidates caches after commit.
+Removing a cooldown preserves whitelist membership. Removing an automatic responder preserves
+the channel's auto-trigger settings.
+
 ## Generation model overrides
 
 Each `/generate` subcommand and `/novelai generate image` accepts an optional `model` autocomplete. The choices combine compatible
@@ -139,6 +155,12 @@ overrides separately for NovelAI and other image models. An explicit command cho
 unchecked registration. Without one, manual generation prefers a checked default, then the first
 checked model of the requested kind. An empty selection keeps the previous manual default.
 
+`/generate image` searches saved style names and purposes for the optional `style_snippet` value.
+Manual mode resolves the name again on form submission. Automatic mode overrides the planner's
+choice with the selected name when calling `generate_image`, which resolves it before reserving
+quota. Both modes send the snippet text to the image provider and save the scene and style name
+in the prompt metadata and history.
+
 The optional `nsfw` boolean on `/generate image`, `/generate video`, and `/novelai generate image`
 controls Discord spoilers only.
 Auto image generation passes it to image tool delivery; it does not change the planner's instructions,
@@ -147,29 +169,78 @@ the generation request, or provider content filters.
 ## Reward and punishment targets
 
 `/reward` and `/punish` accept an optional `user` target alongside the existing `persona` option.
-Supplying both is rejected. User targets return an embed before persona loading, persona access checks,
-conditioning writes, or manual chat dispatch. A reason adds a playful footer without saving anything.
-Reasons appear in italics within the localized action sentence for both user and persona targets.
-Persona targets retain conditioning and manual chat behavior, including fallback persona selection
-when neither target option is supplied.
-They defer ephemerally before loading state or recording conditioning. Public action and blocked-user
-messages use a follow-up; webhook delivery keeps an ephemeral confirmation.
+Supplying both is rejected. User targets skip persona access checks, conditioning writes and
+manual chat dispatch. A user target needs workspace state only for an illustration.
+Persona targets retain conditioning and manual chat behavior, including fallback persona
+selection when neither target option is supplied. Both persona targeting and image requests defer
+ephemerally before loading state. A successful webhook post leaves an ephemeral confirmation.
+
+Only managers can set `hours` on `/punish jail` to silence a persona or use `/reward pardon` to release one.
+
+Each manual gesture starts a new chain. Commands request an image unless the invoker sets
+`generate_image` to false. A delivered image or an explicit opt-out makes all replies
+text-only. Otherwise the first persona to return the gesture may illustrate it. An explicit
+`style_snippet` overrides the server's gesture style for one illustration. The commands reject a
+style with images off and check the selected name before recording conditioning or sending a gesture.
+
+The provider and configuration panels share the server and personal image model pickers.
+Each radio page offers **Automatic** and up to nine enabled text-to-image models. Automatic
+follows the most recently enabled eligible model. The server's **Image Generation Defaults**
+page stores a single optional default on the style snippet itself. With ten or more styles,
+a single-select menu fits all styles and the option to clear the default. Neither preference
+changes model or style selection for `/generate image` or the `generate_image` tool.
+
+The commands and `interact_with_target` show `Reason` whenever the sender supplies a reason,
+including on text-only replies and failed illustrations. The button looks up the clicked message
+in `minimal_notice_refs`. An illustration with a stand-in also gets `Who's THAT?`. Both buttons
+open read-only modals in the viewer's language. Neither reads conditioning history or grants
+access to the management panel.
+
+When an illustration fails, `Image Error` opens a private explanation. The invoker webhook is
+deleted after posting, so the button uses the global gesture route and can report expired details.
+The shard keeps up to 512 failures by message ID for 15 minutes. Provider replies stay out of
+the gesture and tool result. Only the [gated error modal](/architecture/pipelines/provider/03-chunk-normalization/)
+can display redacted provider text. Access follows the image credential used for that request.
 
 ## Interaction timing rules
 
-Discord requires interaction acknowledgement within approximately three seconds of generation (`interaction.createdTimestamp`). An acknowledgement taking longer than 1.5 seconds emits a rate-limited latency warning (`INTERACTION_ACK_WARN_MS`). After acknowledgement, the bot has up to 15 minutes to complete work.
+Discord allows three seconds from `interaction.createdTimestamp` for the first reply, deferral or
+modal. After acknowledgement, the token lasts up to 15 minutes. The dispatcher logs private commands
+that take at least 1.5 seconds from creation to completion. The interaction ID, age at dispatch,
+age at the first request and acknowledgement duration distinguish a late arrival from a slow
+callback or slow rendering. `acknowledgePanelInteraction()` checks the same threshold after
+`deferUpdate()`.
 
-When Discord returns `Unknown interaction`, command dispatch stops and records a warning. The expired token cannot carry an error reply.
-
-Routed interaction failures record the interaction's age at dispatch and the dispatch duration. Raw
-modal REST failures record its age before the request and the request duration, so logs distinguish
-late arrival from handler work and Discord request latency.
+Routed failures record dispatch age and duration. Raw modal failures also record request age and
+duration. For Discord errors `10062` (unknown interaction) and `40060` (already acknowledged), log
+the code and timing without the callback URL or request body. An expired token cannot carry an
+error reply.
 
 ### Reply and deferral ownership
 
-A fast command can reply directly. Commands that need database, network, or other asynchronous work acknowledge first with `deferReply()`. Synchronous rejection checks can run before deferral.
+The dispatcher requests confirmation when deferring a read-only panel such as `/providers` or
+`/personal providers`. On `40060`, `deferPrivatePanelReply()` fetches the original reply. Continue
+only when both `Ephemeral` and `Loading` are set. A completed, public or unavailable reply ends
+the command before any cooldown or panel work. The handler edits the pending reply once.
 
-Opening a modal acknowledges the original interaction with `showModal()`, so pre-deferral prevents the modal from opening. Pre-modal reads must fit within the acknowledgement deadline. The modal submission is a new interaction: `promptWithRawModal()` can auto-defer that submission when passed `MessageFlags.Ephemeral`, or its caller can defer the returned submission before asynchronous work.
+Keep actions out of that recovery path. Setup can create a draft, expression management can
+synchronize records and joining voice can start a session. Each stops on a deferral conflict.
+Commands outside the dispatcher list own their first response.
+
+Opening a modal acknowledges the click. Never defer that interaction first. Model settings use
+`loadForPanelModal()` for the workspace lookup. Image model and style pickers share the same
+two-second budget across their reads, including personal and provider panels. If a read takes too
+long, the router replies privately so the user can try again. Only race the data load against the
+timer. A late result must never open a modal or save a change.
+
+Discord sends no event when someone closes a modal. After a dropdown opens a modal or gets
+a private refusal, `restorePanelSelect()` uses the interaction webhook to send the original
+panel components again. This restores the panel's defaults so the same action can open the
+form again. A failed refresh leaves the first response in place.
+
+A modal submission starts a new interaction. Recheck permission and the displayed selection
+against current data before saving. `promptWithRawModal()` can defer the submission when passed
+`MessageFlags.Ephemeral`, or its caller can defer it before asynchronous work.
 
 ### Pattern 3A and 3B: Checkbox management modals
 
@@ -243,12 +314,12 @@ Persistence is described in
 - `legal`
 - `matrix`
 - `memories`
-- `model`
 - `moderation`
 - `novelai`
 - `nsfw`
 - `nudge-studio`
 - `nuke`
+- `overrides`
 - `persona`
 - `personal`
 - `ping`

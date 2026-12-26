@@ -7,6 +7,17 @@ sidebar:
 TomoriBot pode gerar imagens a partir de uma descrição ou editar uma imagem de referência. Peça a ela no chat ou use
 `/generate image`. Para geração manual com o [NovelAI](/features/integrations/novelai/#image-generation), use `/novelai generate image`.
 
+:::tip
+Se um pedido no chat não gerar uma imagem, experimente `Escrever meu próprio prompt` em
+`/generate image`. Essa opção chama o modelo de imagem diretamente, mesmo quando o modelo de
+chat não consegue usar ferramentas.
+:::
+
+Em `Desenhar o que está acontecendo agora`, use `persona` para escolher quem planeja e publica a
+imagem. Se deixar o campo em branco, a persona principal publica a imagem. Se você não puder usá-la
+nesse canal, a TomoriBot escolhe a primeira persona disponível. A opção `Escrever meu próprio prompt`
+ignora `persona`.
+
 ## O Que Ela Pode Fazer
 
 - **Texto para imagem**: gera uma imagem a partir de uma descrição.
@@ -37,13 +48,34 @@ Cada fonte de tag pode ser editada no local com um modal pré-preenchido:
 - **`/personal config`**: suas próprias tags de aparência, aplicadas sempre que uma geração de imagem fizer referência a você. Acompanha você em todos os servidores (consulte [Personalização](/pt-BR/features/knowledge/personalization/)).
 - **`/config` > `Modelos` > `Padrões de Geração de Imagem`**: use `Editar Positivas` e `Editar Negativas` para definir tags padrão adicionadas ou excluídas de cada geração. Tags negativas só se aplicam quando o back-end oferece suporte a prompts negativos. O envio de uma caixa vazia redefine os padrões integrados.
 
+Por padrão, a TomoriBot tenta ilustrar os gestos de brincadeira no chat e em `/reward` e
+`/punish`. Defina `generate_image` como `false` no comando para pular a imagem, inclusive quando
+uma persona retribuir o gesto. Cada interação tem no máximo uma imagem. Se o primeiro gesto vier
+sem imagem e você tiver mantido as imagens ativadas, a primeira resposta pode incluir uma.
+Um novo comando inicia outra interação.
+
+- Abra `/providers` ou `/personal providers` e escolha `Alterar modelo de imagem padrão`.
+  A opção `Automático` usa o modelo que você ativou por último entre os que geram imagens a partir de texto.
+- Em `/config` > `Modelos` > `Padrões de Geração de Imagem`, escolha `Alterar estilo padrão`.
+  Para trocar o estilo em um único gesto, busque pelo nome ou pela finalidade em `style_snippet`.
+
+Essas configurações valem só para gestos. Cada imagem gerada com a chave do servidor
+consome uma unidade da sua cota de imagens.
+
+Se você não tiver tags de aparência nem uma imagem de referência válida, a TomoriBot pode
+enviar seu avatar do Discord ao provedor de imagens. Para evitar isso, escolha o nível de
+privacidade `Completo`.
+
 ## Estilos salvos
 <!-- anchor: style-snippets -->
 
-Peça um estilo salvo pelo nome, por exemplo, “Desenhe uma estação tranquila no estilo Tarde de chuva.”
-TomoriBot também pode escolher um estilo pela descrição. Para cada imagem, ela acrescenta o trecho
-de prompt de um único estilo às tags positivas padrão do servidor. Isso funciona tanto no chat
-quanto na geração automática de imagens.
+Nos dois modos de `/generate image`, use `style_snippet` para buscar estilos salvos por nome ou
+finalidade. Escolha um e descreva a cena. Com `Escrever meu próprio prompt`, a TomoriBot aplica
+o trecho de estilo diretamente ao seu prompt.
+
+No chat, você pode pedir "Desenhe uma estação tranquila no estilo Tarde de chuva." A TomoriBot
+também pode escolher um estilo pela descrição no chat ou quando você deixa `style_snippet` em
+branco no modo automático. Nos dois casos, ela acrescenta o trecho às tags positivas padrão do servidor.
 
 Quem tem a permissão Gerenciar Servidor pode salvar até 24 estilos em `/config` > `Modelos` >
 `Padrões de Geração de Imagem`. Qualquer pessoa no servidor pode usá-los. TomoriBot preserva as

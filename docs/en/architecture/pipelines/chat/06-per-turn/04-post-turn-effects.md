@@ -35,6 +35,8 @@ flowchart TD
      via `buildSpeakerGuardRetryDirective()`.
    - Re-enters `tomoriChat()` with `skipLock=true`, incremented `retryCount`, pinned persona, and carried
      expression delivery receipts so already-posted stickers or reactions are not duplicated.
+   - Keeps `interact_with_target` disabled if the turn already used it. A retry can finish the
+     text reply without repeating the gesture or charging for another illustration.
    - Upon retry exhaustion, deliberate turns post a warning embed while passive autochat turns stay silent.
 3. **Text quota settlement**: `settleTextQuota()` checks whether text quota was reserved during admission
    and whether the turn delivered text or any provider call answered. Either keeps the reserved unit as the

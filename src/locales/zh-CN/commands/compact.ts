@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `把摘要保存为文档`,
     save_as_doc_name_label: `文档名称`,
     save_as_doc_name_description: `这份文档在文档库中的名称（最多 64 个字符）。`,
+    save_as_doc_persona_question: "哪个人格可以使用这份文档？",
     save_as_doc_persona_label: `人格`,
     save_as_doc_persona_description: `哪个人格可以使用这份文档。保留「所有人格」可在全服务器共享。`,
     save_as_doc_persona_all: `所有人格`,

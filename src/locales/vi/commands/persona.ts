@@ -134,11 +134,14 @@ export default {
       summary_lorebook: `Mục lorebook: {count}`,
       summary_more_triggers: `(+{count} nữa)`,
       summary_memories_kept: `Bộ nhớ máy chủ đã giữ lại: {count}`,
+      summary_memories_not_carried:
+        "Ở đây mình không xác minh được bộ nhớ cũ có thuộc về persona trong tệp hay không, nên mình không chuyển bộ nhớ đó sang.",
       summary_memories_fresh: `Bộ nhớ: bắt đầu mới`,
       imported_confirmation: `**{nickname}** đã được nhập. Thông tin chi tiết được đăng trong kênh này.`,
       post_missing_permission: `Đã nhập persona nhưng tôi không thể gửi thông báo xác nhận. Hãy nhờ quản trị viên cấp quyền {permission} trong kênh này.`,
       nickname_update_success: `Đã cập nhật biệt danh trên máy chủ.`,
-      nickname_update_failed: `🟡 Không thể cập nhật biệt danh máy chủ, có thể do giới hạn tốc độ của Discord. Vui lòng đổi thủ công.`,
+      nickname_update_failed:
+        "🟡 Mình không đổi được biệt danh trên máy chủ. Hãy đặt biệt danh của mình trên Discord thành tên của persona chính.",
       avatar_update_success: `Đã cập nhật avatar trên máy chủ.`,
       avatar_update_skipped_no_image: `🟡 Tệp được nhập không có ảnh avatar, nên avatar của persona chính hiện tại được giữ nguyên.`,
       avatar_update_rate_limited: `🟡 Avatar máy chủ không được cập nhật do giới hạn tốc độ của Discord. Vui lòng đổi thủ công.`,

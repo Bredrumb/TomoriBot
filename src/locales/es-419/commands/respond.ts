@@ -9,6 +9,8 @@ export default {
     success_title: `Respuesta manual activada`,
     success_description: `Respondiendo al último mensaje en este canal como la última persona...`,
     notice_footer: `Iniciado por {user}`,
+    jailed_title: "En la cárcel",
+    jailed_description: "{bot} podrá volver a hablar {time}.",
     invalid_persona_description: `Elige una persona disponible del autocompletado o escribe su nombre completo.`,
     no_smart_model_title: `No se encontró ningún modelo de razonamiento`,
     no_smart_model_description: `No se encontró ningún modelo de razonamiento para tu proveedor de IA actual. Usa \`/config\` > Modelos > Cambiar modelos para cambiar a un proveedor que admita modelos de razonamiento.`,

@@ -38,6 +38,7 @@ import memory from "./commands/memory";
 import teach from "./commands/teach";
 import forget from "./commands/forget";
 import model from "./commands/model";
+import overrides from "./commands/overrides";
 import mcps from "./commands/mcps";
 import capabilities from "./commands/capabilities";
 import provider from "./commands/provider";
@@ -104,6 +105,7 @@ export default {
     ...teach,
     ...forget,
     ...model,
+    ...overrides,
     ...mcps,
     ...capabilities,
     ...provider,

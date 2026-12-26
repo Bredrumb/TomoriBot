@@ -19,15 +19,22 @@ import type { ChatInputCommandInteraction, Client, Message, ModalSubmitInteracti
 import { createHash } from "node:crypto";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { saveSpeechVoiceBinding, loadSpeechVoiceBinding } from "@/utils/db/repositories/SpeechRepository";
+import { signLineageProof } from "@/utils/persona/lineageProof";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
 import { embedMetadataInPNG, extractMetadataFromPNG } from "@/utils/image/pngMetadata";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { UNPAIRED_SAMPLE_DIALOGUE_SENTINEL, type PresetExportData } from "@/types/preset/presetExport";
-import { presetRepository, personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
+import {
+  presetRepository,
+  personaRepository,
+  personaSpriteRepository,
+  personalMemoryRepository,
+} from "@/utils/db/repositories";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import type { PersonaAuthoredIdleNudge } from "@/modules/natural-nudges/db/types";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
-import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
+import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 import { personaSpriteSchema } from "@/types/db/schema";
 import { buildPersonaBundle, readPersonaBundle } from "@/utils/persona/personaBundleArchive";
@@ -191,6 +198,162 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     await cleanupFixtures(testSql);
   });
 
+  describe("card memory identity", () => {
+    const sourceServer = "_rt_lineage_source";
+    const officialId = 900_615;
+    let source: PresetExportData;
+    let sourceId: number;
+
+    beforeAll(async () => {
+      const [server] = await testSql`INSERT INTO servers (server_disc_id) VALUES (${sourceServer}) RETURNING server_id`;
+      const [persona] = await testSql`
+        INSERT INTO personas (server_id, persona_nickname, is_alter) VALUES (${server.server_id}, 'Juno', false)
+        RETURNING persona_id, persona_lineage_id
+      `;
+      sourceId = Number(persona.persona_lineage_id);
+      await testSql`INSERT INTO persona_configs (persona_id, trigger_words) VALUES (${persona.persona_id}, ARRAY['juno'])`;
+      await testSql`INSERT INTO personal_memories (user_id, persona_lineage_id, content)
+        VALUES (${refs.userId}, ${sourceId}, 'I like stargazing.')`;
+      const exported = await presetRepository.exportPresetData(sourceServer);
+      if (!exported.success) throw new Error(exported.error);
+      source = exported.data.data;
+      await insertCardPreset("_rt_lineage_preset", officialId, []);
+    });
+
+    afterEach(async () => {
+      await resetMainPersona(refs.personaId);
+      await testSql`UPDATE personas SET persona_lineage_id = ${refs.personaLineageId} WHERE persona_id = ${refs.personaId}`;
+      await testSql`DELETE FROM server_memories WHERE server_id = ${refs.serverId}`;
+    });
+
+    afterAll(async () => {
+      await testSql`DELETE FROM servers WHERE server_disc_id = ${sourceServer}`;
+      await testSql`DELETE FROM persona_presets WHERE preset_lineage_id = ${officialId}`;
+    });
+
+    async function importBoth(data: PresetExportData, identityMode: "preserve" | "fork" = "preserve") {
+      const serverDiscId = FIXTURE_IDS.serverDiscId;
+      const alter = await importAlterPreset({
+        client: {} as Client,
+        guild: null,
+        serverDiscId,
+        presetData: data,
+        identityMode,
+        avatarImageBuffer: null,
+      });
+      if (!alter.ok) throw new Error(alter.reason);
+      const [alterRow] = await testSql`
+        DELETE FROM personas WHERE persona_id = ${alter.personaId} RETURNING persona_lineage_id
+      `;
+      const main = await presetRepository.importPresetData(serverDiscId, data, identityMode);
+      if (!main.success) throw new Error(main.error);
+      const [mainRow] = await testSql`SELECT persona_lineage_id FROM personas WHERE persona_id = ${refs.personaId}`;
+      return [
+        { id: Number(mainRow.persona_lineage_id), outcome: main.lineageOutcome },
+        { id: Number(alterRow.persona_lineage_id), outcome: alter.lineageOutcome },
+      ];
+    }
+
+    it("keeps another server's personal memories out of unsigned imports", async () => {
+      const memories = (id: number) => personalMemoryRepository.loadForUserLineage(refs.userId, id, false);
+      expect(await memories(sourceId)).toHaveLength(1);
+      const results = await importBoth(cardData("Iris", { persona_lineage_id: sourceId }));
+      expect(await Promise.all(results.map(({ id }) => memories(id)))).toEqual([[], []]);
+      for (const result of results) {
+        expect(result.id).not.toBe(refs.personaLineageId);
+        expect(result.outcome).toBe("not_carried");
+      }
+    });
+
+    it("preserves a signed export in a different server unless the importer starts fresh", async () => {
+      expect(source.lineage_proof).toBeString();
+      const bundle = await cardBundle(source);
+      for (const result of await importBoth(bundle.preset.data))
+        expect(result).toEqual({ id: sourceId, outcome: "kept" });
+      await resetMainPersona(refs.personaId);
+      for (const result of await importBoth(source, "fork")) {
+        expect(result.id).not.toBe(sourceId);
+        expect(result.outcome).toBe("fresh");
+      }
+    });
+
+    it("restores a local unsigned card from server memories after the persona was removed", async () => {
+      const removed = await personaRepository.createAlterPersona({
+        serverId: refs.serverId,
+        nickname: "Iris",
+        attributes: [],
+        sampleDialoguesIn: [],
+        sampleDialoguesOut: [],
+      });
+      if (!removed?.persona_id) throw new Error("Missing alter");
+      const id = Number(removed.persona_lineage_id);
+      await testSql`INSERT INTO server_memories (server_id, persona_lineage_id, content)
+        VALUES (${refs.serverId}, ${id}, 'The observatory opens at sunset.')`;
+      expect(await personaRepository.removePersona(removed.persona_id)).toBe(true);
+      for (const result of await importBoth(cardData("Iris", { persona_lineage_id: id }))) {
+        expect(result).toEqual({ id, outcome: "kept" });
+      }
+    });
+
+    it("refuses the global memory ID even when the server has global memories", async () => {
+      await testSql`INSERT INTO server_memories (server_id, persona_lineage_id, content)
+        VALUES (${refs.serverId}, 0, 'The cafe opens at noon.')`;
+      for (const result of await importBoth(cardData("Iris", { persona_lineage_id: 0 }))) {
+        expect(result.id).toBeGreaterThan(0);
+        expect(result.outcome).toBe("not_carried");
+      }
+    });
+
+    it.each([
+      "unsigned",
+      "signed",
+      "absent",
+    ])("resolves an official match when the card's identity is %s", async (claim) => {
+      const data = cardData("Iris", {
+        preset_lineage_id: officialId,
+        persona_lineage_id: claim === "absent" ? undefined : sourceId,
+        lineage_proof: claim === "signed" ? source.lineage_proof : undefined,
+      });
+      for (const result of await importBoth(data)) {
+        expect(result.id).toBe(claim === "signed" ? sourceId : officialId);
+        expect(result.outcome).toBe(claim === "unsigned" ? "not_carried" : "kept");
+      }
+    });
+
+    it("keeps the main identity and creates a new alter identity for a card without one", async () => {
+      const [main, alter] = await importBoth(cardData("Iris"));
+      expect(main).toEqual({ id: refs.personaLineageId, outcome: "kept" });
+      expect(alter.id).not.toBe(main.id);
+      expect(alter.outcome).toBe("fresh");
+    });
+
+    it("can still load a new persona elsewhere after an unsigned maximum ID and a restart", async () => {
+      const [sequence] = await testSql`SELECT last_value FROM persona_lineage_id_seq`;
+      const data = cardData("Iris", { persona_lineage_id: Number.MAX_SAFE_INTEGER });
+      try {
+        expect((await presetRepository.importPresetData(sourceServer, data)).success).toBe(true);
+        await executeTestSqlFile("src/db/schema.sql");
+        const created = await personaRepository.createAlterPersona({
+          serverId: refs.serverId,
+          nickname: "Vela",
+          attributes: [],
+          sampleDialoguesIn: [],
+          sampleDialoguesOut: [],
+        });
+        if (!created?.persona_id) throw new Error("Missing new alter");
+        const rows = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+        expect(rows.some((row) => row.persona_id === created.persona_id)).toBe(true);
+      } finally {
+        await testSql`DELETE FROM personas WHERE server_id = ${refs.serverId} AND is_alter`;
+        await testSql`UPDATE personas SET persona_lineage_id = ${sourceId}
+          WHERE server_id = (SELECT server_id FROM servers WHERE server_disc_id = ${sourceServer})`;
+        await testSql`SELECT setval('persona_lineage_id_seq', ${sequence.last_value}, true)
+          FROM persona_lineage_id_seq WHERE last_value >= ${Number.MAX_SAFE_INTEGER}`;
+        await replayDeploymentMigrations();
+      }
+    });
+  });
+
   it("keeps official-preset alter bundles independent and preserves filtered triggers after media restore", async () => {
     const presetLineageId = 900_612;
     const uniqueTrigger = "_rt_bundle_unique";
@@ -209,6 +372,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
           cardData(`_rt_bundle_alter_${identityMode}`, {
             preset_lineage_id: presetLineageId,
             persona_lineage_id: presetLineageId,
+            lineage_proof: signLineageProof(presetLineageId),
             trigger_words: [CARD_PRESET_TRIGGER, uniqueTrigger],
             naming_config: naming,
           }),
@@ -1093,6 +1257,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
       expect(await roster()).toHaveLength(limit - 1);
       const accepted = await submit(source, "_rt_iris");
       expect(accepted).toContain(localizedCopy(locale, "commands.persona.import.alter_success_title"));
+      expect(guildIdentity.setGuildBotNickname).not.toHaveBeenCalled();
       const full = await roster();
       expect(full).toHaveLength(limit);
       expect(full.filter((row) => row.is_alter)).toHaveLength(limit - 1);
@@ -1114,6 +1279,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server persona limit", () => {
     const replaced = await roster();
     expect(replaced).toHaveLength(50);
     expect(replaced[0]).toMatchObject({ persona_id: refs.personaId, is_alter: false, is_pointer: true });
+    expect(replaced[0].persona_nickname).toBe(localizedCopy(locale, "general.defaults.bot_name"));
+    expect(guildIdentity.setGuildBotNickname).toHaveBeenCalledWith(serverDiscId, replaced[0].persona_nickname);
 
     expect(await submit("import", "_rt_mira", "main")).toContain(
       localizedCopy(locale, "commands.persona.import.success_title"),

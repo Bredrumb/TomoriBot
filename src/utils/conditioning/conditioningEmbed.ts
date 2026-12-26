@@ -1,6 +1,17 @@
-import { EmbedBuilder, escapeMarkdown } from "discord.js";
+import {
+  type ActionRowBuilder,
+  type AttachmentBuilder,
+  type ButtonBuilder,
+  EmbedBuilder,
+  LimitedCollection,
+} from "discord.js";
 import type { ConditioningType } from "@/types/db/schema";
 import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/utils/conditioning/conditioning";
+import type { InteractionIllustration, InteractionImageError } from "@/utils/conditioning/conditioningImage";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
+import { generatedImageFiles } from "@/utils/discord/generatedImageMessage";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
+import { buildTextDisplayModalRow } from "@/utils/discord/textDisplayModal";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
@@ -31,7 +42,7 @@ export function buildConditioningIgnoredEmbed(params: {
     );
 }
 
-export function buildConditioningInteractionEmbed(params: {
+interface InteractionEmbedOptions {
   locale: string;
   type: ConditioningType;
   actionKey: ConditioningActionKey;
@@ -41,7 +52,12 @@ export function buildConditioningInteractionEmbed(params: {
   reasonText: string;
   extraContext?: Record<string, string>;
   footerKey: string | null;
-}): EmbedBuilder {
+}
+
+export function buildConditioningInteractionEmbed(
+  params: InteractionEmbedOptions,
+  imageFilename?: string,
+): EmbedBuilder {
   const keys = CONDITIONING_ACTION_LOCALE_KEYS[params.actionKey];
   const titleKeys = keys.embed_titles;
   const titleKey = titleKeys[Math.floor(Math.random() * titleKeys.length)];
@@ -50,20 +66,79 @@ export function buildConditioningInteractionEmbed(params: {
     .setTitle(localizedStatusTitle(params.locale, titleKey, color))
     .setColor(color)
     .setDescription(
-      localizer(
-        params.locale,
-        params.reasonText.length > 0 ? keys.embed_description_with_reason : keys.embed_description,
-        {
-          user: params.actorLabel,
-          bot: params.targetMention ?? params.targetName,
-          reason: escapeMarkdown(params.reasonText),
-          ...params.extraContext,
-        },
-      ),
+      localizer(params.locale, keys.embed_description, {
+        user: params.actorLabel,
+        bot: params.targetMention ?? params.targetName,
+        ...params.extraContext,
+      }),
     );
 
-  if (params.reasonText.length > 0 && params.footerKey) {
-    embed.setFooter({ text: localizer(params.locale, params.footerKey, { bot: params.targetName }) });
+  if (imageFilename) embed.setImage(`attachment://${imageFilename}`);
+  if (params.footerKey && (params.reasonText || params.extraContext?.duration)) {
+    embed.setFooter({
+      text: localizer(params.locale, params.footerKey, { bot: params.targetName, ...params.extraContext }),
+    });
   }
   return embed;
+}
+
+export interface ConditioningPost {
+  embeds: EmbedBuilder[];
+  files?: AttachmentBuilder[];
+  components?: ActionRowBuilder<ButtonBuilder>[];
+  withComponents?: boolean;
+}
+
+const IMAGE_ERROR_TTL_MS = 15 * 60_000;
+const imageErrors = new LimitedCollection<string, InteractionImageError>({ maxSize: 512 });
+
+export async function recordTextOnlyInteraction(
+  messageId: string,
+  reason: string,
+  error?: InteractionImageError,
+): Promise<void> {
+  if (error) {
+    imageErrors.set(messageId, error);
+    setTimeout(() => imageErrors.delete(messageId), IMAGE_ERROR_TTL_MS).unref();
+  }
+  if (reason) await recordMinimalNoticeRef(messageId, { kind: "interaction_reason", body: reason });
+}
+
+export function getInteractionImageError(messageId: string): InteractionImageError | undefined {
+  return imageErrors.get(messageId);
+}
+
+export function buildConditioningInteractionPost(
+  params: InteractionEmbedOptions,
+  illustration?: InteractionIllustration,
+): ConditioningPost {
+  const embed = buildConditioningInteractionEmbed(params, illustration?.image?.filename);
+  const { locale, reasonText } = params;
+  const buttons = [];
+  if (reasonText) {
+    buttons.push({
+      customId: buildConditioningRouteId({ action: "reason", locale }),
+      label: localizer(locale, "commands.conditioning.shared.reason_button"),
+    });
+  }
+  if (illustration && !illustration.image) {
+    embed.setDescription(
+      `${embed.data.description}\n-# ${localizer(locale, "commands.conditioning.shared.image_unavailable")}`,
+    );
+    buttons.push({
+      customId: buildConditioningRouteId({ action: "image-error", locale }),
+      label: localizer(locale, "commands.conditioning.shared.image_error_button"),
+    });
+  }
+  if (illustration?.standIn) {
+    buttons.push({
+      customId: buildConditioningRouteId({ action: "stand-in", locale, subject: illustration.standIn }),
+      label: localizer(locale, "commands.conditioning.shared.stand_in_button"),
+    });
+  }
+  return {
+    embeds: [embed],
+    ...(illustration?.image ? { files: generatedImageFiles(illustration.image) } : {}),
+    ...(buttons.length ? { components: [buildTextDisplayModalRow(buttons)], withComponents: true } : {}),
+  };
 }

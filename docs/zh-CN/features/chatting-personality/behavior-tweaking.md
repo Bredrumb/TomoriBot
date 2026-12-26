@@ -6,6 +6,8 @@ sidebar:
 
 你可以在`/config`中调整TomoriBot能执行哪些操作，以及如何生成回复，包括权限设置。人格设置请见[多个人格](/zh-CN/features/chatting-personality/multiple-personas/)，知识设置请见[记忆](/zh-CN/features/knowledge/memory/long-term-memory/)。
 
+拥有`管理服务器`权限时，可以运行`/overrides`查看哪些频道和人格有独立设置。在`模型`中，取消勾选要移除的覆盖设置。在`提示词`、`上下文提醒`或`行为`中，点击`查看`就能看到已保存的内容，以及在`/config`中编辑的位置。移除提示词或上下文提醒会删除已保存的文本。确认前，请先复制你想保留的内容。
+
 ## 功能开关：她被允许做什么
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
 

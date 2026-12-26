@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import JSZip from "jszip";
 import { presetRepository } from "@/utils/db/repositories/PresetRepository";
+import { log } from "@/utils/misc/logger";
 import { readCharxCard, type CharxReadLimits } from "@/utils/persona/charxArchive";
 
 const LIMITS: CharxReadLimits = {
@@ -290,6 +291,52 @@ describe("charx archive reader", () => {
 
     const result = await readCharxCard(buffer, { ...LIMITS, maxAssets: 1 });
     expect(result).toEqual({ ok: false, reason: "assets_too_large" });
+  });
+
+  it("reports a flood of unlisted files as more media than an import can inspect", async () => {
+    const files = Array.from({ length: 1000 }, (_, index) => [`extra/${index}.txt`, "x"]);
+    const buffer = await buildCharx({ extraRootFiles: Object.fromEntries(files) });
+
+    expect(await readCharxCard(buffer, LIMITS)).toEqual({ ok: false, reason: "assets_too_large" });
+  });
+
+  it("reads a card at the asset limit with a metadata file per asset and long non-Latin names, after a Mac copied it", async () => {
+    const maxAssets = 500;
+    const names = Array.from({ length: maxAssets }, (_, index) => `${"별".repeat(40)}${index}`);
+    const assets = names.map((name) => ({
+      type: "emotion",
+      uri: `embeded://assets/emotion/image/${name}.png`,
+      name,
+      ext: "png",
+    }));
+    const zip = new JSZip();
+    zip.file("card.json", JSON.stringify(v3Card({ assets })));
+    for (const path of names.flatMap((name) => [`assets/emotion/image/${name}.png`, `x_meta/${name}.json`])) {
+      zip.file(path, "asset");
+      zip.file(`__MACOSX/${path.replace(/([^/]+)$/, "._$1")}`, "resource fork");
+    }
+    const buffer = await zip.generateAsync({
+      type: "nodebuffer",
+      encodeFileName: (name) => name.replaceAll("별", "#Ubcc4"),
+    });
+
+    const result = await readCharxCard(buffer, { ...LIMITS, maxAssets });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.ignoredAssetCount).toBe(maxAssets);
+  });
+
+  it("stops inflating a card at its declared size", async () => {
+    const zip = new JSZip();
+    zip.file("card.json", Buffer.alloc(8 * 1024 * 1024));
+    const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    buffer.writeUInt32LE(10, buffer.lastIndexOf("card.json") - 46 + 24);
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      expect(await readCharxCard(buffer, LIMITS)).toEqual({ ok: false, reason: "invalid_card" });
+      expect(warn.mock.calls[0]?.[1]).toMatchObject({ code: "ERR_BUFFER_TOO_LARGE" });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("rejects an asset tree whose declared total size exceeds the budget", async () => {

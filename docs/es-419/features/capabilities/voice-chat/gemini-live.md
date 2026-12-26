@@ -6,7 +6,7 @@ aiGenerated: true
 ---
 
 Gemini Live es una llamada individual. Gemini escucha tu voz directamente y responde en voz alta
-como la persona principal. No requiere modelos separados de transcripción y voz. Necesitas una
+como la persona que elijas. No requiere modelos separados de transcripción y voz. Necesitas una
 clave de Google con acceso a Gemini Live 1.
 
 ## Iniciar una llamada con Gemini Live
@@ -16,8 +16,9 @@ clave de Google con acceso a Gemini Live 1.
    puede cubrir el costo con su clave de Google si sus ajustes y los tuyos lo permiten.
 2. Activa `Mensajes y chat de voz` y concede al bot los permisos que se indican en la
    [configuración](/features/capabilities/voice-chat/setup/#set-up-the-server).
-3. Entra a un canal de voz sin otras personas y ejecuta `/voice join mode:Live`. Espera el aviso de
-   que Gemini ya te escucha antes de hablar.
+3. Entra a un canal de voz sin otras personas y ejecuta `/voice join mode:Live`. Elige un alter
+   de la lista `persona` o deja el campo en blanco para hablar con la persona principal.
+   Antes de hablar, espera el aviso de que Gemini ya te escucha.
 
 Elige la voz de la persona en `/config` > `Persona` > `Voz` > `Voz de Live`, o deja el campo
 vacío para usar la voz predeterminada de Google. Puedes interrumpir una respuesta o escribir con

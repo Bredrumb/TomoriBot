@@ -607,6 +607,14 @@ describe("nudge persona mention handoffs", () => {
     expect(lockEntry.messageQueue.map((job) => job.selectedPersonaId)).toEqual([3]);
   });
 
+  it("skips a jailed mention before counting the nudge match limit", async () => {
+    const { context, lockEntry } = nudgeTurn();
+    context.tomoriState.config.match_limit = 1;
+    context.allPersonas[2].jailed_until = new Date(Date.now() + 60_000);
+    await runPostTurnEffects(context, delivered("@Mirri and @Juno"));
+    expect(lockEntry.messageQueue.map((job) => job.selectedPersonaId)).toEqual([2]);
+  });
+
   it("lets a nudge reply mention another persona while consuming the existing cascade budget", async () => {
     const { context, incoming, lockEntry } = nudgeTurn();
     incoming.isPersonaJob = true;
@@ -718,6 +726,30 @@ describe("persona chain bookkeeping", () => {
       toolResponseDelivered: true,
     });
     expect(chain).toMatchObject({ triggerCount: 1, lastRespondedPersonaId: personaId });
+  });
+
+  it("keeps the gesture tool disabled when retrying after an illustrated gesture", async () => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const incoming = context.turn.lockedTurn.admission.incoming;
+    incoming.retryCount = 0;
+    incoming.manualStreamingContextOverrides = { disableCrossChannelMessage: true };
+    Object.assign(context.streamingContext, incoming.manualStreamingContextOverrides, {
+      disableConditioningInteraction: true,
+    });
+    const retry = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+    restores.push(retry);
+    await runPostTurnEffects(context, {
+      ...emptyResponseResult,
+      streamResults: [
+        { status: "function_call", data: { name: "interact_with_target", args: { target: "Juno", action: "hug" } } },
+        { status: "empty_response", data: { finishReason: "length" } },
+      ],
+      toolResponseDelivered: true,
+    });
+    expect(retry.mock.calls[0][0].manualStreamingContextOverrides).toMatchObject({
+      disableCrossChannelMessage: true,
+      disableConditioningInteraction: true,
+    });
   });
 
   it("counts a sticker and its retried follow-up as one persona reply", async () => {

@@ -272,7 +272,9 @@ export async function loadConfigModelChoices(
   locale = "en-US",
   textModelFilter?: (model: LlmRow) => boolean,
 ): Promise<ConfigModelChoice[]> {
-  return loadProviderModelChoices({ kind: "server", ownerId: serverId }, capability, provider, locale, textModelFilter);
+  return loadProviderModelChoices({ kind: "server", ownerId: serverId }, capability, provider, locale, {
+    textModelFilter,
+  });
 }
 
 type ConfigModelSetResult =
@@ -328,6 +330,12 @@ type ConfigRandomizerResult =
 type ConfigImageTagsResult =
   | { status: "success"; tags: string[]; reset: boolean }
   | { status: "no-tags" | "too-many" | "tag-too-long" | "invalid" | "write-failed" };
+
+interface ImageStyleList {
+  serverId: number;
+  serverDiscId: string;
+  styles: readonly ImageStyleSnippet[];
+}
 
 type ConfigNaiParametersResult =
   | { status: "success" }
@@ -430,13 +438,12 @@ export interface ConfigModelOperations {
     negative: boolean;
     rawInput: string;
   }): Promise<ConfigImageTagsResult>;
-  changeImageStyle(input: {
-    serverId: number;
-    serverDiscId: string;
-    styles: readonly ImageStyleSnippet[];
-    index: number;
-    snippet: ImageStyleSnippet | null;
-  }): Promise<
+  setDefaultImageStyle(
+    input: ImageStyleList & { value: string | undefined },
+  ): Promise<{ status: "success"; name: string | null } | { status: "stale" | "no-changes" | "write-failed" }>;
+  changeImageStyle(
+    input: ImageStyleList & { index: number; snippet: Omit<ImageStyleSnippet, "isDefault"> | null },
+  ): Promise<
     { status: "success"; name: string } | { status: "stale" | "invalid" | "duplicate" | "no-changes" | "write-failed" }
   >;
   setNaiImageParameters(input: {
@@ -659,6 +666,14 @@ function parseBoundedFloat(raw: string, min: number, max: number): number | null
   const parsed = Number.parseFloat(trimmed);
   if (Number.isNaN(parsed) || parsed < min || parsed > max) return "invalid";
   return parsed;
+}
+
+const editableImageStyleSchema = imageStyleSnippetSchema.omit({ isDefault: true });
+
+async function saveImageStyles({ serverId, serverDiscId, styles }: ImageStyleList, next: ImageStyleSnippet[]) {
+  const status = await configRepository.replaceImageStyleSnippets(serverId, styles, next);
+  if (status === "success") invalidateTomoriStateCache(serverDiscId);
+  return status;
 }
 
 export const configModelOperations: ConfigModelOperations = {
@@ -1252,12 +1267,25 @@ export const configModelOperations: ConfigModelOperations = {
     return { status: "success", tags: validation.tags, reset: false };
   },
 
-  async changeImageStyle({ serverId, serverDiscId, styles, index, snippet }) {
+  async setDefaultImageStyle(input) {
+    const { styles, value } = input;
+    const index = styles.findIndex((_, i) => String(i) === value);
+    if (!styles.length || (index < 0 && value !== "none")) return { status: "stale" };
+    if (index === styles.findIndex((style) => style.isDefault)) return { status: "no-changes" };
+    const next = styles.map(({ isDefault: _, ...style }, i) =>
+      i === index ? { ...style, isDefault: true as const } : style,
+    );
+    const status = await saveImageStyles(input, next);
+    return status === "success" ? { status, name: styles[index]?.name ?? null } : { status };
+  },
+
+  async changeImageStyle(input) {
+    const { styles, index, snippet } = input;
     const previous = styles[index];
     const next = [...styles];
     if (snippet) {
       if (index > styles.length || index >= IMAGE_STYLE_LIMIT) return { status: "stale" };
-      const parsed = imageStyleSnippetSchema.safeParse(snippet);
+      const parsed = editableImageStyleSchema.safeParse(snippet);
       if (!parsed.success || Object.values(parsed.data).some(containsCredential)) return { status: "invalid" };
       const { name, purpose, prompt } = parsed.data;
       if (previous?.name === name && previous.purpose === purpose && previous.prompt === prompt)
@@ -1265,14 +1293,13 @@ export const configModelOperations: ConfigModelOperations = {
       const key = imageStyleNameKey(name);
       if (styles.some((entry, i) => i !== index && imageStyleNameKey(entry.name) === key))
         return { status: "duplicate" };
-      next[index] = parsed.data;
+      next[index] = { ...previous, ...parsed.data };
     } else {
       if (!previous) return { status: "stale" };
       next.splice(index, 1);
     }
-    const status = await configRepository.replaceImageStyleSnippets(serverId, styles, next);
+    const status = await saveImageStyles(input, next);
     if (status !== "success") return { status };
-    invalidateTomoriStateCache(serverDiscId);
     return { status, name: snippet ? next[index].name : previous.name };
   },
 

@@ -1,3 +1,4 @@
+import type { ImageModelPage } from "@/utils/discord/panelRouteCodec";
 import { buildTriggerAccessBody } from "@/utils/discord/ui/moderationPanel";
 import { type loadTriggerAccess, triggerPersonaNames } from "@/utils/moderation/moderationOperations";
 import type { DraftPicker } from "@/utils/discord/ui/responseDraftingPanel";
@@ -510,7 +511,7 @@ export interface ConfigRepaintOptions {
   personaVoiceRemoteView?: ConfigPersonaVoiceRemoteView;
   personaVoicePageStart?: number;
   modelProviderPage?: ConfigSwitchModelsProviderPage;
-  imageModelStart?: number;
+  imageModelPage?: ImageModelPage;
   imageGenerationView?: ConfigImageGenerationView;
   behaviorView?: ConfigBehaviorView;
   permissionsView?: ConfigPermissionsView;
@@ -676,7 +677,7 @@ export async function repaint(
           scope.serverDiscId,
           options.modelProviderPage,
         );
-        switchModelsView.imageModels.start = options.imageModelStart;
+        switchModelsView.imageModels.page = options.imageModelPage;
       } else if (page === "parameters") {
         modelParametersView = await dependencies.loadParametersView(
           state,

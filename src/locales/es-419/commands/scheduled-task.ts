@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `Administra tareas programadas y recordatorios.`,
     edit: {
+      picker_question: `¿Qué tarea quieres editar?`,
       description: `Edita una tarea programada o un recordatorio.`,
       select_modal_title: `Editar tarea programada`,
       select_label: `Tarea programada a editar`,
@@ -58,6 +59,7 @@ export default {
 **Canal:** {target_channel}`,
     },
     remove: {
+      picker_question: `¿Qué tarea quieres eliminar?`,
       description: `Elimina una tarea programada o un recordatorio.`,
       modal_title: `Eliminar tarea programada`,
       select_label: `Tarea programada a eliminar`,

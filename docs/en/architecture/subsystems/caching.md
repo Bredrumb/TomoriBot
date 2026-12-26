@@ -142,9 +142,14 @@ when changing a write path. Memory creation invalidates both scopes before notif
 memory rows and vectors used by [recall](/architecture/pipelines/memory/ltm/#decay-lifecycle) load
 fresh; daily accounting invalidates affected server snapshots after commit. Domain invalidators include:
 
-- Server or persona updates: `invalidateTomoriStateCache(serverDiscId)`. `PersonaRepository.removePersona()`
-  invalidates the roster after the delete commits. Voice and avatar cleanup follow.
+- Server or persona updates call `invalidateTomoriStateCache(serverDiscId)`. Concurrent readers share
+  a roster query. If a write invalidates the roster or the cache clears during that query, readers
+  retry even when the query fails. This keeps a stale fallback from undoing a jail or pardon.
+  `PersonaRepository.removePersona()` invalidates the roster after the delete commits. Voice and
+  avatar cleanup follow.
 - User setting or memory writes: `invalidateUserCache(userDiscId)`.
+- `/personal nuke` also evicts the person's DM setup after commit: server state under their Discord user ID,
+  persona sprites, the SillyTavern preset, MCP configuration, and channel context notes. File cleanup follows.
 - Blacklist toggles: `invalidateUserBlacklistCache(serverDiscId, userDiscId)`.
 - Whitelist or cooldown override changes: `invalidateWhitelistCache(serverDiscId, channelDiscId?)`.
 - Emoji or sticker updates: `invalidateEmojiStickerCache(serverId)`.

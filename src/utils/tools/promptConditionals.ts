@@ -1,10 +1,8 @@
-type PromptConditionNamespace = "capability" | "tool" | "tool_family";
+type NamedConditionNamespace = "capability" | "tool" | "tool_family";
 
-export interface PromptConditionPredicate {
-  namespace: PromptConditionNamespace;
-  name: string;
-  inverted: boolean;
-}
+export type PromptConditionPredicate =
+  | { namespace: NamedConditionNamespace; name: string; inverted: boolean }
+  | { namespace: "time"; start: string; end: string; inverted: boolean };
 
 type ConditionalHeader =
   | { type: "tomori"; rawCondition: string; predicate: PromptConditionPredicate }
@@ -57,6 +55,7 @@ const CLOSE_REGEX = /\{\{\s*\/(if|unless)\b([^{}]*)\}\}/iy;
 const TOMORI_DIRECTIVE_REGEX = /\{\{\s*(?:if\b|\/(?:if|unless)\b|else\b)/i;
 const ST_DIRECTIVE_REGEX = /\{\{\s*#(?:if|unless)\b/i;
 const CONDITION_REGEX = /^(!)?(capability|tool|tool_family):([a-z0-9][a-z0-9_.-]*)$/i;
+const TIME_CONDITION_REGEX = /^(!)?time:((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/i;
 
 // Presets are untrusted 2 MB uploads, so nesting is capped to keep both recursive renderers far from the stack limit.
 const MAX_CONDITIONAL_DEPTH = 32;
@@ -67,11 +66,17 @@ const ENDS_WITH_BLANK_LINE = /\n[^\S\n]*\n[^\S\n]*$/;
 const LEADING_BLANK_LINE = /^[^\S\n]*\n[^\S\n]*\n/;
 
 function parsePredicate(rawCondition: string): PromptConditionPredicate | null {
-  const match = rawCondition.trim().match(CONDITION_REGEX);
+  const time = rawCondition.match(TIME_CONDITION_REGEX);
+  if (time) {
+    const [, negation, start, end] = time;
+    return start === end ? null : { namespace: "time", start, end, inverted: negation === "!" };
+  }
+
+  const match = rawCondition.match(CONDITION_REGEX);
   if (!match) return null;
 
   return {
-    namespace: match[2].toLowerCase() as PromptConditionNamespace,
+    namespace: match[2].toLowerCase() as NamedConditionNamespace,
     name: match[3].toLowerCase(),
     inverted: match[1] === "!",
   };
@@ -271,7 +276,7 @@ async function renderNodes(nodes: PromptConditionalNode[], options: PromptCondit
     }
 
     const evaluated = await options.evaluate(node.predicate);
-    if (evaluated === undefined) {
+    if (evaluated === undefined && node.predicate.namespace !== "time") {
       options.warn(`Unknown prompt condition: ${node.rawCondition}`);
     }
     const matches = evaluated === undefined ? false : node.predicate.inverted ? !evaluated : evaluated;

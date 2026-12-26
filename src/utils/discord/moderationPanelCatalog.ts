@@ -1,3 +1,4 @@
+import { CooldownType } from "@/types/db/schema";
 import { ChannelType } from "discord.js";
 import { buildInteractionRouteId, type ParsedInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
 import {
@@ -17,6 +18,15 @@ import { parseLocale } from "@/utils/discord/panelRouteTokens";
 
 export const MODERATION_ROUTE_NAMESPACE = "moderation";
 export const MODERATION_ROUTE_VERSION = "v2";
+
+export const COOLDOWN_TYPE_KEYS: Record<CooldownType, string> = {
+  [CooldownType.COMMAND_CATEGORY]: "commands.config.cooldown.type.choice_off",
+  [CooldownType.OFF]: "commands.config.cooldown.type.choice_off",
+  [CooldownType.PER_USER]: "commands.config.cooldown.type.choice_per_user",
+  [CooldownType.PER_CHANNEL]: "commands.config.cooldown.type.choice_per_channel",
+  [CooldownType.SERVER_WIDE]: "commands.config.cooldown.type.choice_server_wide",
+  [CooldownType.STRICT_SERVER_WIDE]: "commands.config.cooldown.type.choice_strict_server_wide",
+};
 
 export const MODERATION_CATEGORIES = ["member-access", "user-blacklist", "quotas"] as const;
 export type ModerationCategory = (typeof MODERATION_CATEGORIES)[number] | "whitelist";

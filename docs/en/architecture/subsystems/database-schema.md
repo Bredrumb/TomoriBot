@@ -192,6 +192,8 @@ flowchart TD
 
 - **`servers`**: represents a registered Discord guild or DM pseudo-server. Stores the guild snowflake (`server_disc_id`) and creation timestamps.
 - **`personas`**: supports multiple distinct personas per server. Partial unique index `personas_one_main_per_server` permits at most one non-alter (`is_alter = false`) persona per server; setup establishes the main persona. Persona names are constrained unique per server (case-insensitive, trimmed).
+  Startup advances the custom lineage sequence past any higher IDs on existing personas. The sequence
+  keeps its highest allocated ID across restarts because memories and exports can outlive a persona.
 - **Pointer personas and copy-on-write**: applying an official preset creates a pointer persona (`is_pointer = true`), referencing `persona_presets` by `preset_lineage_id` and `preset_language`. The first user modification materializes the persona into an independent server copy while preserving `persona_id` and `persona_lineage_id`.
 - **Resynced pointer identity**: `persona_configs.preserve_preset_identity` keeps stored trigger words and `persona_naming_configs` active after `Resync with Preset`. Prompt, attributes, dialogues, and media still resolve from the preset. Materialization retains these identity settings; applying a preset through the ordinary default flow clears the flag.
 - **`persona_attributes`**: source of truth for ordered persona attributes and their `is_public` visibility flags. Denormalized text arrays in `personas.attribute_list` mirror these values for export compatibility.
@@ -208,8 +210,8 @@ flowchart TD
   - `server_welcome_configs`: welcome greeting channels, prompts, and persona assignments.
   - `server_speech_configs`: independent Design and Clone hosted-model or endpoint selections, transcript behavior, and synthesizer parameters.
   - `server_novelai_imagegen_configs` stores NovelAI diffusion parameters, default prompt tags and
-    server-wide style snippets. The image tool and editor load snippets separately to keep their
-    prompt text out of persona snapshots.
+    server-wide style snippets. The image command, tool and editor load snippets separately to keep
+    their prompt text out of persona snapshots.
   - `server_nsfw_configs`: jailbreak toggles and content filters.
   - `server_byok_configs`: bring-your-own-key permissions.
   - `server_memory_configs`: memory retrieval limits and decay parameters.
@@ -281,7 +283,17 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`user_persona_naming_preferences`**: stores nullable nickname, prefix, and suffix overrides per `(user_id, persona_lineage_id)`. Survives persona deletion and re-import because it has no foreign key to local persona IDs.
 - **`personalization_blacklist`**: server-scoped table keyed by `(server_id, user_disc_id)`. Excludes the user from personalization enrichments in that guild without deleting their account.
 - **`persona_user_blocks`**: stores persona-scoped moderation records keyed by `(server_id, persona_id, user_disc_id)`. Supports `mute` (stops triggering persona) and `block` (also hides user messages from dialogue history).
+- **`persona_jails`** stores a persona's release time, original channel, manager and reason.
 - **`personal_spotlights` and `personal_spotlight_personas`**: maps `(server_id, user_id, channel_disc_id)` to allowed personas. Intersects with server whitelist rules during admission so personal spotlights cannot bypass guild boundaries.
+
+`/personal nuke` (`UserRepository.nukeUser`) deletes the `users` row and the person's DM setup in one
+transaction. The DM setup is the `servers` row whose `server_disc_id` equals their Discord user ID.
+`is_dm_channel` defaults to false and nothing enforces it, so the erasure ignores it. Every foreign key
+to `servers` cascades except `error_logs`, which keeps its rows and clears the reference. Stored files
+have no foreign key, so `ServerRepository.deleteDmSetup` collects their references first and the
+command deletes the files after the commit. It deletes a file only when its storage path belongs to
+this DM setup. An exported persona carries its character reference URL, so an image that a persona in
+another server uses is kept. Shared preset art also stays. The command logs every other file it leaves.
 
 ### Memory, dialogue, and expression data
 
@@ -294,12 +306,15 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`server_memories`**: shared server-wide long-term memories.
 - **`personal_memories`**: personal memories scoped by user ID and cross-server `persona_lineage_id`.
 - **`conditioning_history`**: behavioral reinforcement records from `/reward`, `/punish`, and `interact_with_target`, grouped by server, target persona lineage, conditioning type, action, and normalized reason. Each row has exactly one actor: `user_id` or `actor_persona_id`, with separate repeat counts per actor and cascading deletion when that actor is deleted. The tool's workspace capability, `conditioning_interactions_enabled`, defaults to true.
-- **`minimal_notice_refs`** maps Discord message IDs to details that history readers restore while
-  the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
+- **`minimal_notice_refs`** maps Discord message IDs to details for chat history and gesture buttons.
+  Minimal memory and task notices refer to live records. Minimal Danbooru
   tag lookups store the rendered card body in `notice_body` because the tags have no live record.
   Generated media keeps the original provider, model and prompt. For a styled image, the prompt
-  contains the scene and the snippet name. Voice messages without a transcript
-  caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
+  contains the scene and the snippet name. The `Reason` button reads `generation_source.interactionReason`
+  for illustrated gestures. Text-only gestures store the reason in `notice_body` under `interaction_reason`.
+  Voice messages without a transcript caption store their spoken text in `generation_prompt`.
+  Reads exclude all records once they reach 30 days. Writes trigger cleanup at most once every
+  six hours per process, so expired rows can remain in an idle database.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 
@@ -335,6 +350,13 @@ For personal providers it carries over only enabled selections. Models registere
 unchecked. The bot reads these choices directly from the database and filters them against the
 available providers for each request. Rolling back drops the choices and purposes, leaving the
 original model slots intact.
+
+Migration 173 adds a default for illustrated interactions to `image_model_preferences`.
+Each server and each user can choose one enabled text-to-image model across providers.
+The repository locks the owner's provider rows when changing the default or enabled models.
+Disabling the chosen model clears its default. With no usable choice, the bot uses the most
+recently enabled text-to-image model. Rows without an enable order sort last by provider and
+model ID. The default leaves the model list and its order unchanged for `generate_image`.
 
 Migration 140 moves active server selections and saved server/personal selections from NVIDIA's
 `nv-embed-v1` to `nvidia/nemotron-3.5-embed-1b`, which is already the seeded default. Apply it with

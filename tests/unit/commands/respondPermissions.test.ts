@@ -492,6 +492,22 @@ describe("/respond and /skill invocation options", () => {
     expect(chat.tomoriChat).not.toHaveBeenCalled();
   });
 
+  it("reports the release time privately when the selected persona is jailed", async () => {
+    const until = new Date(Date.now() + 3_600_000);
+    spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, { ...alter, jailed_until: until }]);
+    const { interaction, calls } = responseInvocation({ persona: String(alter.persona_id) });
+    await execute(client, interaction, createUserRow(), "en-US");
+    expect(description(calls)).toBe(
+      localizedCopy("en-US", "commands.respond.jailed_description", {
+        bot: alter.persona_nickname,
+        time: `<t:${Math.floor(until.getTime() / 1000)}:R>`,
+      }),
+    );
+    expect(calls.some((call) => call.method === "followUp")).toBe(false);
+    expect(chat.tomoriChat).not.toHaveBeenCalled();
+    expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).not.toHaveBeenCalled();
+  });
+
   it("explains a persona block privately instead of reporting success", async () => {
     spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, alter]);
     const expiresAt = new Date(Date.now() + 3_600_000);

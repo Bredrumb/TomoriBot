@@ -9,6 +9,8 @@ export default {
     success_title: `Manual Response Triggered`,
     success_description: `Responding to the latest message in this channel...`,
     notice_footer: `Started by {user}`,
+    jailed_title: "In jail",
+    jailed_description: "{bot} can speak again {time}.",
     invalid_persona_description: `Choose an available persona from autocomplete or enter its full name.`,
     no_smart_model_title: `No Reasoning Model Found`,
     no_smart_model_description: `No reasoning model found for your current AI provider. Use \`/config\` > Models > Switch Models to switch to a provider that supports reasoning models.`,

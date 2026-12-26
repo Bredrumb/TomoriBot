@@ -6,6 +6,12 @@ sidebar:
 
 Bạn có thể điều chỉnh các hành động TomoriBot được phép thực hiện và cách bot tạo câu trả lời trong `/config`, bao gồm trang quyền hạn. Xem [Nhiều persona](/vi/features/chatting-personality/multiple-personas/) để chỉnh tính cách và [Bộ nhớ](/vi/features/knowledge/memory/long-term-memory/) để chỉnh kiến thức.
 
+Nếu có quyền `Quản lý máy chủ`, hãy chạy `/overrides` để xem kênh và persona nào có cài đặt riêng.
+Mở `Model` rồi bỏ chọn những tùy chỉnh bạn muốn xóa. Trong `Prompt`, `Ghi chú` hoặc `Hành vi`,
+chọn `Xem` để kiểm tra giá trị đã lưu và tìm nơi chỉnh sửa trong `/config`.
+Khi bạn xóa prompt hoặc ghi chú, nội dung đã lưu cũng bị xóa. Hãy sao chép phần bạn muốn giữ
+trước khi xác nhận.
+
 ## Tính năng: Những gì bot được phép làm
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
 

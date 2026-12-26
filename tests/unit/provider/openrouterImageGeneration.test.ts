@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import {
-  generateOpenRouterImage,
-  usesChatCompletionsImageGeneration,
-} from "@/providers/openrouter/openrouterImageGeneration";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { buildOpenRouterImageRequest, generateOpenRouterImage } from "@/providers/openrouter/openrouterImageGeneration";
+import { initializeOpenRouterImageModelCache } from "@/utils/cache/openrouterImageModelCache";
 import { IMAGE_GENERATION_RESPONSE_MAX_BYTES } from "@/utils/provider/chatImageGeneration";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { ResponseSizeError } from "@/utils/security/boundedResponse";
@@ -28,6 +26,69 @@ afterEach(() => {
 });
 
 describe("OpenRouter image generation routing", () => {
+  beforeAll(async () => {
+    const flash = {
+      aspect_ratio: { type: "enum", values: ["1:1", "3:2"] },
+      resolution: { type: "enum", values: ["1K", "512", "2K", "4K"] },
+      input_references: { type: "range", min: 0, max: 14 },
+    };
+    const catalog = stubFetch(
+      {
+        data: [
+          { id: "google/gemini-3.1-flash-image-preview", supported_parameters: flash },
+          { id: "google/gemini-3.1-flash-image", supported_parameters: flash },
+          {
+            id: "fixture/landscape",
+            supported_parameters: {
+              resolution: { type: "enum", values: ["2K", "1K", "768"] },
+              aspect_ratio: { type: "enum", values: ["3:2"] },
+            },
+          },
+          {
+            id: "fixture/small",
+            supported_parameters: { ...flash, resolution: { type: "enum", values: ["768", "512"] } },
+          },
+          { id: "fixture/malformed", supported_parameters: { ...flash, resolution: "512" } },
+        ],
+      },
+      [],
+    );
+    try {
+      await initializeOpenRouterImageModelCache();
+    } finally {
+      catalog.mockRestore();
+    }
+  });
+
+  it.each([
+    ["fixture/landscape", "3:2", false, "768"],
+    ["fixture/landscape", "1:1", false, undefined],
+    ["fixture/landscape", "3:2", true, undefined],
+    ["fixture/small", "1:1", false, "512"],
+    ["fixture/malformed", "1:1", false, undefined],
+  ] as const)("matches playful resolution to %s at %s with references %s", (modelCodename, aspectRatio, withRef, tier) => {
+    const request = {
+      modelCodename,
+      aspectRatio,
+      prompt: "A cake",
+      referenceImages: withRef ? [{ mimeType: "image/png", data: "Zm9v" }] : undefined,
+    };
+    expect(buildOpenRouterImageRequest({ ...request, playfulInteraction: true }).body.resolution).toBe(tier);
+    expect(buildOpenRouterImageRequest(request).body).not.toHaveProperty("resolution");
+  });
+
+  it("uses pixel sizes for GPT Image 2 only for gestures", () => {
+    const request = { modelCodename: "openai/gpt-image-2", aspectRatio: "3:2", prompt: "A hug" };
+    const { body } = buildOpenRouterImageRequest({ ...request, playfulInteraction: true });
+    expect(body).toMatchObject({ size: "1008x672", quality: "low" });
+    expect(body).not.toHaveProperty("aspect_ratio");
+    expect(buildOpenRouterImageRequest(request).body).toEqual({
+      model: request.modelCodename,
+      prompt: request.prompt,
+      aspect_ratio: request.aspectRatio,
+    });
+  });
+
   it("preserves HTTP error codes and successful-response content refusals for the calling tool", async () => {
     const cases = [
       {
@@ -60,12 +121,47 @@ describe("OpenRouter image generation routing", () => {
     }
   });
 
-  it("sends dedicated image models to the images endpoint, not chat completions", () => {
-    // Chat completions answers these with a 404 naming the images endpoint, or an opaque 500.
-    expect(usesChatCompletionsImageGeneration("bytedance-seed/seedream-5-0-pro")).toBe(false);
-    expect(usesChatCompletionsImageGeneration("qwen/qwen-image-3")).toBe(false);
-    expect(usesChatCompletionsImageGeneration("black-forest-labs/flux-1-dev")).toBe(false);
-    expect(usesChatCompletionsImageGeneration("google/gemini-2.5-flash-image")).toBe(true);
+  it.each([
+    "bytedance-seed/seedream-5-0-pro",
+    "qwen/qwen-image-3",
+    "black-forest-labs/flux-1-dev",
+  ])("keeps %s on the images endpoint with its usual resolution", (modelCodename) => {
+    for (const playfulInteraction of [false, true]) {
+      const request = buildOpenRouterImageRequest({
+        modelCodename,
+        prompt: "A cake",
+        aspectRatio: "1:1",
+        playfulInteraction,
+      });
+      expect(request.url).toBe("https://openrouter.ai/api/v1/images");
+      expect(request.body).not.toHaveProperty("resolution");
+    }
+  });
+
+  it.each([
+    ["google/gemini-3.1-flash-image-preview", "1:1"],
+    ["google/gemini-3.1-flash-image", "3:2"],
+  ])("uses the 512 tier only for playful requests to %s", async (modelCodename, aspectRatio) => {
+    const captured: CapturedCall[] = [];
+    restore.push(
+      stubFetch({ data: [{ b64_json: "QUJD", media_type: "image/jpeg" }], usage: { cost: 0.04 } }, captured),
+    );
+    const request = {
+      modelCodename,
+      prompt: "A cake",
+      aspectRatio,
+      ...(aspectRatio === "3:2" ? { referenceImages: [{ mimeType: "image/png", data: "Zm9v" }] } : {}),
+    };
+    const regular = buildOpenRouterImageRequest(request);
+    expect(regular.url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(regular.body.image_config).toEqual({ aspect_ratio: aspectRatio });
+    const result = await generateOpenRouterImage({ ...request, apiKey: "fixture-key", playfulInteraction: true });
+    expect(captured[0]?.url).toBe("https://openrouter.ai/api/v1/images");
+    expect(captured[0]?.body).toMatchObject({ model: modelCodename, aspect_ratio: aspectRatio, resolution: "512" });
+    expect(captured[0]?.body.input_references).toEqual(
+      aspectRatio === "3:2" ? [{ type: "image_url", image_url: { url: "data:image/png;base64,Zm9v" } }] : undefined,
+    );
+    expect(result).toEqual({ imageData: "QUJD", mimeType: "image/jpeg", costUsd: 0.04 });
   });
 
   it("posts an image model to /api/v1/images and decodes b64_json", async () => {
@@ -177,7 +273,10 @@ describe("OpenRouter image generation routing", () => {
     }
   });
 
-  it("requests Nano Banana 2.1 at 1K while preserving reference images", async () => {
+  it.each([
+    false,
+    true,
+  ])("requests Nano Banana 2.1 at 1K with references (playful interaction %s)", async (playfulInteraction) => {
     const captured: CapturedCall[] = [];
     restore.push(
       stubFetch(
@@ -188,6 +287,7 @@ describe("OpenRouter image generation routing", () => {
     await generateOpenRouterImage({
       apiKey: "fixture-key",
       modelCodename: "google/gemini-nano-banana-2.1",
+      playfulInteraction,
       prompt: "Draw a moon",
       aspectRatio: "1:1",
       referenceImages: [{ mimeType: "image/png", data: "QUJD" }],

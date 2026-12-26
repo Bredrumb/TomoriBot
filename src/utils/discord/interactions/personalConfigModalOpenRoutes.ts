@@ -1,3 +1,4 @@
+import { loadForPanelModal } from "@/utils/discord/interactions/panelController";
 import { openImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import type { StringSelectMenuInteraction } from "discord.js";
 import { PrivacyLevel } from "@/types/db/schema";
@@ -36,7 +37,7 @@ export async function handlePersonalConfigModalOpen(
   // Modal openings handle their own interaction response (they must not defer beforehand)
   if (route.action === "image-models-open") {
     if (!interaction.isButton()) throw new Error("Image model selection requires a button");
-    const scope = await dependencies.resolveScope(interaction, false);
+    const scope = await loadForPanelModal(interaction, () => dependencies.resolveScope(interaction, false));
     if (!scope) {
       await replyPanelReceipt(interaction, {
         tone: "warning",

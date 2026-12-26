@@ -34,6 +34,11 @@ export default {
       live_notice_server: "Gemini Live is using the server's Google key.",
       minimal_option: `Minimal (faster but no tools)`,
       channel_description: `Voice channel to join (defaults to your current channel)`,
+      persona_description: "Choose who speaks for this call (defaults to the main persona)",
+      invalid_persona: "Choose a persona from the suggestions in `/voice join` or enter its full name.",
+      persona_change: "End the call with `/voice leave` before choosing a different persona.",
+      alter_joined:
+        "I'm speaking as **{persona}** in {room}. Discord shows the main persona's name and avatar in the voice channel.",
       diagnostics_description: `Post a voice latency report when the bot leaves the room`,
       stay_description: `Stay connected when everyone leaves (Default or Minimal)`,
       nudges_description: "Let me start a topic when the call goes quiet (on by default in Default and Minimal)",
@@ -57,6 +62,7 @@ export default {
       caller_privacy:
         "Your privacy level is Full. To use Voice Chat, choose Partial or None in `/personal config` > Privacy.",
       persona_missing: "Set up the main persona in `/config`.",
+      persona_jailed: "This persona is in jail. Choose another persona or wait for release.",
       permission_disabled:
         "Ask a server manager to enable Voice Message and Voice Chat in `/config` > Plugins > Available Tools.",
       room_restricted: "I can't join this voice channel. Ask a server manager to check your access.",
@@ -68,11 +74,11 @@ export default {
       channel_and_role_restricted:
         "Ask a server manager to allow this voice channel and one of your roles in `/config` > Behavior > Trigger Access.",
       persona_restricted:
-        "Ask a server manager to add this voice channel to the main persona's list in `/config` > Behavior > Trigger Access > Personas.",
+        "Ask a server manager to add this voice channel to the selected persona's list in `/config` > Behavior > Trigger Access > Personas.",
       caller_blacklisted:
         "You're on this server's blacklist. Ask a server manager to review your entry in `/moderation` > User Blacklist > Server Blacklist.",
       persona_blocked:
-        "A mute or block prevents you from calling the main persona. Ask a server manager to check `/moderation` > User Blacklist > Persona User Blocks.",
+        "A mute or block prevents you from calling this persona. Ask a server manager to check `/moderation` > User Blacklist > Persona User Blocks.",
       text_model:
         "Select a reply model in `/config` > Models > Switch Models or `/personal config` > Models. Check for an override in `/config` > Persona > Overrides.",
       text_key:
@@ -82,7 +88,7 @@ export default {
       speech_model: `Select a Voice Design or Voice Clone model in /config > Models > Switch Models or /personal config > Models.`,
       speech_key: "Add speech model credentials in `/providers` or `/personal providers`.",
       speech_voice:
-        "In `/config` > Persona > Voice, save a compatible voice description, reference sample, or named voice for the main persona.",
+        "In `/config` > Persona > Voice, save a compatible voice description, reference sample, or named voice for this persona.",
       speech_reference_transcript:
         "Local Fish S2 Pro needs a sample with a Reference transcript. Upload it in `/config` > Models > TTS Parameters & Voices, then assign it under Persona > Voice.",
       text_endpoint: "Check that I can reach the reply endpoint in `/providers` or `/personal providers`.",
@@ -228,7 +234,7 @@ export default {
         cancelled: "Delivery cancelled",
         timeout: "Delivery took too long",
         room_unavailable: "Call unavailable",
-        persona_changed: "Main persona changed",
+        persona_changed: "Call persona changed",
         room_empty: "Nobody could hear the reminder",
         recipient_left: "Recipient left the room",
         recipient_deafened: "Recipient was deafened",
@@ -323,9 +329,9 @@ export default {
       text_setup: `Check the reply model and its credentials in /config or /personal config.`,
       text_failed: `I couldn't generate a reply. Try again or check the reply provider.`,
       text_quota: "The reply provider reached a quota, rate limit, or spending limit. Try again when it is available.",
-      speech_setup: `Check the speech model and its credentials in /config or /personal config. The main persona needs a compatible voice in /config.`,
+      speech_setup: `Check the speech model and its credentials in /config or /personal config. The selected persona needs a compatible voice.`,
       playback_failed: "I couldn't play the audio in this voice channel. Check that I can speak here and try again.",
-      speech_failed: `I couldn't speak the reply. Check the speech provider and the main persona's voice.`,
+      speech_failed: `I couldn't speak the reply. Check the speech provider and the selected persona's voice.`,
       speech_quota:
         "The speech provider reached a quota, rate limit, or spending limit. Try again when it is available.",
     },

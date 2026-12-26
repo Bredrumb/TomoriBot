@@ -1,7 +1,12 @@
 import { afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
-import { Collection, type Message } from "discord.js";
+import { Collection, type Attachment, type Embed, type Message } from "discord.js";
 import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
-import { appendDirectMediaFromMessage, formatVoiceMessageTranscript } from "@/utils/chat/contextMedia";
+import {
+  appendDirectMediaFromMessage,
+  appendSupportedMediaFromMessage,
+  formatVoiceMessageTranscript,
+} from "@/utils/chat/contextMedia";
+import { buildConditioningInteractionEmbed } from "@/utils/conditioning/conditioningEmbed";
 import type { ResolvedMinimalNoticeRefRow } from "@/types/db/schema";
 import { clearVoiceTranscriptCache, setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
@@ -15,6 +20,32 @@ beforeAll(initializeLocalizer);
 afterEach(() => mock.restore());
 
 describe("generated media source captions", () => {
+  test("counts a jail illustration once and ignores thumbnails and unrelated embeds", () => {
+    const url = "https://cdn.discordapp.com/attachments/123/456/jail.webp";
+    const notice = buildConditioningInteractionEmbed({
+      locale: "ja",
+      type: "punish",
+      actionKey: "jail",
+      actorLabel: "Juno",
+      targetName: "Mirri",
+      reasonText: "",
+      footerKey: null,
+    }).toJSON();
+    const embed = { ...notice, image: { url } } as Embed;
+    const attachments = new Collection<string, Attachment>();
+    const images: Parameters<typeof appendSupportedMediaFromMessage>[1] = [];
+    const embeds = [
+      embed,
+      { ...notice, thumbnail: { url } } as Embed,
+      { ...notice, image: { url: "https://example.org/other.png" } } as Embed,
+      { ...embed, title: null, image: { url: "https://cdn.discordapp.com/attachments/123/456/other.png" } } as Embed,
+    ];
+    expect(appendSupportedMediaFromMessage({ attachments, embeds }, images, []).imageCount).toBe(1);
+    expect(images).toEqual([{ url, proxyUrl: url, filename: "jail.webp", mimeType: "image/webp" }]);
+    attachments.set("456", { url, proxyURL: url, name: "jail.webp", contentType: "image/webp" } as Attachment);
+    expect(appendSupportedMediaFromMessage({ attachments, embeds }, [], []).imageCount).toBe(1);
+  });
+
   test("moves detailed captions out of the persona's own text in every locale", () => {
     expectForEveryLocale((locale) => {
       const source = { provider: "openrouter", model: "fixture/model" };
@@ -223,6 +254,7 @@ describe("generated media prompts", () => {
     const message = {
       id: "voice",
       content: "",
+      embeds: [],
       components: [],
       attachments: new Collection([["audio", { contentType: "audio/ogg", name: "voice-message.ogg" }]]),
     };
@@ -302,6 +334,7 @@ describe("generated media prompts", () => {
           message: {
             id: "user-voice",
             content,
+            embeds: [],
             components: [],
             attachments: new Collection([["audio", { contentType: "audio/ogg", name: "voice-message.ogg" }]]),
           } as unknown as Message,

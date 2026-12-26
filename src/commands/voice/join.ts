@@ -2,7 +2,10 @@ import {
   ChannelType,
   MessageFlags,
   Events,
+  escapeMarkdown,
   GatewayIntentBits,
+  PermissionFlagsBits,
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   type Client,
   type SlashCommandSubcommandBuilder,
@@ -14,9 +17,13 @@ import { voiceFailureEmbed } from "@/utils/speech/voiceMessageFailure";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/utils/discord/botSendBlock";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
+import { getCachedAllPersonas, getRecordedDbError } from "@/utils/cache/tomoriStateCache";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
+import { getCachedUserRow } from "@/utils/cache/userCache";
+import { rankedPersonaChoices } from "@/utils/discord/autocomplete/personaAutocomplete";
+import { generationPersonaOptionValue, resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import { ColorCode, log } from "@/utils/misc/logger";
-import { PrivacyLevel, type UserRow } from "@/types/db/schema";
+import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { formatPresenceActivity } from "@/utils/text/context/history";
 import { localizer, resolveSupportedLocale } from "@/utils/text/localizer";
 import {
@@ -30,6 +37,7 @@ import {
   openVoiceRoom,
   startVoiceJoinAttempt,
   startVoiceSession,
+  stopVoiceSession,
 } from "@/utils/voice/voiceSession";
 import { applyVoiceTranscriptionProbe, attachVoiceTurnRunner } from "@/utils/voice/voiceTurnRunner";
 import {
@@ -40,7 +48,14 @@ import {
   warmVoiceJoin,
 } from "@/utils/voice/voiceJoinReadiness";
 import { joinGeminiLiveRoom } from "@/utils/voice/liveVoiceRoom";
-import { getVoiceRoomIssues, isSoloVoiceCaller, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
+import {
+  evaluateVoiceTriggerAccess,
+  getCachedVoicePersona,
+  getVoiceRoomIssues,
+  isSoloVoiceCaller,
+  isVoicePersona,
+  voiceRoomParticipantIds,
+} from "@/utils/voice/voiceRoom";
 import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 
 const VOICE_SETUP_ISSUES = new Set<VoiceJoinIssue>([
@@ -79,6 +94,12 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
         .setDescription(localizer("en-US", "commands.voice.join.channel_description"))
         .addChannelTypes(ChannelType.GuildVoice),
     )
+    .addStringOption((option) =>
+      option
+        .setName("persona")
+        .setDescription(localizer("en-US", "commands.voice.join.persona_description"))
+        .setAutocomplete(true),
+    )
     .addBooleanOption((option) =>
       option.setName("diagnostics").setDescription(localizer("en-US", "commands.voice.join.diagnostics_description")),
     )
@@ -93,6 +114,29 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
         .setName("whitelist_bot")
         .setDescription(localizer("en-US", "commands.voice.join.whitelist_bot_description")),
     );
+
+export async function autocomplete(_client: Client, interaction: AutocompleteInteraction): Promise<void> {
+  const { guild, user } = interaction;
+  const channelId = interaction.options.get("channel")?.value ?? guild?.voiceStates.cache.get(user.id)?.channelId;
+  if (!guild || typeof channelId !== "string") return interaction.respond([]);
+  const room = guild.channels.cache.get(channelId);
+  if (room?.type !== ChannelType.GuildVoice) return interaction.respond([]);
+  const caller = await guild.members.fetch(user.id);
+  if (!room.permissionsFor(caller).has(PermissionFlagsBits.ViewChannel)) return interaction.respond([]);
+  const active = getVoiceSession(guild.id);
+  if (active && !canControlVoiceSession(active, caller)) return interaction.respond([]);
+  const [personas, row] = await Promise.all([getCachedAllPersonas(guild.id), getCachedUserRow(user.id)]);
+  if (!personas.length || getRecordedDbError(guild.id)) return interaction.respond([]);
+  const access = await evaluateVoiceTriggerAccess(room, caller, row?.user_id ?? null, interaction.id, personas);
+  if (access.rejectedByWhitelist) return interaction.respond([]);
+  const eligible = personas.filter(
+    (persona) =>
+      !!persona.persona_id &&
+      (active ? isVoicePersona(active, persona) : canPersonaSpeak(persona)) &&
+      (!access.allowedPersonaIds || access.allowedPersonaIds.has(persona.persona_id)),
+  );
+  return interaction.respond(rankedPersonaChoices(interaction, eligible, generationPersonaOptionValue));
+}
 
 export async function execute(
   _client: Client,
@@ -135,8 +179,16 @@ export async function execute(
   };
   if (!guild) return warn("guild_only_description");
   if (!canOperateVoice(guild.id)) return warn("failed_description");
-  if (active !== getVoiceSession(guild.id) || origin !== active?.room) return warn("setup_changed");
   const selectedChannelId = interaction.options.getChannel("channel")?.id;
+  const personaOption = interaction.options.getString("persona");
+  let personaId = active?.personaId;
+  if (personaOption !== null) {
+    const personas = await getCachedAllPersonas(guild.id);
+    if (getRecordedDbError(guild.id)) return warn("access_unavailable");
+    personaId = resolveGenerationPersona(personas, personaOption)?.persona_id;
+    if (!personaId) return warn("invalid_persona");
+  }
+  if (active !== getVoiceSession(guild.id) || origin !== active?.room) return warn("setup_changed");
   const diagnostics = interaction.options.getBoolean("diagnostics") ?? origin?.diagnosticsEnabled ?? false;
   const mode = interaction.options.getString("mode", true);
   const trackCallerRoom = !selectedChannelId || !!active || mode === "live";
@@ -172,8 +224,10 @@ export async function execute(
     if (room.type !== ChannelType.GuildVoice) return await warn("unsupported_room");
     if (active) {
       if (!isVoiceRoomReady(active)) return await warn("already_starting");
+      if (!canControlVoiceSession(active, member))
+        return await warn(active.channelId === room.id ? "already_listening" : "move_forbidden");
+      if (personaId !== active.personaId) return await warn("persona_change");
       if (active.channelId === room.id) return await warn("already_listening");
-      if (!canControlVoiceSession(active, member)) return await warn("move_forbidden");
       if (active.live || mode === "live") return await warn("live_move");
     }
 
@@ -195,7 +249,8 @@ export async function execute(
         canOperateVoice(guild.id) &&
         getVoiceSession(guild.id) === active &&
         (!active || (isVoiceRoomReady(active) && canControlVoiceSession(active, member)));
-      const check = () => checkVoiceJoin(room, member, userData, interaction.id, diagnostics, preflightSignal);
+      const check = () =>
+        checkVoiceJoin(room, member, userData, interaction.id, personaId, diagnostics, preflightSignal);
       const warnSetup = async ({ issues, context }: Awaited<ReturnType<typeof checkVoiceJoin>>) => {
         const setupIssues = issues.filter((issue) => VOICE_SETUP_ISSUES.has(issue));
         if (!setupIssues.length) return warn(...issues);
@@ -218,6 +273,15 @@ export async function execute(
       };
       const privacy = await checkVoiceJoinPrivacy(room, member.id, peerBotId);
       if (privacy.issue) return await warn(privacy.issue);
+      const joinedNotice = (persona: TomoriState) =>
+        localizer(
+          locale,
+          persona.is_alter ? "commands.voice.join.alter_joined" : "commands.voice.join.success_description",
+          {
+            room: `<#${room.id}>`,
+            persona: escapeMarkdown(persona.persona_nickname),
+          },
+        );
       const transcriptsNotice = (transcripts: boolean) =>
         localizer(locale, transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
           settings: [
@@ -233,11 +297,12 @@ export async function execute(
           member,
           userData,
           interaction.id,
+          personaId,
           locale,
           attemptSignal,
           canStart,
-          async (source, transcripts) => {
-            const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
+          async (source, transcripts, persona) => {
+            const joined = joinedNotice(persona);
             const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
             const details = [
               transcriptsNotice(transcripts),
@@ -266,6 +331,14 @@ export async function execute(
       }
       const initial = await check();
       if (!joinPending()) return await warn("room_changed");
+      if (
+        active &&
+        (initial.issues.includes("invalid_persona") ||
+          (initial.context && !isVoicePersona(active, initial.context.persona)))
+      ) {
+        stopVoiceSession(guild.id, active);
+        return await warn("setup_changed");
+      }
       if (initial.sendBlock) return await warnSendBlocked(initial.sendBlock);
       if (!initial.ready) return await warnSetup(initial);
       if (!canStart()) return await warn("setup_changed");
@@ -291,8 +364,16 @@ export async function execute(
       const sendBlock = () => resolveBotSendBlock(room, guild.members.me);
       const canWarmRoom = () =>
         canStart() && getVoiceRoomIssues(room, member, ready.transcripts, diagnostics).length === 0 && !sendBlock();
-      const voiceEnabled = async () => (await getCachedMainPersona(guild.id))?.config.voice_message_enabled === true;
-      const canWarm = async () => canWarmRoom() && (await voiceEnabled()) && canWarmRoom();
+      const warmupIssue = async () => {
+        const persona = await getCachedVoicePersona(guild.id, selection);
+        if (persona === null) return "access_unavailable";
+        if (!persona) {
+          if (active) stopVoiceSession(guild.id, active);
+          return "setup_changed";
+        }
+        if (!persona.config.voice_message_enabled) return "permission_disabled";
+      };
+      const canWarm = async () => canWarmRoom() && !(await warmupIssue()) && canWarmRoom();
       const warmupStartedAt = performance.now();
       const transcriptionProbe = { batchOnlyRoutes: new Set<string>(), socketOpenMs: 0 };
       const models: VoiceJoinTiming["models"] = [];
@@ -339,7 +420,8 @@ export async function execute(
       if (!joinPending()) return await warn("room_changed");
       const block = sendBlock();
       if (block) return await warnSendBlocked(block);
-      if (!(await voiceEnabled())) return await warn("permission_disabled");
+      const issue = await warmupIssue();
+      if (issue) return await warn(issue);
       if (!canWarmRoom()) return await warn("setup_changed");
       if ("issue" in warmup) {
         const { issue } = warmup;
@@ -403,6 +485,7 @@ export async function execute(
       } else {
         const session = startVoiceSession({
           client,
+          persona: latest.ready.persona,
           voiceChannel: room,
           signal: attemptSignal,
           diagnosticsEnabled: diagnostics,
@@ -436,7 +519,7 @@ export async function execute(
         }
       }
 
-      const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
+      const joined = joinedNotice(latest.ready.persona);
       const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
       const details = [transcriptsNotice(transcripts)];
       const listeners = [...destination.levels.keys()].filter((id) => !guild.voiceStates.cache.get(id)?.deaf);

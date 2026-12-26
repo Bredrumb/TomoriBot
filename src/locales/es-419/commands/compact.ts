@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `Guardar resumen como documento`,
     save_as_doc_name_label: `Nombre del documento`,
     save_as_doc_name_description: `Un nombre para este documento en el almacén (máximo 64 caracteres).`,
+    save_as_doc_persona_question: `¿Qué persona puede usar este documento?`,
     save_as_doc_persona_label: `Persona`,
     save_as_doc_persona_description: `Qué persona puede usar este documento. Mantén Todas las personas para compartirlo en el servidor.`,
     save_as_doc_persona_all: `Todas las personas`,

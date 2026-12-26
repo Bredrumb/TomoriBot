@@ -26,12 +26,12 @@ bloqueio do servidor impede o uso de `/voice refresh` e `/voice leave`, até par
   `/config` > `Comportamento` >
   [Acesso aos Gatilhos](/features/setup-administration/server-moderation/#trigger-access). Se o
   servidor restringe os canais, inclua o canal de voz na lista mesmo quando você usa `/voice join`
-  em um canal de texto permitido. Se a persona principal tiver uma lista própria em `Personas`,
+  em um canal de texto permitido. Se a persona escolhida tiver uma lista própria em `Personas`,
   adicione o canal de voz ali também. Se o servidor restringe os cargos, você precisa ter um dos
   cargos permitidos. Esses limites valem mesmo com Sempre Responder ativado.
 - **Só a sua conta está bloqueada.** Peça a quem gerencia o servidor que abra `/moderation` >
   `Lista Negra de Usuários` e verifique se sua conta está na lista de bloqueio do servidor ou se
-  a persona principal silenciou ou bloqueou você.
+  a persona que você quer chamar silenciou ou bloqueou você.
 - **A privacidade bloqueia a chamada.** Todo mundo na chamada precisa escolher `Parcial` ou
   `Nenhum` em `/personal config` > `Privacidade`. Quem quiser manter a privacidade em
   `Completo` pode sair do canal de voz antes do início da chamada.

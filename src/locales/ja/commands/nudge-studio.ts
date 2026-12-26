@@ -113,6 +113,9 @@ export default {
     tools_description: "ペルソナが持っていれば使用されます。なくても実行されます（最大{max}件）。",
     tools_placeholder: "ツールなし",
     toggle_modal_title: "利用可否を切り替え",
+    toggle_page_question: "どのペルソナがこのナッジを使えるようにしますか？",
+    toggle_page_description:
+      "チェックしたペルソナがこのナッジを使えます。保存すると、このページのペルソナだけに変更が反映されます。",
     toggle_group_description:
       "チェックされたペルソナがこのナッジを使用できます。チェックなしでオフ、すべてチェックで後から追加されたペルソナも含まれます。",
     remove_modal_title: "ナッジを削除",

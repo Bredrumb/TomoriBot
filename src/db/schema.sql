@@ -265,7 +265,7 @@ CREATE INDEX IF NOT EXISTS idx_persona_sprite_messages_created
 
 CREATE TABLE IF NOT EXISTS minimal_notice_refs (
   message_disc_id TEXT PRIMARY KEY,
-  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags')),
+  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags', 'interaction_reason')),
   ref_id INT,
   generation_source JSONB,
   generation_prompt TEXT,
@@ -278,7 +278,7 @@ CREATE TABLE IF NOT EXISTS minimal_notice_refs (
       AND generation_prompt IS NOT NULL AND notice_body IS NULL
     )
     OR (
-      ref_kind = 'danbooru_tags' AND ref_id IS NULL AND generation_source IS NULL
+      ref_kind IN ('danbooru_tags', 'interaction_reason') AND ref_id IS NULL AND generation_source IS NULL
       AND generation_prompt IS NULL AND notice_body IS NOT NULL
     )
     OR (
@@ -318,11 +318,22 @@ ALTER TABLE personas
 ALTER TABLE personas
 	ALTER COLUMN persona_lineage_id SET NOT NULL;
 
-SELECT setval(
-	'persona_lineage_id_seq',
-	GREATEST((SELECT COALESCE(MAX(persona_lineage_id), 0) FROM personas), 10000),
-	true
-);
+DO $$
+DECLARE
+  sequence_floor BIGINT;
+BEGIN
+  SELECT GREATEST(MAX(persona_lineage_id), 10000) INTO sequence_floor FROM personas;
+
+  IF EXISTS (
+    SELECT 1 FROM persona_lineage_id_seq
+    WHERE last_value < sequence_floor OR (last_value = sequence_floor AND NOT is_called)
+  ) THEN
+    -- Alter the sequence so concurrent allocations wait until setval finishes.
+    ALTER SEQUENCE persona_lineage_id_seq NO CYCLE;
+    PERFORM setval('persona_lineage_id_seq', GREATEST(last_value, sequence_floor), true)
+    FROM persona_lineage_id_seq;
+  END IF;
+END $$;
 
 DO $$
 BEGIN
@@ -1190,6 +1201,18 @@ CREATE TRIGGER update_personalization_blacklist_timestamp
 BEFORE UPDATE ON personalization_blacklist
 FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE IF NOT EXISTS persona_jails (
+  persona_id INT PRIMARY KEY REFERENCES personas(persona_id) ON DELETE CASCADE,
+  channel_disc_id TEXT NOT NULL,
+  jailed_by INT REFERENCES users(user_id) ON DELETE SET NULL,
+  reason TEXT NOT NULL,
+  jailed_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  release_at TIMESTAMPTZ(3) NOT NULL CHECK (release_at > jailed_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_persona_jails_release ON persona_jails(release_at);
+CREATE INDEX IF NOT EXISTS idx_persona_jails_actor ON persona_jails(jailed_by);
 
 CREATE TABLE IF NOT EXISTS persona_user_blocks (
   server_id INT NOT NULL,
@@ -2546,11 +2569,15 @@ CREATE TABLE IF NOT EXISTS image_model_preferences (
   custom_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE CASCADE,
   purpose TEXT CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 160),
   enabled BOOLEAN NOT NULL DEFAULT false,
+  enabled_order BIGINT,
+  is_default BOOLEAN NOT NULL DEFAULT false CHECK (NOT is_default OR enabled),
   CHECK (num_nonnulls(saved_config_id, user_saved_config_id) = 1),
   UNIQUE (saved_config_id, diffusion_model_id),
   UNIQUE (user_saved_config_id, diffusion_model_id)
 );
 
+SELECT add_column_if_not_exists('image_model_preferences', 'enabled_order', 'BIGINT');
+SELECT add_column_if_not_exists('image_model_preferences', 'is_default', 'BOOLEAN', 'false', 'NOT NULL CHECK (NOT is_default OR enabled)');
 CREATE INDEX IF NOT EXISTS idx_image_model_preferences_model ON image_model_preferences(diffusion_model_id);
 
 CREATE TABLE IF NOT EXISTS voice_samples (

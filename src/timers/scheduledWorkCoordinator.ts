@@ -6,6 +6,8 @@ import { log } from "../utils/misc/logger";
 import { serverScheduleRepository } from "@/utils/db/repositories";
 import { RandomTriggerProcessor } from "./randomTriggerProcessor";
 import { ReminderProcessor } from "./reminderProcessor";
+import { releaseDuePersona } from "@/timers/personaRelease";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import { NaturalNudgeProcessor } from "@/modules/natural-nudges/runtime/processor";
 import { clearScheduledWorkNudgeHandler, registerScheduledWorkNudgeHandler } from "./scheduledWorkSignals";
 import {
@@ -45,7 +47,7 @@ export class ScheduledWorkCoordinator {
   private lifetime = new AbortController();
 
   constructor(
-    client: Client,
+    private readonly client: Client,
     reconcileIntervalMs = SCHEDULED_WORK_RECONCILE_INTERVAL_MS,
     private readonly topology: ShardTopology = getShardTopology(),
     private readonly owner: ScheduledWorkOwner = {
@@ -197,6 +199,11 @@ export class ScheduledWorkCoordinator {
     if (!canRunScheduledWork(work)) return;
     const triggers = await this.randomTriggerProcessor.loadDueTriggers(work);
     if (!canRunScheduledWork(work)) return;
+    const releases = await personaJailRepository.due(this.topology).catch((error) => {
+      log.warn("Could not load overdue persona releases", error);
+      return [];
+    });
+    if (!canRunScheduledWork(work)) return;
     startScheduledWorkLanes(
       [
         ...reminders.map((reminder) => ({
@@ -208,6 +215,11 @@ export class ScheduledWorkCoordinator {
           serverId: trigger.server_id,
           dueAt: trigger.next_trigger_at.getTime(),
           run: () => this.randomTriggerProcessor.executeTrigger(trigger, work),
+        })),
+        ...releases.map((release) => ({
+          serverId: release.server_id,
+          dueAt: release.release_at.getTime(),
+          run: () => releaseDuePersona(this.client, release.server_disc_id, release.persona_id, work),
         })),
       ],
       work,
@@ -234,8 +246,13 @@ export class ScheduledWorkCoordinator {
     const busyServerIds = getScheduledWorkLaneServerIds();
     const nextReminderTime = await serverScheduleRepository.getNextReminderTime(this.topology, busyServerIds);
     const nextRandomTriggerTime = await serverScheduleRepository.getNextTriggerTime(this.topology, busyServerIds);
+    if (!canRunScheduledWork(work)) return;
+    const nextReleaseTime = await personaJailRepository.next(this.topology, busyServerIds).catch((error) => {
+      log.warn("Could not load the next persona release", error);
+      return null;
+    });
     if (!canRunScheduledWork(work) || this.isProcessing || isScheduledWorkLaneCapacityFull()) return;
-    const nextDueTime = this.getEarliestDate(nextReminderTime, nextRandomTriggerTime);
+    const nextDueTime = this.getEarliestDate(nextReminderTime, nextRandomTriggerTime, nextReleaseTime);
     if (!nextDueTime) return;
 
     const delayMs = Math.max(0, nextDueTime.getTime() - Date.now());

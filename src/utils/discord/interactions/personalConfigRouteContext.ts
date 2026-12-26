@@ -1,3 +1,4 @@
+import type { ImageModelPage } from "@/utils/discord/panelRouteCodec";
 import {
   ComponentType,
   MessageFlags,
@@ -259,7 +260,7 @@ export interface PersonalConfigRepaintOptions {
   selectedModelProvider?: string;
   providerStart?: number;
   modelTotalCount?: number;
-  imageModelStart?: number;
+  imageModelPage?: ImageModelPage;
   fallbackEntryStart?: number;
   fallbackOptionCount?: number;
   view?: PersonalConfigPanelView;
@@ -416,7 +417,7 @@ export async function repaint(
           fallbackEntryStart,
           fallbackOptionCount,
           modelDisplayInfo,
-          imageModelStart: options.imageModelStart,
+          imageModelPage: options.imageModelPage,
           spotlightDisplayInfo,
           serverTriggerBehavior,
           serverModelAccess,

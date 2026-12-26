@@ -19,10 +19,15 @@ la preparación. Preparar modelos alojados puede consumir cuota o créditos del 
 |---|---|
 | `mode` | `Predeterminado (más lento, pero permite buscar en la web y más)` puede usar herramientas. `Mínimo (más rápido, sin herramientas)` omite las herramientas y las búsquedas en documentos del servidor. `Live (Gemini, una persona)` inicia [Gemini Live](/features/capabilities/voice-chat/gemini-live/). |
 | `channel` | Envía a TomoriBot a otro canal de voz o mueve una llamada en curso. |
+| `persona` | Elige un alter de la lista o escribe su nombre completo. Deja el campo en blanco para iniciar una llamada con la persona principal. |
 | `stay` | Con `true`, se queda conectada cuando salen todos. De lo contrario, se va cuando pasan cinco minutos con solo bots en el canal. |
 | `nudges` | Con `false`, deja de sacar temas de conversación por su cuenta. |
 | `whitelist_bot` | Permite que otra cuenta de TomoriBot participe en la conversación. |
 | `diagnostics` | Publica un [informe de latencia](/features/capabilities/voice-chat/troubleshooting/#latency-report) al terminar la llamada. |
+
+Cuando llamas a un alter, Discord sigue mostrando el nombre y el avatar de la persona principal
+en el canal de voz. Si mueves o actualizas la llamada, sigues hablando con la misma persona.
+Para cambiar de persona, ejecuta `/voice leave` e inicia otra llamada.
 
 Al mover la llamada, se conservan los valores de `stay`, `nudges` y `diagnostics` salvo que los
 cambies. La conversación reciente también pasa al nuevo canal. Con el nivel de privacidad
@@ -73,9 +78,11 @@ responderse hasta cuatro veces antes de esperar a que intervengas. Di «guys, st
 ## Hablar desde un canal de texto
 <!-- anchor: talk-from-a-text-channel -->
 
-Mientras estés en la llamada, menciona a la persona, respóndele o usa sus palabras de activación
-en cualquier canal de texto. Responde en voz alta y puede ver las imágenes de tu mensaje si su
-modelo las admite. Si no puede reproducir su respuesta en voz alta, responde por escrito.
+En una llamada en modo Predeterminado o Mínimo, responde a la persona o usa sus palabras de
+activación en cualquier canal de texto. Si mencionas al bot directamente, te diriges a la persona
+principal, incluso durante una llamada con un alter. La persona que está en la llamada responde
+en voz alta y puede ver las imágenes de tu mensaje si su modelo las admite. Si no puede
+reproducir su voz, responde por escrito.
 
 Si no estás en ningún canal de voz, puedes pedirle que transmita un mensaje. Por ejemplo,
 «Mirri, diles a quienes están en tu llamada que la cena está lista». Para hacerlo, necesita

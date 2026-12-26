@@ -18,7 +18,7 @@ Os pools de todo o servidor são redefinidos automaticamente em um intervalo con
 
 O que conta:
 
-- **Texto** conta respostas, não custo. Cada mensagem que o bot responde consome uma unidade, independentemente de quantas etapas de ferramenta a resposta exija, mesmo que não envie texto ou alguém a interrompa com `/kill` depois que o modelo começou a responder. Uma mensagem cuja solicitação ao modelo falhar por completo, ou que for interrompida antes de o modelo responder, é reembolsada. Cada execução de uma tarefa agendada de um membro consome uma das unidades desse membro.
+- **Texto** consome uma unidade por mensagem respondida pelo bot, independentemente do custo ou de quantas vezes ele usa ferramentas. Isso vale mesmo que o bot não envie texto ou alguém use `/kill` depois que o modelo começar a responder. Se a solicitação ao modelo falhar por completo ou alguém a interromper antes de o modelo responder, a unidade volta para a cota. Cada execução de uma tarefa agendada por um membro consome uma unidade da cota dele.
 - **Imagens e vídeos** consomem uma unidade assim que o provedor aceita a solicitação, mesmo que o resultado seja interrompido ou grande demais para publicar, pois o provedor ainda realiza a cobrança.
 
 ## BYOK de Usuário (Traga Sua Própria Chave)
@@ -39,7 +39,7 @@ Você também pode inicializar um servidor sem um provedor de texto do lado do s
 Abra `/config` > `Comportamento` > `Acesso aos Gatilhos` para escolher quem pode acionar o TomoriBot e onde.
 
 - **Canais** limita as respostas aos canais escolhidos. Você também pode definir uma substituição do tempo de recarga do servidor para cada canal.
-- **Personas** limita uma persona específica aos canais selecionados. Esses canais também precisam ser permitidos pelo servidor.
+- **Personas** limita uma persona aos canais de texto ou voz selecionados. Inclua cada canal de voz em que os membros podem chamar essa persona. O servidor também precisa permitir esses canais.
 - **Cargos** permite que membros com qualquer um dos cargos selecionados acionem respostas.
 
 Uma lista vazia não adiciona restrições. Se você permitir apenas `#chat` e o cargo `Readers`, os membros precisam ter esse cargo e estar em `#chat`. Uma persona limitada a `#games` não poderá responder enquanto as duas listas não compartilharem um canal.

@@ -18,7 +18,22 @@ Tên, avatar, đặc điểm, phong cách nói chuyện và hành vi của Tomor
 - `/persona export` và `/persona import`: sao lưu hoặc chia sẻ các tệp persona. Nhập hỗ trợ thêm persona làm persona alter bằng trình kích hoạt và hình đại diện webhook của riêng persona đó.
 - `/persona remove`: xóa persona alter.
 
+### Chuyển persona sang máy chủ khác
+
+Để giữ liên kết giữa một persona tùy chỉnh và bộ nhớ của persona đó, hãy chạy `/persona export`
+trên máy chủ gốc rồi dùng cùng bot để nhập tệp TomoriBot vừa xuất vào máy chủ mới.
+Khi nhập, hãy chọn giữ lại bộ nhớ. Nếu thẻ cũ không có thông tin xác minh danh tính,
+persona sẽ bắt đầu với bộ nhớ trống trên máy chủ chưa từng dùng thẻ đó.
+
+Tệp không chứa bộ nhớ cá nhân. Tuy nhiên, bất kỳ ai nhận được tệp đều có thể dùng tệp để
+khôi phục đúng persona đó. Persona có thể nhớ lại thông tin trong bộ nhớ cá nhân về những
+người trò chuyện với mình ở cả hai máy chủ. Bộ nhớ máy chủ vẫn ở lại máy chủ gốc.
+
 ## Persona alter
+
+Theo mặc định, một máy chủ có thể có 50 persona, gồm persona chính và tối đa 49 alter.
+Người vận hành bot có thể đổi giới hạn bằng `MAX_PERSONAS_PER_SERVER`. Khi đạt giới hạn,
+bạn vẫn có thể thay persona chính. Để thêm một alter, hãy xóa một alter bằng `/persona remove` trước.
 
 Persona alter cho phép nhiều nhân vật cùng hoạt động trong một máy chủ:
 
@@ -29,6 +44,13 @@ Persona alter cho phép nhiều nhân vật cùng hoạt động trong một má
 - Thêm alter bằng `/persona import`, chọn tùy chọn alter, rồi quản lý bằng `/persona` và `/persona remove`.
 
 Xem [kiến trúc nhiều persona](/en/architecture/subsystems/multi-persona/) để biết cách định tuyến câu trả lời và xác định danh tính webhook.
+
+### Chọn thứ tự thoại trong kịch bản
+
+Trong `/generate scene`, chọn hai persona khác nhau bằng `persona_1` và `persona_2`.
+Dùng `persona_3` để thêm người nói thứ ba. Nhập tên để tìm trong số các persona bạn có thể
+dùng ở kênh đó. Trong biểu mẫu, đặt số hiệp và thêm chỉ dẫn nếu cần. Mỗi hiệp diễn ra theo
+thứ tự bạn đã chọn.
 
 ## Định hình tính cách
 

@@ -53,6 +53,35 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   `style_snippet`. Dispatch resolves the name against the current server list before reserving quota.
   Both image pipelines expand the snippet in the provider request. History and prompt attachments
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
+- `interact_with_target` can illustrate a new gesture when the turn allows `generate_image`.
+  The queue carries `conditioningInteraction` to the receiving persona. If the first gesture
+  had no image and the user did not opt out, that persona gets one chance to illustrate its
+  reply. Returning a gesture sets `textOnly` for all later replies, even if the attempt fails.
+  System turns that borrow a message keep gestures text-only and omit the message author
+  from the receiving persona's next turn so the gesture cannot spend a bystander's quota.
+  Its schema has no image options. Dispatch resolves the invoker's eligible personal or server
+  default and the server's optional gesture style. The actor comes first and the target second.
+  Standard and NovelAI images use the same server quota rules as ordinary images. Personal keys
+  bypass server quota. The tool shares model checks, generation and delivery records
+  with `generate_image` and uses the [gesture embed](/architecture/subsystems/command-system/)
+  for delivery. The tool and slash commands use `illustrateInteraction` to pick a scene and a pair
+  of expressions once per illustration. On compatible models, saved sheets take priority over
+  avatars. For a user without tags or a usable sheet, the image tool tries the member's server
+  avatar or, if unset, their global avatar. Full privacy excludes both. A main persona without
+  tags or a usable sheet uses the bot's server or global avatar. An Alter uses its own stored
+  avatar under the same conditions. If a reference fails,
+  the builder renumbers the remaining images. For `feed`, if neither participant has usable
+  tags or a loaded reference, the builder switches both the prompt and the aspect ratio to
+  a square picture of the food. Other gestures keep the chosen scene. NovelAI uses separate
+  appearance text without reference images to avoid blending identities. Faceless stand-ins
+  get no expression cues.
+  Only the gesture builder requests smaller images. Provider adapters choose the size after
+  model selection, so the tool schema and ordinary generation keep their existing options.
+  OpenRouter uses its cached image catalog to match the ratio and reference count, preferring
+  the 512 tier, then 768. These tiers use the Images API because Chat Completions can reject
+  the same size. GPT Image 2 takes explicit dimensions and low quality. Native Gemini 3.1 Flash
+  Image and NovelAI V4.5 and V5 use model-specific sizes. Other requests keep the provider
+  defaults. A smaller image still counts as one generation.
 - Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
 - `use_skill` lists names and purposes for skills the server manager has enabled by filling in

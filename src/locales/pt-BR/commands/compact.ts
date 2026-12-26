@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `Salvar Resumo como Documento`,
     save_as_doc_name_label: `Nome do Documento`,
     save_as_doc_name_description: `Um nome para este documento no armazenamento (máx. 64 caracteres).`,
+    save_as_doc_persona_question: "Qual persona pode usar este documento?",
     save_as_doc_persona_label: `Persona`,
     save_as_doc_persona_description: `Qual persona pode usar este documento. Mantenha Todas as Personas para compartilhá-lo no servidor.`,
     save_as_doc_persona_all: `Todas as Personas`,

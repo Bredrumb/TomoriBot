@@ -1,10 +1,36 @@
 export default {
   punish: {
     description: `Phạt mình bằng các tương tác trêu đùa.`,
+    jail: {
+      description: "Bắt giam cho vui. Người quản lý máy chủ có thể đặt số giờ persona phải im lặng.",
+      hours_description:
+        "Buộc persona im lặng 1 đến 48 giờ trên toàn máy chủ. Cần quyền Quản lý máy chủ. Bỏ qua nếu chỉ đùa.",
+      persona_description: "Chọn persona bạn muốn bắt giam.",
+      user_description: "Giả vờ bắt giam một thành viên. Thành viên đó vẫn có thể trò chuyện.",
+      user_hours: "Chỉ persona mới phải ngồi tù. Bỏ tùy chọn `hours` nếu bạn chỉ muốn trêu.",
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
+      reason_description: "Lần này mình lại làm gì rồi?",
+      embed_title: "🔒 Vào tù ngay!",
+      embed_title_playful: "🚨 Bắt quả tang nhé!",
+      embed_title_extra: "🔐 Vứt luôn chìa khóa đi!",
+      embed_description: "{user} vừa tống {bot} vào tù.",
+      embed_description_with_reason: "{user} vừa tống {bot} vào tù: *{reason}*",
+      ignored_description: "{bot} rút tay khỏi còng rồi thản nhiên bỏ đi.",
+      history_label: "Bắt giam",
+      history_label_plural: "Lần bắt giam",
+      footer: "Giam trong {duration}. Dùng /reward pardon để thả trước hạn",
+      duplicate_title: "Đang ở tù rồi",
+      duplicate_description: "{bot} sẽ ra tù {time}. Dùng `/reward pardon` để thả trước hạn.",
+    },
     spank: {
       description: `Tét đòn nhẹ mình nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại phạt mình?`,
       embed_title: `🖐️ Đến giờ tét đòn rồi!`,
       embed_title_playful: `🖐️ Ngoan nào!`,
@@ -19,6 +45,9 @@ export default {
       description: `Véo mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại phạt mình?`,
       embed_title: `🤏 Đến giờ véo rồi!`,
       embed_title_playful: `🤏 Bắt được rồi!`,
@@ -33,6 +62,9 @@ export default {
       description: `Cắn yêu mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại phạt mình?`,
       embed_title: `🦷 Đến giờ cắn nhẹ rồi!`,
       embed_title_playful: `🦷 Ngoạm!`,
@@ -49,6 +81,9 @@ export default {
       description: `Gõ đầu mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại phạt mình?`,
       embed_title: `🔨 Gõ đầu!`,
       embed_title_playful: `🔨 Bonk tới nơi!`,
@@ -65,6 +100,9 @@ export default {
       description: `Bóp nhẹ mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại phạt mình?`,
       embed_title: `👐 Nhào nặn nhào nặn!`,
       embed_title_playful: `👐 Bóp nhẹ nào!`,

@@ -27,6 +27,12 @@ When a server adopts an official preset via `/setup` or `/persona default`, the 
 - **Natural Nudges defaults**: Talkativeness, interests, and authored idle nudges resolve live from `persona_presets` until the persona has its own `persona_natural_nudge_configs` row. Editing them on the Nudges page writes that row without forking the pointer, which makes `Resync with Preset` available to delete just that row. The first idle nudge content edit copies the whole preset list into the row; switching an entry on or off only records local availability and copies nothing. `Restore Preset Nudges` returns just the list to live resolution. Materializing copies the preset values into the row, and re-pointing deletes it. See [Natural Nudges](/architecture/subsystems/natural-nudges/#pointer-personas).
 - **Lineage separation**: `preset_lineage_id` identifies the official preset row, while `persona_lineage_id` scopes server memories, personal memories, and conditioning history. Applying a preset stamps `persona_lineage_id` with the preset lineage, but memory updates never fork the pointer.
 
+After saving the main persona, `/setup` and `/persona default type: default` set the bot's server
+nickname to `persona_nickname`, including the localized default. If Discord refuses the change,
+the command warns the user and still attempts the avatar update. A blank nickname makes Discord
+show the account name on direct replies, which can differ from the name on sprite webhooks.
+In that case, `convertMentions()` uses the main persona's name for bot mentions even on an alter's turn.
+
 ## Shared assets and reconciliation
 
 TomoriAssets supplies preset images and voice clips through the release pinned in `assets.manifest.json`.
@@ -130,6 +136,16 @@ The first local edit to prompt text, attributes, sprites, naming, or the Gemini 
   Assistant examples without matching user inputs receive the existing model-only dialogue marker
   in the exported copy; stored examples stay unchanged. Both formats pass import validation before
   export succeeds. An input without an assistant reply fails validation.
+- Native JSON, PNG and Bundle exports include a versioned `lineage_proof` for the persona's
+  **memory identity** (`persona_lineage_id`). Anyone with the file can reuse that ID on the same
+  bot. The proof covers only the ID, so edits to the persona's writing leave it valid. SillyTavern
+  exports omit both fields.
+  When an importer chooses to preserve memories, `PresetRepository.resolveImportLineage` accepts
+  a positive ID if the proof verifies or the destination server already has a persona or records
+  for that ID. Personal memories span servers and cannot establish local use.
+  An unverified ID falls back to the matching official preset's ID or a new one. If a custom card
+  supplies no ID, the Main keeps its current identity and an Alter gets a new one. Choosing to
+  start fresh always allocates a new ID.
 - **Import**: Re-establishes a live preset pointer only when attributes, public flags, dialogues, triggers, and prompt text exactly match the seeded preset and the card's idle nudge list, when it has one, equals the preset's. Deviations produce independent materialized copies. Importing an authored voice description also
   materializes the persona; older cards without it keep their pointer behavior. Main and alter
   imports restore the description and priority. Cards without a priority default to Clone, which

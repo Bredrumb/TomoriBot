@@ -25,7 +25,7 @@ Server-wide pools reset automatically on a configurable interval in days.
 
 What counts:
 
-- **Text** counts replies, not cost. Each message the bot answers uses one unit, however many tool steps the
+- **Text** uses one unit per message the bot answers, regardless of cost or how many tool steps the
   answer takes, even if it sends no text or someone stops it with `/kill` once the model has started answering.
   A message whose model request fails outright, or that is stopped before the model answers, is refunded. Each run of a member's scheduled task uses one of that member's units.
 - **Images and videos** use a unit once the provider accepts the request, even if the result is killed or too
@@ -52,8 +52,8 @@ during `/setup`.
 Open `/config` > `Behavior` > `Trigger Access` to choose who can trigger TomoriBot and where.
 
 - **Channels** limits replies to the channels you choose. You can also override the server cooldown for each channel.
-- **Personas** limits a persona to selected text or voice channels. If you restrict the main persona,
-  include each regular voice channel where members can start a call. The server must also allow those channels.
+- **Personas** limits a persona to selected text or voice channels. Include each voice channel where
+  members can call that persona. The server must also allow those channels.
 - **Roles** lets members with any one of the selected roles trigger replies.
 
 An empty list adds no restriction. If you allow only `#chat` and the `Readers` role, members need

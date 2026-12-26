@@ -35,12 +35,17 @@ export interface ProviderModelChoice {
   imageSupports?: ImageEndpointSupports;
 }
 
+interface ModelChoiceInputs {
+  textModelFilter?: (model: LlmRow) => boolean;
+  imageRows?: ReadonlyMap<string, DiffusionModelRow[]>;
+}
+
 export async function loadProviderModelChoices(
   owner: OpenRouterModelScope,
   capability: ConfigModelCapability,
   provider: string,
   locale = "en-US",
-  textModelFilter?: (model: LlmRow) => boolean,
+  inputs: ModelChoiceInputs = {},
 ): Promise<ProviderModelChoice[]> {
   const option = findProviderOption(provider);
   if (option) {
@@ -52,7 +57,7 @@ export async function loadProviderModelChoices(
     capability,
     option?.catalogProvider ?? provider,
     locale,
-    textModelFilter,
+    inputs,
     option?.value,
   );
   return describeProviderOptionModelChoices(provider, {
@@ -68,7 +73,7 @@ async function loadCatalogModelChoices(
   capability: ConfigModelCapability,
   provider: string,
   locale: string,
-  textModelFilter: ((model: LlmRow) => boolean) | undefined,
+  { textModelFilter, imageRows }: ModelChoiceInputs,
   optionValue: string | undefined,
 ): Promise<ProviderModelChoice[]> {
   switch (capability) {
@@ -118,7 +123,8 @@ async function loadCatalogModelChoices(
         }));
     case "image":
     case "nai-image": {
-      const models = (await llmModelRepo.loadAvailableDiffusionModels(provider, false, owner)) ?? [];
+      const models =
+        imageRows?.get(provider) ?? (await llmModelRepo.loadAvailableDiffusionModels(provider, false, owner)) ?? [];
       return models
         .filter(
           (model): model is DiffusionModelRow & { diffusion_model_id: number } =>

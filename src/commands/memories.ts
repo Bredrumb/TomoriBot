@@ -43,7 +43,7 @@ export async function execute(
   _userData: UserRow,
   locale: string,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   await openMemoriesPanel(interaction, locale, {
     page: interaction.options.getString(PANEL_PAGE_OPTION_NAME),
     persona: interaction.options.getString("persona"),

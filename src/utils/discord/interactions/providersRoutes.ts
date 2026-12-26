@@ -1,3 +1,5 @@
+import type { RawModalPayload } from "@/utils/discord/ui/configModals";
+import { openImageModelPicker, saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 import { getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
 import {
@@ -20,6 +22,7 @@ import type {
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import {
   beginPanelInteraction,
+  loadForPanelModal,
   deliverGuardedPanel,
   performPanelAction,
   validateAndFallbackPanelPayload,
@@ -103,6 +106,9 @@ export interface ProvidersRouteDependencies {
   >;
   recordAction(input: RecordPanelActionInput): void;
   createNonce(): string;
+  showImageModelModal(interaction: ButtonInteraction, modal: RawModalPayload): Promise<void>;
+  takeImageModel: typeof takeRawModalSelectValue;
+  takeImageModels: typeof takeRawModalCheckboxGroupValues;
   showAddProviderModal(interaction: StringSelectMenuInteraction, locale: string, nonce: string): Promise<void>;
   takeProvider(interactionId: string, nonce: string): string | undefined;
   showAddEndpointModal(interaction: StringSelectMenuInteraction, locale: string, nonce: string): Promise<void>;
@@ -561,7 +567,7 @@ function canManageServer(interaction: GlobalRoutableInteraction | ChatInputComma
 function providerOptionScope(
   scope: LoadedProviderPanelScope,
   interaction: GlobalRoutableInteraction,
-): ProviderOptionScope {
+): ProviderOptionScope & { discordId: string } {
   const personal = scope.scopeKind === "personal";
   return {
     kind: personal ? "personal" : "server",
@@ -615,6 +621,7 @@ function repaint(
       routeNamespace: scope.routeNamespace,
       footerCommand: scope.footerCommand,
       optionActions: scope.data.optionActions,
+      imageModels: scope.data.imageModels,
       optionOwnerId: scope.ownerId ?? scope.state?.server_id,
       viewerId: interaction.user.id,
       canManageServer: canManageServer(interaction),
@@ -639,6 +646,9 @@ export function createProvidersInteractionRoute(
       void recordPanelActionStat(input);
     },
     createNonce,
+    showImageModelModal: showRoutedRawModal,
+    takeImageModel: takeRawModalSelectValue,
+    takeImageModels: takeRawModalCheckboxGroupValues,
     showAddProviderModal: (interaction, locale, nonce) =>
       showRoutedRawModal(
         interaction,
@@ -725,6 +735,7 @@ export function createProvidersInteractionRoute(
       if (
         (route.action === "add-submit" ||
           route.action === "endpoint-submit" ||
+          route.action === "image-models-submit" ||
           route.action === "model-submit" ||
           route.action === "edit-provider-submit" ||
           route.action === "edit-endpoint-submit") &&
@@ -737,6 +748,7 @@ export function createProvidersInteractionRoute(
         route.action !== "model-select" &&
         route.action !== "add-submit" &&
         route.action !== "endpoint-submit" &&
+        route.action !== "image-models-submit" &&
         route.action !== "model-submit" &&
         route.action !== "edit-provider-submit" &&
         route.action !== "edit-endpoint-submit" &&
@@ -796,6 +808,32 @@ export function createProvidersInteractionRoute(
           await replyProvidersUnavailable(interaction, route.locale);
           return;
         }
+      }
+
+      if (route.action === "image-models-open") {
+        if (!configuration.authorize(interaction)) {
+          await replyPanelReceipt(interaction, {
+            tone: "error",
+            heading: localizer(route.locale, "general.errors.permission_denied_title"),
+            detail: localizer(route.locale, "general.errors.permission_denied_description"),
+          });
+          return;
+        }
+        const scope = await loadForPanelModal(interaction, () => dependencies.resolveScope(interaction, false));
+        if (!scope || scope.data.readStatus !== "fresh") {
+          await replyProvidersUnavailable(interaction, route.locale);
+          return;
+        }
+        const { kind, ownerId } = providerOptionScope(scope, interaction);
+        await openImageModelPicker(
+          interaction as ButtonInteraction,
+          route,
+          { kind, ownerId },
+          dependencies.createNonce(),
+          dependencies.showImageModelModal,
+          { namespace: configuration.namespace, models: scope.data.imageModels ?? [] },
+        );
+        return;
       }
 
       if (route.action === "edit-provider-open") {
@@ -978,6 +1016,7 @@ export function createProvidersInteractionRoute(
           dependencies.resolveScope(
             interaction,
             route.action === "retry" ||
+              route.action === "image-models-submit" ||
               route.action === "model-submit" ||
               route.action === "edit-provider-submit" ||
               route.action === "edit-endpoint-submit" ||
@@ -990,6 +1029,7 @@ export function createProvidersInteractionRoute(
       if (
         (route.action === "add-submit" ||
           route.action === "endpoint-submit" ||
+          route.action === "image-models-submit" ||
           route.action === "model-submit" ||
           route.action === "edit-provider-submit" ||
           route.action === "edit-endpoint-submit" ||
@@ -1005,6 +1045,40 @@ export function createProvidersInteractionRoute(
             : { kind: "entry" },
           0,
           readUnavailableReceipt(route.locale),
+        );
+        return;
+      }
+
+      if (route.action === "image-models-page") {
+        await repaint(interaction, route.locale, scope, { kind: "entry", imageModelPage: route });
+        return;
+      }
+      if (route.action === "image-models-submit") {
+        const { kind, ownerId, discordId } = providerOptionScope(scope, interaction);
+        const receipt = await saveImageModelPicker(
+          interaction.id,
+          route,
+          { kind, ownerId },
+          discordId,
+          dependencies.takeImageModels,
+          dependencies.takeImageModel,
+          scope.data.imageModels ?? [],
+        );
+        if (receipt.tone === "success" && scope.state) {
+          dependencies.recordAction({
+            action: resolveProviderPanelAction(scope.scopeKind, "model.save"),
+            serverId: scope.state.server_id,
+            userDiscId: interaction.user.id,
+          });
+        }
+        const refreshed = receipt.tone === "success" ? await dependencies.resolveScope(interaction, true) : scope;
+        await repaint(
+          interaction,
+          route.locale,
+          refreshed ?? unavailableScope(scope),
+          { kind: "entry" },
+          undefined,
+          receipt,
         );
         return;
       }
@@ -1436,6 +1510,7 @@ export async function buildInitialProvidersPanel(
     routeNamespace: scope.routeNamespace,
     footerCommand: scope.footerCommand,
     optionActions: scope.data.optionActions,
+    imageModels: scope.data.imageModels,
     optionOwnerId: scope.ownerId ?? scope.state?.server_id,
     viewerId: interaction.user.id,
     canManageServer: canManageServer(interaction),
@@ -1460,6 +1535,7 @@ export async function buildInitialPersonalProvidersPanel(
     routeNamespace: PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
     footerCommand: scope.footerCommand,
     optionActions: scope.data.optionActions,
+    imageModels: scope.data.imageModels,
     optionOwnerId: scope.ownerId ?? scope.state?.server_id,
     viewerId: interaction.user.id,
     canManageServer: canManageServer(interaction),

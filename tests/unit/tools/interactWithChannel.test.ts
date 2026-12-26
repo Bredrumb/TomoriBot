@@ -318,7 +318,7 @@ test("Live returns channel text and preserves private read restrictions across s
   });
   const tool = new InteractWithChannelTool();
   spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === tool.name ? tool : undefined));
-  spyOn(personaCache, "getCachedMainPersona").mockResolvedValue(persona);
+  spyOn(personaCache, "getCachedAllPersonas").mockResolvedValue([persona]);
   spyOn(personaCache, "getCachedTomoriState").mockResolvedValue(persona);
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
   spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });

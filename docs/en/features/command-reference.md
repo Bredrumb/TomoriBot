@@ -11,7 +11,7 @@ sidebar:
 
 Every slash command currently registered by TomoriBot, generated from the same command builders and English locale descriptions used for Discord registration.
 
-Top-level command groups: **47**. Runnable slash commands: **97**.
+Top-level command groups: **47**. Runnable slash commands: **99**.
 
 ## `/booru`
 
@@ -181,14 +181,6 @@ Inspect and manage server memories, documents, lorebooks, and short-term memory.
 |---|---|
 | `/memories` | Inspect and manage server memories, documents, lorebooks, and short-term memory. |
 
-## `/model`
-
-Manage this server's default AI models.
-
-| Command | Summary |
-|---|---|
-| `/model override remove` | Remove channel and persona model overrides. |
-
 ## `/moderation`
 
 Manage member permissions, the user blacklist, and generation quotas.
@@ -232,6 +224,14 @@ Completely wipe all server data. Requires re-running /setup afterwards.
 |---|---|
 | `/nuke` | Completely wipe all server data. Requires re-running /setup afterwards. |
 
+## `/overrides`
+
+Find and remove channel and persona overrides for this server.
+
+| Command | Summary |
+|---|---|
+| `/overrides` | Find and remove channel and persona overrides for this server. |
+
 ## `/persona`
 
 Manage personality presets
@@ -255,7 +255,7 @@ Manage your personal settings
 | `/personal language` | Choose the language TomoriBot speaks to you in. |
 | `/personal memories` | Manage your personal long-term memories and short-term conversational context. |
 | `/personal message-proxy` | Choose a supported message proxy service for your account. |
-| `/personal nuke` | Erase everything TomoriBot stores about you, in every server. |
+| `/personal nuke` | Erase your data in every server and your DM setup (personas, memories, documents, prompts, keys). |
 | `/personal providers` | Manage your personal provider credentials, endpoints, and model catalogs. |
 
 ## `/ping`
@@ -282,6 +282,7 @@ Punish me with playful interactions.
 |---|---|
 | `/punish bite` | Give me a playful bite! |
 | `/punish bonk` | Give me a bonk on the head! |
+| `/punish jail` | Make a playful arrest. Server managers can add hours to silence a persona. |
 | `/punish pinch` | Give me a pinch! |
 | `/punish spank` | Give me a playful spank! |
 | `/punish squeeze` | Give me a squeeze! |
@@ -330,6 +331,7 @@ Reward me with fun interactions.
 | `/reward headpat` | Give me a headpat! |
 | `/reward hug` | Give me a hug! |
 | `/reward kiss` | Give me a kiss! |
+| `/reward pardon` | Pardon a member for fun. Server managers can release a jailed persona early. |
 | `/reward tickle` | Tickle me! |
 
 ## `/roll`

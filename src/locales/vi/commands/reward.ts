@@ -1,10 +1,32 @@
 export default {
   reward: {
+    pardon: {
+      description: "Giả vờ ân xá cho thành viên. Người quản lý máy chủ có thể thả persona trước hạn.",
+      persona_description: "Chọn persona đang bị giam để thả.",
+      user_description: "Giả vờ ân xá cho một thành viên mà không thay đổi quyền của họ.",
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
+      reason_description: "Mình đã làm gì mà được ân xá vậy?",
+      embed_title: "🔓 Cuối cùng cũng được tự do!",
+      embed_title_playful: "🗝️ Ngoan nên được thả sớm!",
+      embed_title_extra: "📜 Có lệnh ân xá rồi!",
+      embed_description: "{user} vừa thả {bot} ra khỏi tù.",
+      embed_description_with_reason: "{user} vừa thả {bot} ra khỏi tù: *{reason}*",
+      ignored_description: "{bot} phớt lờ chiếc chìa khóa rồi lại ngồi đếm song sắt.",
+      history_label: "Ân xá",
+      history_label_plural: "Lần ân xá",
+      free_title: "Đã tự do rồi",
+      free_description: "{bot} đâu có bị giam.",
+    },
     description: `Thưởng cho mình bằng các tương tác thú vị.`,
     headpat: {
       description: `Xoa đầu mình nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại thưởng cho mình?`,
       embed_title: `🫳 Đến giờ xoa đầu rồi!`,
       embed_title_playful: `🫳 Giỏi lắm!`,
@@ -21,6 +43,9 @@ export default {
       description: `Ôm mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại thưởng cho mình?`,
       embed_title: `🤗 Đến giờ ôm rồi!`,
       embed_title_playful: `🤗 Lại đây nào!`,
@@ -37,6 +62,9 @@ export default {
       description: `Hôn mình một cái nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại thưởng cho mình?`,
       embed_title: `💋 Đến giờ hôn rồi!`,
       embed_title_playful: `💋 Chụt!`,
@@ -53,6 +81,9 @@ export default {
       description: `Cù lét mình nào!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại thưởng cho mình?`,
       embed_title: `🤭 Đến giờ cù lét rồi!`,
       embed_title_playful: `🤭 Cười không ngừng được!`,
@@ -67,6 +98,9 @@ export default {
       description: `Cho mình ăn món gì ngon đi!`,
       persona_description: `Chọn persona để tương tác.`,
       user_description: `Chọn người dùng để gửi embed vui, không lưu điều hòa hay tạo phản hồi AI.`,
+      generate_image_description:
+        "Mặc định mình tạo ảnh và dùng hạn mức tạo ảnh của bạn. Chọn false để chỉ gửi văn bản.",
+      style_snippet_description: "Đổi phong cách mặc định cho riêng ảnh này. Tìm mẫu đã lưu theo tên hoặc mục đích.",
       reason_description: `Tại sao bạn lại thưởng cho mình?`,
       food_description: `Bạn đang cho mình ăn món gì?`,
       embed_title: `🍴 Đến giờ ăn nhẹ rồi!`,

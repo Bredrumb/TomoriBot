@@ -46,7 +46,7 @@ export async function execute(
   _userData: UserRow,
   locale: string,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const rawIdentity = interaction.options.getString("identity");
   const identityId = parseIdentityOption(rawIdentity);
   await deliverGuardedPanel(

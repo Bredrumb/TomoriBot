@@ -80,7 +80,7 @@ function makeModelDisplayInfo(fallbackCount = 2, providerCount = 1): PersonalCon
 
   return {
     routingRows,
-    imageModels: { total: 51, enabled: 2 },
+    imageModels: { total: 51, enabled: 2, eligible: 2 },
     availableCapabilities: ["text", "vision", "embedding", "video"],
     eligibleProvidersForCapability: {
       speech_design: [],

@@ -249,13 +249,16 @@ const generatedSenders = [
     send: (context: ToolContext) =>
       sendGeneratedImage(
         context,
-        new AttachmentBuilder(Buffer.from("image"), { name: "SPOILER_generated.png" }),
-        "SPOILER_generated.png",
+        {
+          buffer: Buffer.from("image"),
+          filename: "SPOILER_generated.png",
+          source: { provider: "openrouter", model: "fixture/image-model" },
+          metricKey: "fixture/image-model",
+          prompt: "a lighthouse at dusk",
+          referencedIdentities: ["Mirri"],
+          promptAttachment: new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
+        },
         1200,
-        { provider: "openrouter", model: "fixture/image-model" },
-        "a lighthouse at dusk",
-        ["Mirri"],
-        new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
       ),
   },
   {

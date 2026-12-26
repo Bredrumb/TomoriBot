@@ -7,6 +7,7 @@ import { ScheduledWorkCoordinator } from "@/timers/scheduledWorkCoordinator";
 import { MAX_SCHEDULED_WORK_LANES, waitForScheduledWorkLanes } from "@/timers/scheduledWorkLanes";
 import { reminderSchema } from "@/types/db/schema";
 import { serverScheduleRepository } from "@/utils/db/repositories";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import { parseShardTopology } from "@/utils/discord/shardOwnership";
 import { log } from "@/utils/misc/logger";
 
@@ -32,6 +33,8 @@ beforeEach(() => {
   }
   spies.push(spyOn(ReminderProcessor.prototype, "loadDueReminders").mockResolvedValue([]));
   spies.push(spyOn(RandomTriggerProcessor.prototype, "loadDueTriggers").mockResolvedValue([]));
+  spies.push(spyOn(personaJailRepository, "due").mockResolvedValue([]));
+  spies.push(spyOn(personaJailRepository, "next").mockResolvedValue(null));
   spies.push(spyOn(NaturalNudgeProcessor.prototype, "processDueIdleNudges").mockResolvedValue());
   coordinator = new ScheduledWorkCoordinator(client, 60_000, topology, {
     hasOwnership: () => true,
@@ -60,15 +63,34 @@ describe("shard-owned wake scheduling", () => {
   it("wakes for the earliest owned row with the same topology used for due selection", async () => {
     const reminderTime = new Date(Date.now() + 60_000);
     const triggerTime = new Date(Date.now() + 120_000);
+    const releaseTime = new Date(Date.now() + 30_000);
+    const release = spyOn(personaJailRepository, "next").mockResolvedValue(releaseTime);
     const reminder = spyOn(serverScheduleRepository, "getNextReminderTime").mockResolvedValue(reminderTime);
     const trigger = spyOn(serverScheduleRepository, "getNextTriggerTime").mockResolvedValue(triggerTime);
-    spies.push(reminder, trigger);
+    spies.push(reminder, trigger, release);
     coordinator.start();
     await coordinator.runNow();
     expect(reminder).toHaveBeenCalledWith(topology, []);
     expect(trigger).toHaveBeenCalledWith(topology, []);
-    expect(coordinator.getStatus().nextWakeAt?.getTime()).toBe(reminderTime.getTime());
+    expect(release).toHaveBeenCalledWith(topology, []);
+    expect(coordinator.getStatus().nextWakeAt?.getTime()).toBe(releaseTime.getTime());
     expect(delays.at(-1)).toBeGreaterThan(0);
+  });
+
+  it("still dispatches reminders and schedules the next one if release lookups fail", async () => {
+    const reminderTime = new Date(Date.now() + 60_000);
+    const held = holdDueReminders([5]);
+    spies.push(
+      spyOn(personaJailRepository, "due").mockRejectedValue(new Error("release read failed")),
+      spyOn(personaJailRepository, "next").mockRejectedValue(new Error("release read failed")),
+      spyOn(serverScheduleRepository, "getNextReminderTime").mockResolvedValue(reminderTime),
+      spyOn(serverScheduleRepository, "getNextTriggerTime").mockResolvedValue(null),
+    );
+    coordinator.start();
+    await coordinator.runNow();
+    expect(ReminderProcessor.prototype.executeReminder).toHaveBeenCalledTimes(1);
+    expect(coordinator.getStatus().nextWakeAt).toEqual(reminderTime);
+    await held.release();
   });
 
   it("does not dispatch the next processor after the coordinator stops during a cycle", async () => {

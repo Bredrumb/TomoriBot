@@ -4,7 +4,6 @@ import { ZONOS_PREPARATION_MS } from "@/providers/custom/styles/zonosReference";
 import { CooldownType, PrivacyLevel, type UserRow } from "@/types/db/schema";
 import type { WhitelistBlockReason } from "@/types/misc/channelWhitelist";
 import { getCachedBlacklistStatusOrThrow } from "@/utils/cache/userCache";
-import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
 import { probeVoiceTextRoute, type VoiceGreetingContext, type WarmedVoiceTextRoute } from "@/utils/chat/generationTurn";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
@@ -17,6 +16,7 @@ import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { synthesizeVoiceMessage, type VoiceMessageSynthesisResult } from "@/utils/speech/voiceMessageSynthesis";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
+import { isPersonaJailed } from "@/utils/persona/personaAccess";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { log } from "@/utils/misc/logger";
 import type { ProviderDisplaySource } from "@/utils/provider/providerInfoRegistry";
@@ -32,7 +32,7 @@ import {
 } from "@/utils/voice/audio";
 import { prepareSpokenLine } from "@/utils/voice/spokenReplyPlayback";
 import { recordVoiceTranscriptionModel, type RecordVoiceModel } from "@/utils/voice/voiceDiagnostics";
-import { getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
+import { evaluateVoiceTriggerAccess, getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
 import { resolveVoiceServerText, resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
 
 const TEXT_WARMUP_MS = 30_000;
@@ -85,6 +85,7 @@ export async function checkVoiceJoinAccess(
   caller: GuildMember,
   user: UserRow,
   interactionId: string,
+  personaId: number | undefined,
   diagnostics: boolean,
 ) {
   try {
@@ -94,42 +95,35 @@ export async function checkVoiceJoinAccess(
     return { issues: ["access_unavailable"] };
   }
   const sendBlock = resolveBotSendBlock(room, room.guild.members.me);
-  if (sendBlock && "until" in sendBlock) return { issues: [], sendBlock };
-  const main = (await personaRepository.loadAllForServer(room.guild.id)).find((persona) => !persona.is_alter);
-  const transcripts = main?.config.voice_transcript_chat_mode ?? false;
+  if (sendBlock && "until" in sendBlock) return { issues: [] as VoiceJoinIssue[], sendBlock };
+  const personas = await personaRepository.loadAllForServer(room.guild.id);
+  const selected = personas.find((persona) =>
+    personaId === undefined ? !persona.is_alter : persona.persona_id === personaId,
+  );
+  const transcripts = selected?.config.voice_transcript_chat_mode ?? false;
   const issues: VoiceJoinIssue[] = [...getVoiceRoomIssues(room, caller, transcripts, diagnostics)];
-  if (!main?.persona_id) return { issues: [...issues, "persona_missing"] };
-  const persona = { ...main, persona_id: main.persona_id };
-  if (main.config.voice_message_enabled === false) issues.push("permission_disabled");
+  if (!selected?.persona_id) {
+    return { issues: [...issues, personaId === undefined ? "persona_missing" : "invalid_persona"] };
+  }
+  if (isPersonaJailed(selected)) return { issues: ["persona_jailed"] };
+  const persona = { ...selected, persona_id: selected.persona_id };
+  if (persona.config.voice_message_enabled === false) issues.push("permission_disabled");
 
   const userId = user.user_id ?? null;
-  const access = await evaluateChatAccess({
-    isDMChannel: false,
-    isManuallyTriggered: true,
-    isSelfMessage: false,
-    isAutochatOverride: false,
-    guildDiscId: room.guild.id,
-    fallbackUserDiscId: caller.id,
-    message: { id: interactionId, channelId: room.id },
-    memberRoleDiscIds: caller.roles.cache.map((role) => role.id),
-    effectiveChannelId: room.id,
-    serverId: main.server_id,
-    userId,
-    allPersonas: [main],
-  });
+  const access = await evaluateVoiceTriggerAccess(room, caller, userId, interactionId, [persona]);
   if (access.blockedPersonaIds.has(persona.persona_id)) return { issues: ["persona_blocked"] };
   const personaRestricted = access.allowedPersonaIds?.has(persona.persona_id) === false;
   if (access.rejectedByWhitelist) issues.push(triggerAccessIssue(access.whitelistStatus?.blockReason));
   if (personaRestricted) issues.push("persona_restricted");
   if (access.rejectedByWhitelist || personaRestricted) return { issues };
-  if (main.config.thought_log_channel_disc_id === room.id) issues.push("room_restricted");
+  if (persona.config.thought_log_channel_disc_id === room.id) issues.push("room_restricted");
 
   const serverRouteIssue = async (): Promise<VoiceJoinIssue | undefined> => {
     const result = await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
       room.guild.id,
       caller.id,
       room.id,
-      main.config.cooldown_type ?? CooldownType.OFF,
+      persona.config.cooldown_type ?? CooldownType.OFF,
       caller,
     );
     if (result.blockedByWhitelist) return triggerAccessIssue(result.whitelistBlockReason);
@@ -143,10 +137,18 @@ export async function checkVoiceJoin(
   caller: GuildMember,
   user: UserRow,
   interactionId: string,
+  personaId: number | undefined,
   diagnostics: boolean,
   signal: AbortSignal,
 ) {
-  const { issues, context, sendBlock } = await checkVoiceJoinAccess(room, caller, user, interactionId, diagnostics);
+  const { issues, context, sendBlock } = await checkVoiceJoinAccess(
+    room,
+    caller,
+    user,
+    interactionId,
+    personaId,
+    diagnostics,
+  );
   if (!context) return { issues, sendBlock };
   const { persona, userId, serverRouteIssue, transcripts } = context;
   const routes = await resolveVoiceTurnRoutes({
@@ -252,6 +254,7 @@ export function voiceJoinSelection(ready: ReadyVoiceJoin) {
   const { savedConfig, ...textCredentials } = text.credentials;
   return {
     personaId: persona.persona_id,
+    personaLineageId: persona.persona_lineage_id,
     transcripts,
     textOverrideId,
     userId,

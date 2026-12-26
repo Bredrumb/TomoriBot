@@ -1,7 +1,7 @@
-import { MessageFlags, type ChatInputCommandInteraction, type Client, type SlashCommandBuilder } from "discord.js";
+import type { ChatInputCommandInteraction, Client, SlashCommandBuilder } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
 import { buildInitialProvidersPanel } from "@/utils/discord/interactions/providersRoutes";
-import { deliverGuardedPanel } from "@/utils/discord/interactions/panelController";
+import { deferPrivatePanelReply, deliverGuardedPanel } from "@/utils/discord/interactions/panelController";
 import { localizer } from "@/utils/text/localizer";
 
 export const managerOnly = true;
@@ -23,7 +23,7 @@ export async function executeProvidersCommand(
   locale: string,
   buildPanel: typeof buildInitialProvidersPanel = buildInitialProvidersPanel,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!(await deferPrivatePanelReply(interaction))) return;
   await deliverGuardedPanel(interaction, await buildPanel(interaction, locale), {
     method: "editReply",
     locale,

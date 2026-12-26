@@ -68,6 +68,7 @@ import type { SystemPromptPresetRow, TomoriPresetRow } from "@/types/db/schema";
 import { dispatchGlobalInteraction } from "@/utils/discord/interactions/router";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
+import * as guildIdentity from "@/utils/discord/guildIdentity";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { ProviderFactory } from "@/utils/provider/providerFactory";
 import * as providerOptionRegistry from "@/utils/provider/providerOptionRegistry";
@@ -2875,6 +2876,8 @@ describe("setupWizardFinish", () => {
   }
 
   function stubCommitDependencies() {
+    const nicknameSpy = spyOn(guildIdentity, "setGuildBotNickname").mockResolvedValue({ success: true });
+    const avatarSpy = spyOn(guildIdentity, "setGuildBotAvatar").mockResolvedValue({ success: true });
     // Named rather than reached through the array's index, because indexing a heterogeneous spy array
     // gives a union whose `mockRejectedValue` parameter collapses to `never`.
     const setupSpy = spyOn(serverRepository, "setup").mockResolvedValue({
@@ -2902,7 +2905,8 @@ describe("setupWizardFinish", () => {
       spyOn(emojiLazySync, "lazySyncGuildEmojis").mockResolvedValue(undefined as never),
       spyOn(stickerLazySync, "lazySyncGuildStickers").mockResolvedValue(undefined as never),
       spyOn(panelActionMetrics, "recordPanelActionStat").mockResolvedValue(undefined),
-      spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 })),
+      nicknameSpy,
+      avatarSpy,
     ];
     const speechDefaultsSpy = spyOn(providerActivation, "activateProviderSpeechDefaults").mockResolvedValue(true);
     const transcriptionDefaultSpy = spyOn(providerActivation, "activateProviderTranscriptionDefault").mockResolvedValue(
@@ -2916,7 +2920,8 @@ describe("setupWizardFinish", () => {
       invalidateSpy: spies[7],
       loadStateSpy: spies[2],
       panelActionSpy: spies[12],
-      fetchSpy: spies[13],
+      nicknameSpy,
+      avatarSpy,
       restore: () => {
         for (const spy of spies) spy.mockRestore();
         speechDefaultsSpy.mockRestore();
@@ -2936,9 +2941,11 @@ describe("setupWizardFinish", () => {
       await dispatchGlobalInteraction({} as Client, interaction);
 
       expect(stubs.setupSpy).toHaveBeenCalledTimes(1);
-      const [, writtenConfig] = stubs.setupSpy.mock.calls[0] as unknown as [unknown, Record<string, unknown>];
+      const [, writtenConfig] = stubs.setupSpy.mock.calls[0];
       expect(writtenConfig.serverId).toBe("guild-1");
       expect(writtenConfig.presetId).toBe(COMMIT_CATALOGS.persona.persona_preset_id);
+      expect(writtenConfig.tomoriName).toBe(localizedCopy("en-US", "general.defaults.bot_name"));
+      expect(stubs.nicknameSpy).toHaveBeenCalledWith(COMMIT_GUILD.id, writtenConfig.tomoriName);
       expect(writtenConfig.humanizer).toBe(2);
       expect(writtenConfig.timezoneOffset).toBe(9);
       expect(writtenConfig.features).toEqual([...SETUP_FEATURES]);
@@ -2971,6 +2978,46 @@ describe("setupWizardFinish", () => {
       // Consumed, so nothing can replay the transaction through this nonce.
       expect(readSetupDraft(COMMIT_NONCE, "actor-1", "guild-1", "guild").status).toBe("missing");
       expect(receipt).not.toContain(localizer("en-US", "commands.setup.channel_access_warning_field"));
+    } finally {
+      stubs.restore();
+    }
+  });
+
+  it("warns about a refused nickname and still applies the preset avatar", async () => {
+    const locale = "ja";
+    const stubs = stubCommitDependencies();
+    stubs.nicknameSpy.mockResolvedValue({ success: false, error: "api_error" });
+    try {
+      storeSetupDraft(COMMIT_NONCE, makeCompleteDraft());
+      const customId = buildSetupFinishRouteId({ locale, nonce: COMMIT_NONCE });
+      const interaction = makeMockInteraction({ customId, guild: COMMIT_GUILD });
+      await dispatchGlobalInteraction({} as Client, interaction);
+
+      expect(stubs.nicknameSpy).toHaveBeenCalledWith(
+        COMMIT_GUILD.id,
+        localizedCopy(locale, "general.defaults.bot_name"),
+      );
+      expect(stubs.avatarSpy).toHaveBeenCalled();
+      const receipt = collectTextDisplays(interaction.editReplyCalls[0]).join("\n");
+      expect(receipt).toContain(localizedCopy(locale, "commands.setup.wizard.receipt_title"));
+      expect(receipt).toMatch(localizedProse(locale, "commands.persona.import.nickname_update_failed"));
+      expect(receipt).not.toMatch(localizedProse(locale, "commands.setup.wizard.receipt_footer_avatar_failed"));
+    } finally {
+      stubs.restore();
+    }
+  });
+
+  it("leaves the Discord account alone during DM setup", async () => {
+    const stubs = stubCommitDependencies();
+    try {
+      storeSetupDraft(COMMIT_NONCE, makeCompleteDraft({ context: "dm", workspaceKey: "actor-1" }));
+      const customId = buildSetupFinishRouteId({ locale: "en-US", nonce: COMMIT_NONCE });
+      const interaction = makeMockInteraction({ customId, guildId: null });
+      await dispatchGlobalInteraction({} as Client, interaction);
+
+      expect(stubs.setupSpy).toHaveBeenCalledTimes(1);
+      expect(stubs.nicknameSpy).not.toHaveBeenCalled();
+      expect(stubs.avatarSpy).not.toHaveBeenCalled();
     } finally {
       stubs.restore();
     }
@@ -3299,6 +3346,7 @@ describe("setupWizardFinish", () => {
       // Never a receipt for a setup that did not land.
       expect(notice).not.toContain(localizer("en-US", "commands.setup.wizard.receipt_title"));
       expect(stubs.panelActionSpy).not.toHaveBeenCalled();
+      expect(stubs.nicknameSpy).not.toHaveBeenCalled();
       expect(readSetupDraft(COMMIT_NONCE, "actor-1", "guild-1", "guild").status).toBe("missing");
     } finally {
       stubs.restore();

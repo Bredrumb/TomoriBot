@@ -23,8 +23,10 @@ import { buildReminderData, tryVoiceReminder } from "@/utils/voice/voiceReminder
 import { tomoriChat } from "../events/messageCreate/tomoriChat";
 import { createStandardEmbed, truncateForEmbedDescription } from "../utils/discord/embedHelper";
 import { getCachedAllPersonas } from "../utils/cache/tomoriStateCache";
+import { isPersonaJailed } from "@/utils/persona/personaAccess";
 import { getCachedBlacklistStatus, getCachedUserRow } from "../utils/cache/userCache";
 import { ensureDiscordUserMention, sendPersonaMention } from "../utils/discord/mentionHelper";
+import { classifyDiscordDeliveryFailure } from "@/utils/discord/webhook/deliveryOutcome";
 import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import { seedTurnAnchor } from "@/utils/discord/turnAnchor";
 import { isMissingChannelAccessError } from "@/utils/discord/resolveSendableChannel";
@@ -78,6 +80,21 @@ const FALLBACK_FOOTER_KEYS = {
 } as const;
 
 type FallbackCause = keyof typeof FALLBACK_FOOTER_KEYS;
+
+const FALLBACK_COPY = {
+  generation: {
+    reminder: ["reminders.reminder_triggered_title", "reminders.triggered_description"],
+    task: ["reminders.task_triggered_title", "reminders.triggered_description"],
+  },
+  quota: {
+    reminder: ["reminders.reminder_quota_title", "reminders.reminder_quota_description"],
+    task: ["reminders.task_quota_title", "reminders.task_quota_description"],
+  },
+  jail: {
+    reminder: ["reminders.reminder_jail_title", "reminders.reminder_jail_description"],
+    task: ["reminders.task_jail_title", "reminders.task_jail_description"],
+  },
+} as const;
 
 function isDeadRecurringReminder(failedOccurrences: number, repetition: NonNullable<ReminderRepetition>): boolean {
   const intervalHours =
@@ -214,6 +231,20 @@ export class ReminderProcessor {
       );
 
       const quotaKey = `reminder:${reminder.reminder_id}:${reminder.reminder_time.getTime()}`;
+      if (reminder.server_disc_id && !reminder.server_is_dm_channel) {
+        const personas = await getCachedAllPersonas(reminder.server_disc_id);
+        const persona = personas.find((p) => p.persona_id === reminder.persona_id) ?? personas.find((p) => !p.is_alter);
+        assertScheduledWorkActive(work);
+        if (persona && isPersonaJailed(persona)) {
+          const nonce = `jr:${reminder.reminder_id}:${reminder.reminder_time.getTime().toString(36)}`;
+          if (await this.sendFallbackReminderEmbed(reminder, undefined, work, "jail", nonce)) {
+            await this.settleDeliveredOccurrence(reminder, work);
+          } else {
+            await this.deferReminderRetry(reminder, "jail_embed", true, work);
+          }
+          return;
+        }
+      }
       const spokenSettled = Promise.withResolvers<boolean>();
       const reminderId = reminder.reminder_id;
       try {
@@ -579,6 +610,10 @@ export class ReminderProcessor {
     const isDegraded = (reminder.failed_occurrence_count ?? 0) >= REMINDER_DEGRADED_AFTER_FAILED_OCCURRENCES;
     const maxRetries = isDegraded || !retryable ? 0 : REMINDER_DELIVERY_MAX_RETRIES;
     if (attempts > maxRetries) {
+      if (reason === "jail_embed") {
+        await this.handleReminderExecutionFailure(reminder, reason, work, false);
+        return;
+      }
       if (!retryable) {
         log.warn(
           `Reminder ${reminder.reminder_id} was refused by its provider's credentials (last reason: ${reason}); skipping retries and falling back to a plain reminder embed.`,
@@ -771,9 +806,10 @@ export class ReminderProcessor {
     reminder: ReminderRow,
     footerKey: string | undefined,
     work?: ScheduledWorkContext,
-    cause: FallbackCause = "generation",
+    cause: keyof typeof FALLBACK_COPY = "generation",
     nonce?: string,
   ): Promise<boolean> {
+    let jailPostStarted = false;
     try {
       assertScheduledWorkActive(work);
       const channel = await this.client.channels.fetch(reminder.channel_disc_id);
@@ -783,30 +819,18 @@ export class ReminderProcessor {
       }
 
       const isSelfReminder = reminder.self_reminder === true;
-      const isQuota = cause === "quota";
+      const [titleKey, descriptionKey] = FALLBACK_COPY[cause][isSelfReminder ? "task" : "reminder"];
       const locale = await this.resolveReminderLocale(reminder, channel);
       assertScheduledWorkActive(work);
       const embed = createStandardEmbed(locale, {
-        color: ColorCode.WARN,
-        titleKey: isQuota
-          ? isSelfReminder
-            ? "reminders.task_quota_title"
-            : "reminders.reminder_quota_title"
-          : isSelfReminder
-            ? "reminders.task_triggered_title"
-            : "reminders.reminder_triggered_title",
-        description: isQuota
-          ? buildFallbackDescription(
-              locale,
-              reminder,
-              isSelfReminder ? "reminders.task_quota_description" : "reminders.reminder_quota_description",
-            )
-          : buildFallbackDescription(locale, reminder),
+        color: cause === "jail" && !isSelfReminder ? ColorCode.INFO : ColorCode.WARN,
+        titleKey,
+        description: buildFallbackDescription(locale, reminder, descriptionKey),
         footerKey,
       });
 
       const mentionUserId = isSelfReminder
-        ? isQuota
+        ? cause !== "generation"
           ? (reminder.created_by_user_disc_id ?? undefined)
           : undefined
         : isBridgeUserId(reminder.user_discord_id)
@@ -828,14 +852,23 @@ export class ReminderProcessor {
       };
       if (nonce) {
         if (channel.isDMBased() || !channel.isSendable()) return false;
-        await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () =>
-          assertScheduledWorkActive(work),
-        );
+        await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () => {
+          jailPostStarted = false;
+          assertScheduledWorkActive(work);
+          jailPostStarted = cause === "jail";
+        });
       } else {
         await (channel as TextChannel).send(payload);
       }
       return true;
     } catch (fallbackError) {
+      if (jailPostStarted && classifyDiscordDeliveryFailure(fallbackError) === "unconfirmed") {
+        log.warn(
+          `Jail notice for reminder ${reminder.reminder_id} unconfirmed. Skipping retries to avoid a duplicate.`,
+          fallbackError,
+        );
+        return true;
+      }
       assertScheduledWorkActive(work);
       const failure = `Failed to send fallback reminder info embed for reminder ${reminder.reminder_id}:`;
       if (

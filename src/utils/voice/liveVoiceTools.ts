@@ -7,7 +7,7 @@ import { getGoogleToolAdapter } from "@/providers/google/googleToolAdapter";
 import { assembleToolsForContext } from "@/tools/assembly";
 import { getAvailableToolsForProvider } from "@/tools/availability";
 import { ToolRegistry } from "@/tools/toolRegistry";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
+import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
 import { log } from "@/utils/misc/logger";
@@ -146,11 +146,12 @@ export async function createLiveVoiceTools(
       if (!schema.safeParse(call.args).success)
         return failed("invalid_arguments", "Arguments do not match this tool's declaration.");
       if (!(await source.check())) return failed("access_denied");
-      const [latest, user] = await Promise.all([getCachedMainPersona(room.guild.id), getCachedUserRow(speakerId)]);
+      const [personas, user] = await Promise.all([getCachedAllPersonas(room.guild.id), getCachedUserRow(speakerId)]);
+      const latest = personas.find((current) => current.persona_id === persona.persona_id);
       if (
         !latest ||
         (userId !== null && user?.user_id !== userId) ||
-        latest.persona_id !== persona.persona_id ||
+        latest.persona_lineage_id !== persona.persona_lineage_id ||
         !resolveToolsEnabled({ llm: { has_tools: true }, config: latest.config }, true)
       )
         return failed("configuration_changed");

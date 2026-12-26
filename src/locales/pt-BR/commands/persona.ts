@@ -134,11 +134,14 @@ export default {
       summary_lorebook: `Entradas de lorebook: {count}`,
       summary_more_triggers: `(+{count} mais)`,
       summary_memories_kept: `Memórias do servidor mantidas: {count}`,
+      summary_memories_not_carried:
+        "Não consegui verificar aqui a identidade que vincula o arquivo às memórias da persona. As memórias anteriores não foram transferidas.",
       summary_memories_fresh: `Memórias: começando do zero`,
       imported_confirmation: `**{nickname}** foi importada. Os detalhes foram postados neste canal.`,
       post_missing_permission: `Persona importada, mas não consegui publicar a confirmação. Peça a um administrador que me conceda {permission} neste canal.`,
       nickname_update_success: `O apelido do servidor foi atualizado.`,
-      nickname_update_failed: `🟡 O apelido do servidor não pôde ser atualizado, provavelmente devido aos limites de taxa do Discord. Por favor, altere-o manualmente.`,
+      nickname_update_failed:
+        "🟡 Não consegui atualizar meu apelido no servidor. No Discord, mude meu apelido para o nome da persona principal.",
       avatar_update_success: `O avatar do servidor foi atualizado.`,
       avatar_update_skipped_no_image: `🟡 O arquivo importado não incluiu uma imagem de avatar, então o avatar atual da persona principal foi mantido.`,
       avatar_update_rate_limited: `🟡 O avatar do servidor não foi atualizado devido aos limites de taxa do Discord. Por favor, altere-o manualmente.`,

@@ -6,6 +6,8 @@ sidebar:
 
 你可以在`/config`中調整TomoriBot能執行哪些動作，以及如何產生回覆，包括權限設定。人格設定請見[多個人格](/zh-TW/features/chatting-personality/multiple-personas/)，知識設定請見[記憶](/zh-TW/features/knowledge/memory/long-term-memory/)。
 
+如果你有`管理伺服器`權限，執行`/overrides`就能查看哪些頻道和人格有自己的覆寫設定。在`模型`中，取消勾選要移除的覆寫設定。在`提示詞`、`備註`或`行為`中，按`查看`就能看到已儲存的內容，以及要到`/config`的哪裡編輯。移除提示詞或備註會刪除已儲存的文字，請在確認前複製想保留的內容。
+
 ## 功能：她被允許做什麼
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
 

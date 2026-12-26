@@ -251,6 +251,7 @@ export interface OpenRouterCatalogModelEntry {
   name: string | null;
   description: string | null;
   pricing?: unknown;
+  supportedParameters?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -277,6 +278,7 @@ export function parseOpenRouterCatalogModelList(label: string, payload: unknown)
       name: readOptionalString(entry.name),
       description: readOptionalString(entry.description),
       ...(entry.pricing === undefined ? {} : { pricing: entry.pricing }),
+      ...(entry.supported_parameters === undefined ? {} : { supportedParameters: entry.supported_parameters }),
     });
   }
 

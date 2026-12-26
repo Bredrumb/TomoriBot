@@ -1,7 +1,9 @@
-import type { Client } from "discord.js";
+import { type Client, escapeMarkdown } from "discord.js";
 import type { SummaryEmbedOptions } from "@/types/discord/embed";
 import type { TomoriState } from "@/types/db/schema";
-import { llmModelRepo, llmOverrideRepo, personaRepository } from "@/utils/db/repositories";
+import { configRepository, llmModelRepo, llmOverrideRepo, personaRepository } from "@/utils/db/repositories";
+import { formatImageModelDefault, summarizeImageModels } from "@/utils/discord/ui/imageModelPicker";
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import { getDiffusionModelById } from "@/utils/image/naiDiffusionModels";
 import { getQuotaConfig } from "@/utils/quota/imageQuotaManager";
 import { getTextQuotaConfig } from "@/utils/quota/textQuotaManager";
@@ -43,6 +45,8 @@ export async function buildServerModelPages(
     textQuotaConfig,
     videoQuotaConfig,
     diffusionModel,
+    imageModels,
+    imageStyles,
     embeddingModel,
     videoModel,
     naiDiffusionModel,
@@ -56,6 +60,8 @@ export async function buildServerModelPages(
     getTextQuotaConfig(tomoriState.server_id),
     getVideoQuotaConfig(tomoriState.server_id),
     config.diffusion_model_id ? getDiffusionModelById(config.diffusion_model_id) : Promise.resolve(null),
+    loadImageModelOptions({ kind: "server", ownerId: tomoriState.server_id }, true),
+    configRepository.loadImageStyleSnippets(tomoriState.server_id),
     config.embedding_model_id ? llmModelRepo.loadEmbeddingModelById(config.embedding_model_id) : Promise.resolve(null),
     config.video_model_id ? loadVideoModelById(config.video_model_id) : Promise.resolve(null),
     config.nai_diffusion_model_id ? getDiffusionModelById(config.nai_diffusion_model_id) : Promise.resolve(null),
@@ -93,6 +99,10 @@ export async function buildServerModelPages(
   const diffusionModelValue = diffusionModel
     ? `${diffusionModel.codename} (${getProviderDisplayName(diffusionModel.provider)})`
     : localizer(locale, "commands.choices.none");
+  const defaultStyle = imageStyles.find((style) => style.isDefault);
+  const styleSummary = localizer(locale, "tools.image.style_snippet", {
+    name: defaultStyle ? escapeMarkdown(defaultStyle.name) : localizer(locale, "commands.config.panel.none_label"),
+  });
   const videoModelValue = videoModel
     ? `${videoModel.codename} (${getProviderDisplayName(videoModel.provider)})`
     : localizer(locale, "commands.choices.none");
@@ -218,6 +228,11 @@ export async function buildServerModelPages(
       {
         nameKey: "commands.status.field_diffusion_model",
         value: diffusionModelValue,
+        inline: false,
+      },
+      {
+        nameKey: "commands.config.panel.image_style_default_label",
+        value: `${formatImageModelDefault(locale, summarizeImageModels(imageModels))}\n> ${styleSummary}`,
         inline: false,
       },
       {

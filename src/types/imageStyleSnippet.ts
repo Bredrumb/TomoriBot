@@ -19,10 +19,12 @@ export const imageStyleSnippetSchema = z.strictObject({
     .string()
     .max(IMAGE_STYLE_LENGTHS.prompt)
     .refine((value) => value.trim() !== "" && !value.includes("\0")),
+  isDefault: z.literal(true).optional(),
 });
 export type ImageStyleSnippet = z.infer<typeof imageStyleSnippetSchema>;
 
 export const imageStyleSnippetsSchema = z
   .array(imageStyleSnippetSchema)
   .max(IMAGE_STYLE_LIMIT)
+  .refine((entries) => entries.filter((entry) => entry.isDefault).length <= 1)
   .refine((entries) => new Set(entries.map(({ name }) => imageStyleNameKey(name))).size === entries.length);

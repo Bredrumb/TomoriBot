@@ -122,7 +122,8 @@ export default {
       success_title: `🟢 ペルソナのインポートに成功しました`,
       post_missing_permission: `ペルソナはインポートされましたが、確認メッセージを投稿できませんでした。管理者にこのチャンネルの {permission} 権限を付与してもらってください。`,
       nickname_update_success: `サーバーニックネームが更新されました。`,
-      nickname_update_failed: `🟡 サーバーニックネームを更新できませんでした。Discordのレート制限が原因である可能性があります。手動で変更してください。`,
+      nickname_update_failed:
+        "🟡 サーバーでの私のニックネームを更新できませんでした。Discordでメインペルソナの名前に変更してください。",
       avatar_update_success: `サーバーアバターが更新されました。`,
       avatar_update_skipped_no_image: `🟡 インポートしたファイルにはアバター画像が含まれていなかったため、現在のメインペルソナのアバターをそのまま維持しました。`,
       avatar_update_rate_limited: `🟡 Discordのレート制限によりサーバーアバターは更新されませんでした。手動で変更してください。`,
@@ -202,6 +203,8 @@ export default {
       summary_lorebook: `ロアブックエントリ：{count}`,
       summary_more_triggers: `（他{count}件）`,
       summary_memories_kept: `引き継いだサーバーの記憶：{count}`,
+      summary_memories_not_carried:
+        "このファイルが同じペルソナのものだと確認できなかったため、以前の記憶を引き継げませんでした。",
       summary_memories_fresh: `記憶：新しく開始`,
       imported_confirmation: `**{nickname}** をインポートしました。詳細をこのチャンネルに投稿しました。`,
     },

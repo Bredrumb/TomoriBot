@@ -178,6 +178,8 @@ export default {
     document_quota_detail: `你的文件處理額度目前已經用完了。`,
     embedding_credentials_missing_heading: `缺少嵌入憑證`,
     embedding_credentials_missing_detail: `請先設定嵌入供應商再繼續。`,
+    embedding_limited_heading: "已達嵌入供應商的使用上限",
+    embedding_limited_detail: "我沒有儲存任何變更。請稍後再試，或檢查供應商的消費上限和剩餘額度。",
     embedding_model_missing_heading: `缺少嵌入模型`,
     embedding_model_missing_detail: `請先設定嵌入模型再繼續。`,
     lorebooks_title: `[世界書](https://docs.tomoribot.app/zh-TW/features/knowledge/memory/lorebooks/)`,

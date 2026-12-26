@@ -257,7 +257,7 @@ export function createSkillsInteractionRoute(overrides: Partial<Dependencies> = 
 export const skillsInteractionRoute = createSkillsInteractionRoute();
 
 export const executeSkillsManageCommand: CommandExecuteFunction = async (_client, interaction, _userData, locale) => {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   if (!authorized(interaction)) return editPanelReceipt(interaction, receipt(locale, "denied"));
   let scope: Scope | null;
   try {

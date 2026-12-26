@@ -1,5 +1,7 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import {
+  MessageFlags,
+  MessageFlagsBitField,
   RESTJSONErrorCodes,
   type Client,
   type AutocompleteInteraction,
@@ -13,9 +15,9 @@ import { DatabaseUnavailableError } from "@/types/errors";
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import * as interactionHelper from "@/utils/discord/interactionHelper";
 import { log } from "@/utils/misc/logger";
+import { providerPanelOperations } from "@/utils/provider/providerPanelOperations";
 import { makeFakeInteraction } from "../../../helpers/fakeInteraction";
-import { execute as executeHelp } from "@/commands/help";
-import type { UserRow } from "@/types/db/schema";
+import { createUserRow } from "../../../helpers/fixtures";
 import handler, { resolveCommandCooldown } from "@/events/interactionCreate/handleCommands";
 
 describe("handleCommands", () => {
@@ -66,15 +68,18 @@ describe("handleCommands", () => {
     expect(respondSpy).toHaveBeenCalledWith([]);
   });
 
-  it("stops when Discord rejects the interaction token for a command or autocomplete", async () => {
-    const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+  it.each([
+    RESTJSONErrorCodes.UnknownInteraction,
+    RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged,
+  ])("stops after Discord error %i for a command or autocomplete", async (code) => {
+    const expired = Object.assign(new Error(), { code });
     const replySpy = spyOn(interactionHelper, "replyInfoEmbed").mockResolvedValue(undefined);
     const warningSpy = spyOn(log, "warn").mockImplementation(() => {});
     const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
     const options = { getSubcommandGroup: () => null, getSubcommand: () => null };
     const { interaction } = makeFakeInteraction();
     const command = Object.assign(interaction, {
-      commandName: "config",
+      commandName: "setup",
       isAutocomplete: () => false,
       isChatInputCommand: () => true,
       options,
@@ -99,7 +104,8 @@ describe("handleCommands", () => {
       expect(replySpy).not.toHaveBeenCalled();
       expect(respondSpy).toHaveBeenCalledTimes(1);
       expect(errorSpy).not.toHaveBeenCalled();
-      expect(warningSpy.mock.calls.filter(([, error]) => error === expired)).toHaveLength(2);
+      expect(warningSpy).toHaveBeenCalledTimes(2);
+      for (const [, error] of warningSpy.mock.calls) expect(error).toMatchObject({ code });
     } finally {
       replySpy.mockRestore();
       warningSpy.mockRestore();
@@ -272,45 +278,160 @@ describe("slash command blacklist read failures", () => {
 });
 
 describe("panel command acknowledgement", () => {
-  it("acknowledges panel entries before dispatcher I/O", async () => {
-    const cooldownSpy = spyOn(cooldownRepository, "hasCommandCategoryCooldown");
-    const replySpy = spyOn(interactionHelper, "replyInfoEmbed").mockResolvedValue(undefined);
+  function panelCommand(path: string) {
+    const [commandName, subcommand] = path.split(" ");
+    const { interaction, calls } = makeFakeInteraction();
+    const command = Object.assign(interaction, {
+      commandName,
+      locale: "en-US",
+      isAutocomplete: () => false,
+      isChatInputCommand: () => true,
+      options: {
+        ...interaction.options,
+        getSubcommandGroup: () => null,
+        getSubcommand: () => subcommand ?? null,
+      },
+    }) as unknown as ChatInputCommandInteraction;
+    return { command, calls };
+  }
+
+  const actions = ["setup", "expressions manage", "voice join"];
+  it.each([
+    "help",
+    "config",
+    "providers",
+    "personal providers",
+    "personal config",
+    "context",
+    "memories",
+    "personal memories",
+    "moderation",
+    "nudge-studio",
+    "overrides",
+    "skills manage",
+    "status",
+    ...actions,
+  ])("defers /%s privately before dispatcher I/O and edits a cooldown notice", async (path) => {
+    const { command, calls } = panelCommand(path);
+    let deferredAtRead = false;
+    const cooldown = spyOn(cooldownRepository, "hasCommandCategoryCooldown").mockImplementation(async () => {
+      deferredAtRead = command.deferred;
+      return true;
+    });
+    const remaining = spyOn(cooldownRepository, "getRemainingCommandCategoryCooldownSeconds").mockResolvedValue(1);
     try {
-      for (const commandName of ["help", "config", "setup"]) {
-        const { interaction, calls } = makeFakeInteraction();
-        const command = Object.assign(interaction, {
-          commandName,
-          locale: "en-US",
-          isAutocomplete: () => false,
-          isChatInputCommand: () => true,
-          options: {
-            ...interaction.options,
-            getSubcommandGroup: () => null,
-            getSubcommand: () => null,
-          },
-        }) as unknown as ChatInputCommandInteraction;
-        cooldownSpy.mockImplementation(async () => {
-          expect(interaction.deferred).toBe(true);
-          return true;
-        });
-        const remainingSpy = spyOn(cooldownRepository, "getRemainingCommandCategoryCooldownSeconds").mockResolvedValue(
-          1,
-        );
-        try {
-          await handler({} as Client, command);
-          expect(calls.filter((call) => call.method === "deferReply")).toHaveLength(1);
-          if (commandName === "help") {
-            await executeHelp({} as Client, command, {} as UserRow, "en-US");
-            expect(calls.some((call) => call.method === "editReply")).toBe(true);
-            expect(calls.some((call) => call.method === "reply")).toBe(false);
-          }
-        } finally {
-          remainingSpy.mockRestore();
-        }
-      }
+      await handler({} as Client, command);
+      expect(deferredAtRead).toBe(true);
+      expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+      expect(calls[0].args).toEqual([
+        {
+          flags: MessageFlags.Ephemeral,
+          ...(!actions.includes(path) && { withResponse: true }),
+        },
+      ]);
     } finally {
-      cooldownSpy.mockRestore();
-      replySpy.mockRestore();
+      cooldown.mockRestore();
+      remaining.mockRestore();
+    }
+  });
+
+  it.each([
+    "providers",
+    "personal providers",
+  ])("edits the dispatcher's private /%s reply exactly once", async (path) => {
+    const { command, calls } = panelCommand(path);
+    const cooldown = spyOn(cooldownRepository, "hasCommandCategoryCooldown").mockResolvedValue(false);
+    const set = spyOn(cooldownRepository, "setCommandCategoryCooldown").mockResolvedValue(undefined);
+    const user = spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow());
+    const scope = spyOn(
+      providerPanelOperations,
+      path === "providers" ? "loadServerProviderPanelScope" : "loadPersonalProviderPanelScope",
+    ).mockResolvedValue(null);
+    try {
+      await handler({} as Client, command);
+      expect(command.ephemeral).toBe(true);
+      expect(scope).toHaveBeenCalledTimes(1);
+      expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+    } finally {
+      for (const spy of [cooldown, set, user, scope]) spy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["help", MessageFlags.Ephemeral | MessageFlags.Loading, true],
+    ["help", MessageFlags.Ephemeral, false],
+    ["help", MessageFlags.Loading, false],
+    ["help", null, false],
+    ...actions.map((path) => [path, MessageFlags.Ephemeral | MessageFlags.Loading, false] as const),
+  ] as const)("handles a deferral conflict for /%s with original flags %s", async (path, flags, resume) => {
+    const { command, calls } = panelCommand(path);
+    const defer = spyOn(command, "deferReply").mockRejectedValue(
+      Object.assign(new Error(), { code: RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged }),
+    );
+    const fetch = spyOn(command, "fetchReply").mockImplementation(async () => {
+      if (flags === null) throw new Error();
+      return { flags: new MessageFlagsBitField(flags) } as Awaited<ReturnType<typeof command.fetchReply>>;
+    });
+    const cooldown = spyOn(cooldownRepository, "hasCommandCategoryCooldown").mockResolvedValue(false);
+    const set = spyOn(cooldownRepository, "setCommandCategoryCooldown").mockResolvedValue(undefined);
+    const user = spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow());
+    const warning = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      await handler({} as Client, command);
+      expect(defer).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledTimes(actions.includes(path) ? 0 : 1);
+      expect(set).toHaveBeenCalledTimes(resume ? 1 : 0);
+      expect(user).toHaveBeenCalledTimes(resume ? 1 : 0);
+      expect(calls.map(({ method }) => method)).toEqual(resume ? ["editReply"] : []);
+    } finally {
+      for (const spy of [defer, fetch, cooldown, set, user, warning]) spy.mockRestore();
+    }
+  });
+
+  it("separates dispatch age, callback latency and command work in slow panel diagnostics", async () => {
+    const { command } = panelCommand("help");
+    let now = command.createdTimestamp + 200;
+    const clock = spyOn(Date, "now").mockImplementation(() => now);
+    const record = spyOn(log, "rateLimit").mockImplementation(() => {});
+    const cooldown = spyOn(cooldownRepository, "hasCommandCategoryCooldown").mockImplementation(async () => {
+      now += 1_300;
+      return true;
+    });
+    const remaining = spyOn(cooldownRepository, "getRemainingCommandCategoryCooldownSeconds").mockResolvedValue(1);
+    const defer = command.deferReply.bind(command);
+    Object.assign(command, {
+      deferReply: async () => {
+        now += 300;
+        await defer({ flags: MessageFlags.Ephemeral });
+      },
+    });
+    try {
+      await handler({} as Client, command);
+      expect(record.mock.calls[0]?.[1]).toEqual({
+        commandName: "help",
+        interactionId: command.id,
+        interactionAgeAtDispatchMs: 200,
+        interactionAgeAtRequestMs: 200,
+        acknowledgementDurationMs: 300,
+        dispatchDurationMs: 1_600,
+      });
+    } finally {
+      for (const spy of [clock, record, cooldown, remaining]) spy.mockRestore();
+    }
+  });
+
+  it("does not issue another callback after an uncertain deferral failure", async () => {
+    const { command, calls } = panelCommand("config");
+    const defer = spyOn(command, "deferReply").mockRejectedValue(new Error("Lost connection"));
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    try {
+      await handler({} as Client, command);
+      expect(defer).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual([]);
+      expect(errors).toHaveBeenCalledTimes(1);
+    } finally {
+      defer.mockRestore();
+      errors.mockRestore();
     }
   });
 });

@@ -8,7 +8,7 @@ import {
   type SlashCommandSubcommandBuilder,
 } from "discord.js";
 import { configRepository, personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
-import { setGuildBotAvatar } from "@/utils/discord/guildIdentity";
+import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
 import { invalidatePersonaSpriteCache } from "@/utils/cache/personaSpriteCache";
 import { getCachedTomoriState, invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
 import { localizer, getAllBaseTriggerWords, getBaseTriggerWords, getDefaultBotName } from "../../utils/text/localizer";
@@ -403,48 +403,32 @@ export async function applyPresetDefault(
       let nicknameUpdateFailed = false;
       let presetAvatarBuffer: Buffer | null = null;
 
-      if (!isDM) {
+      if (interaction.guild) {
+        const nicknameResult = await setGuildBotNickname(interaction.guild.id, resolvedPersonaName);
+        nicknameUpdateFailed = !nicknameResult.success;
         try {
-          if (interaction.guild?.members.me) {
-            const nicknameToSet = resolvedPersonaName === defaultBotName ? null : resolvedPersonaName;
-            try {
-              await interaction.guild.members.me.setNickname(nicknameToSet);
-              log.info(
-                `Updated guild nickname for ${interaction.guild.id} after applying preset (default target)` +
-                  ` to ${nicknameToSet ?? "(global default)"}`,
-              );
-            } catch (error) {
-              nicknameUpdateFailed = true;
-              log.warn(`Failed to update guild nickname after applying preset (non-fatal): ${error}`);
-            }
+          const cachedAvatar = getCachedPresetAvatar(selectedPreset.persona_preset_id);
+          if (!cachedAvatar) {
+            presetAvatarBuffer = await getPresetAvatarBuffer(selectedPreset);
           }
 
-          if (interaction.guild) {
-            const cachedAvatar = getCachedPresetAvatar(selectedPreset.persona_preset_id);
-            if (!cachedAvatar) {
-              presetAvatarBuffer = await getPresetAvatarBuffer(selectedPreset);
-            }
+          const avatarValue =
+            cachedAvatar ??
+            (presetAvatarBuffer ? `data:image/png;base64,${presetAvatarBuffer.toString("base64")}` : null);
+          const response = await setGuildBotAvatar(interaction.guild.id, avatarValue);
 
-            const avatarValue =
-              cachedAvatar ??
-              (presetAvatarBuffer ? `data:image/png;base64,${presetAvatarBuffer.toString("base64")}` : null);
-            const response = await setGuildBotAvatar(interaction.guild.id, avatarValue);
-
-            if (response.success) {
-              const actionDescription = avatarValue
-                ? `Set preset avatar for "${selectedPreset.persona_preset_name}"`
-                : "Reset guild avatar to bot default";
-              log.info(`${actionDescription} for guild ${interaction.guild.id} after applying preset`);
-              // Stamps the applied avatar hash so the background reconciler skips redundant guild-avatar PATCHes until
-              // catalog art changes.
-              await personaRepository.markServerMainAvatarSynced(interaction.guild.id);
-            } else {
-              avatarUpdateFailed = true;
-            }
+          if (response.success) {
+            const actionDescription = avatarValue
+              ? `Set preset avatar for "${selectedPreset.persona_preset_name}"`
+              : "Reset guild avatar to bot default";
+            log.info(`${actionDescription} for guild ${interaction.guild.id} after applying preset`);
+            await personaRepository.markServerMainAvatarSynced(interaction.guild.id);
+          } else {
+            avatarUpdateFailed = true;
           }
         } catch (avatarError) {
           avatarUpdateFailed = true;
-          log.warn(`Failed to update avatar or nickname after applying preset: ${avatarError}`);
+          log.warn(`Failed to update avatar after applying preset: ${avatarError}`);
         }
       }
 

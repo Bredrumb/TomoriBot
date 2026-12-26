@@ -2,7 +2,11 @@ import { getCachedActivePreset } from "@/utils/cache/stPresetCache";
 import { personaRepository } from "@/utils/db/repositories";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { reassembleWithPreset } from "@/utils/text/presetContextBuilder";
-import { createToolPromptMacroResolver, resolvePromptCapabilityValues } from "@/utils/tools/toolPromptMacros";
+import {
+  createToolPromptMacroResolver,
+  resolvePromptCapabilityValues,
+  resolvePromptClock,
+} from "@/utils/tools/toolPromptMacros";
 import { buildContextNative } from "./nativeBuilder";
 import { resolveRandomChoiceMacrosInBuildOutput } from "./templates";
 import type { BuildContextParams, BuildContextResult } from "./types";
@@ -17,14 +21,13 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
     if (serverId) {
       const presetData = await getCachedActivePreset(serverId);
       if (presetData) {
-        const nativeOutput = await buildContextNative({
-          ...paramsWithMap,
-          presetOwnsSystemPrompt: true,
-        });
+        const clock = resolvePromptClock(params.tomoriConfig);
+        const nativeOutput = await buildContextNative({ ...paramsWithMap, presetOwnsSystemPrompt: true }, clock);
 
         const lastUserMessage =
           params.simplifiedMessageHistory.filter((message) => message.authorType === "user").at(-1)?.content ?? "";
         const presetToolPromptMacroResolver = createToolPromptMacroResolver({
+          clock,
           provider: tomoriStateForPreset?.llm?.llm_provider,
           capabilities: resolvePromptCapabilityValues(
             params.tomoriConfig,
@@ -83,9 +86,7 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
             // Effective randomizer and fallback models require the resolved request model in BuildContextParams.
             model: tomoriStateForPreset?.llm?.llm_codename ?? "",
             provider: tomoriStateForPreset?.llm?.llm_provider ?? "",
-            utcOffsetHours:
-              params.tomoriConfig.time_awareness_enabled !== false ? params.tomoriConfig.timezone_offset : null,
-            nowMs: Date.now(),
+            ...clock,
           },
           {
             client: params.client,

@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `管理定时任务和提醒。`,
     edit: {
+      picker_question: "你想编辑哪个任务？",
       description: `编辑定时任务或提醒。`,
       select_modal_title: `编辑定时任务`,
       select_label: `要编辑的定时任务`,
@@ -58,6 +59,7 @@ export default {
 **频道：** {target_channel}`,
     },
     remove: {
+      picker_question: "你想移除哪个任务？",
       description: `移除定时任务或提醒。`,
       modal_title: `移除定时任务`,
       select_label: `要移除的定时任务`,

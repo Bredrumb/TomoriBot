@@ -9,8 +9,9 @@ export default {
       description: `管理你的个人提供方凭据、端点和模型目录。`,
     },
     nuke: {
-      description: `抹除 TomoriBot 在所有服务器里存着的关于你的一切。`,
-      confirmation_description: `请确认你要永久抹除自己的个人数据。此操作无法撤销。`,
+      description: "抹除你在所有服务器的个人数据和私信配置（人格、记忆、文档、提示词和密钥）。",
+      confirmation_description:
+        "确认抹除你的个人数据和私信配置吗？此操作无法撤销。要再次通过私信聊天，需要运行/setup。",
       confirmation_choice_yes: `是，抹除我的数据`,
       confirmation_choice_no: `否，取消`,
       cancelled_title: `已取消抹除`,
@@ -19,6 +20,8 @@ export default {
       no_data_description: `TomoriBot 没有存过你的任何记录。`,
       success_title: `个人数据已抹除`,
       success_description: `已在所有服务器抹除：个人记忆、你的个性化设置与称呼偏好、聚焦设置、你保存的提供方密钥、个人端点与已注册模型、你的用量统计，以及由你创建或为你设置的 **{reminders_deleted}** 条提醒。
+
+如果你在私信中设置过TomoriBot，私信配置也已抹除，包括人格、记忆、文档、提示词和已保存的密钥。要再次通过私信聊天，请运行\`/setup\`。
 
 你通过 \`/reward\` 和 \`/punish\` 贡献的人格偏好也已移除，所以受影响的人格在那些服务器里对所有人的表现可能会不一样。
 

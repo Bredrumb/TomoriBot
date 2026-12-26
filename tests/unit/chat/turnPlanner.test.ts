@@ -137,6 +137,7 @@ beforeEach(() => {
       heat: 10,
     }),
     spyOn(textModels, "resolveServerTextModel").mockImplementation(async (state) => state.persona_llm ?? state.llm),
+    spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(personas),
     spyOn(userCache, "getCachedUserRow").mockResolvedValue(user),
     spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false),
     spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL),
@@ -250,6 +251,54 @@ describe("text credential admission", () => {
 });
 
 describe("per-persona planning", () => {
+  it.each([false, true])("skips jailed manual and borrowed turns before quota (borrowed %p)", async (borrowed) => {
+    const turn = lockedTurn();
+    turn.admission.allPersonas = [personas[0], { ...personas[1], jailed_until: new Date(Date.now() + 60_000) }];
+    Object.assign(turn.admission.incoming, {
+      isManuallyTriggered: true,
+      selectedPersonaId: 2,
+      borrowsTriggerMessage: borrowed,
+    });
+    expect((await planChatTurns(turn)).turns).toEqual([]);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(guards.checkTextQuotaForAdmission).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("leaves a second speaker eligible even if a jailed persona matched first", async () => {
+    const turn = lockedTurn();
+    const speakers = [
+      { ...personas[0], jailed_until: new Date(Date.now() + 60_000) },
+      { ...personas[1], jailed_until: new Date(Date.now() - 1) },
+    ];
+    turn.admission.allPersonas = speakers;
+    spyOn(triggers, "determineMatchingPersonas").mockReturnValue(speakers);
+    resolutions.push(resolved("server"));
+    expect((await planChatTurns(turn)).turns.map((t) => t.persona.persona_id)).toEqual([2]);
+  });
+
+  it("drops a speaker jailed while credentials and quota were being checked", async () => {
+    const turn = lockedTurn();
+    let roster = personas;
+    spyOn(stateCache, "getCachedAllPersonas").mockImplementation(async () => roster);
+    spyOn(guards, "checkTextQuotaForAdmission").mockImplementation(async () => {
+      roster = [{ ...personas[0], jailed_until: new Date(Date.now() + 60_000) }, personas[1]];
+      return { allowed: true, state: null };
+    });
+    resolutions.push(resolved("server"), resolved("server"));
+    const plan = await planChatTurns(turn);
+    expect(plan.turns.map((t) => t.persona.persona_id)).toEqual([2]);
+  });
+
+  it("cancels the only reply if its persona disappears before dispatch", async () => {
+    const turn = lockedTurn();
+    spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue([personas[0]]);
+    spyOn(triggers, "determineMatchingPersonas").mockReturnValue([personas[1]]);
+    resolutions.push(resolved("server"));
+    expect((await planChatTurns(turn)).turns).toEqual([]);
+    expect(guards.checkTextQuotaForAdmission).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the Discord display name without reading naming preferences when personalization is off", async () => {
     const turn = lockedTurn();
     turn.admission.tomoriState = createPersona({ config: { personal_memories_enabled: false } });

@@ -14,6 +14,15 @@ export default {
       description: `自分で入力したプロンプトまたは現在のチャンネルのシーンからAI画像を生成します`,
       mode_description: `画像の作り方を選択します`,
       mode_choice_manual: `自分でプロンプトを書く`,
+      persona_description: "画像を投稿するペルソナを選びます。「今のシーンを描く」でのみ有効です。",
+      style_snippet_description: "この画像に適用する保存済みのスニペットを、スタイル名や用途で検索します。",
+      style_unavailable_title: "スタイルスニペットを利用できません",
+      persona_unavailable_title: "ペルソナを利用できません",
+      persona_unavailable_description:
+        "候補からペルソナを選ぶか、このチャンネルで使えるペルソナのうち1人だけに一致する名前を入力してください。",
+      webhook_unavailable_description: `このペルソナとして投稿するにはWebhookが必要です。このチャンネルで私に「ウェブフックの管理」権限を付与するようサーバー管理者に依頼するか、メインペルソナを選んでください。`,
+      persona_changed_description:
+        "そのペルソナは削除されたか、このチャンネルで使えなくなりました。別のペルソナを選んでください。",
       mode_choice_auto: `今のシーンを描く`,
       modal: {
         title: `画像生成のリクエスト`,
@@ -29,8 +38,8 @@ export default {
       },
       success_title: `🟢 画像生成が完了しました！`,
       field_prompt: `プロンプト`,
-      prompt_embedded_footer: `プロンプトの全文は画像ファイルのメタデータに保存されています。`,
-      prompt_attached_footer: `プロンプトの全文はimage_prompt.txtとして添付されています。`,
+      prompt_embedded_footer: "あなたのプロンプトは画像ファイルのメタデータに含まれています。",
+      prompt_attached_footer: "あなたのプロンプトはimage_prompt.txtで確認できます。",
       prompt_file_negative_prompt: `ネガティブプロンプト`,
       recovery_file_footer: `入力内容はimage_generation_input.txtとして添付されています。`,
       recovery_reupload_references: `再試行する際は、これらの参照画像を再度アップロードしてください。`,
@@ -132,6 +141,9 @@ export default {
     scene: {
       model_description: `今回の生成にのみこのモデルを使用します。空欄の場合は現在のデフォルトを使用します`,
       description: `選択したペルソナ同士の短いテキストシーンを生成します。`,
+      persona_1_description: "最初に話すペルソナ",
+      persona_2_description: "2番目に話すペルソナ",
+      persona_3_description: "3番目に話すペルソナ。2人のシーンなら空欄にしてください。",
       missing_permissions_title: `権限がありません`,
       missing_permissions_description: `このチャンネルでシーンを生成するには、チャンネルの閲覧、メッセージ履歴の読み取り、メッセージ送信の権限が必要です。`,
       cooldown_active: `このサーバーの管理者がクールダウンを設定しています。\`/generate scene\` を再度使用するまで、あと **{seconds}** 秒お待ちください。このクールダウンはメッセージトリガーや他の手動コマンドと共有されています。`,
@@ -142,6 +154,10 @@ export default {
       no_messages_description: `このチャンネルにメッセージが見つかりません。 \`/generate scene\` を使う前に、少なくとも1件メッセージを送信してください。`,
       invalid_personas_title: `ペルソナ選択が無効です`,
       invalid_personas_description: `異なるペルソナを少なくとも2人選択してください。同じキャラクターを重複して選ぶことはできません。`,
+      persona_unavailable_description:
+        "このチャンネルで使えるペルソナの中に、`{option}`の入力に一致するペルソナが見つかりません。候補から選んでください。",
+      speakers_changed_description:
+        "選んだペルソナが削除されたか、このチャンネルで発言できなくなりました。もう一度`/generate scene`を実行してください。",
       invalid_cycles_title: `ラウンド数が無効です`,
       invalid_cycles_description: `ラウンド数は **1** から **{max}** までの整数で入力してください。`,
       success_title: `🎬 シーンを生成中...`,

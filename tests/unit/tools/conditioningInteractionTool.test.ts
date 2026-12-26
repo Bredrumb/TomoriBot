@@ -7,22 +7,33 @@ import type { ToolResult } from "@/types/tool/interfaces";
 import type { ChatTurnContext, ToolHistoryEntry } from "@/utils/chat/types";
 import { createExpressionDeliveryState } from "@/utils/chat/expressionDelivery";
 import { runToolLoop } from "@/utils/chat/toolLoop";
-import { REST } from "discord.js";
+import { PermissionFlagsBits, REST, type ButtonInteraction } from "discord.js";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import { Collection, MessageFlags, type EmbedBuilder, type Message, type Webhook } from "discord.js";
+import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import type { ConditioningPost } from "@/utils/conditioning/conditioningEmbed";
+import { buildConditioningRouteId } from "@/utils/discord/conditioningPanelCatalog";
+import { createConditioningInteractionRoute } from "@/utils/discord/interactions/conditioningRoutes";
+import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
+import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
+import * as userCache from "@/utils/cache/userCache";
 import * as targetResolver from "@/utils/discord/targetResolver";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import * as chat from "@/events/messageCreate/tomoriChat";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import { isBuiltInToolAvailable } from "@/tools/availability";
 import { getAutonomousDeliberateToolNames } from "@/utils/tools/deliberateToolMode";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as lifecycle from "@/utils/discord/webhook/lifecycle";
 import * as identity from "@/utils/discord/webhook/identity";
 import { clearPersonaAppearances, getPersonaAppearance } from "@/utils/cache/personaAppearanceCacheStore";
@@ -58,9 +69,12 @@ function fixture(targetType: "persona" | "user" = "persona") {
     persona_id: ACTOR_ID,
     persona_nickname: "Juno",
     webhook_avatar_url: "https://example.com/juno.png",
-    config: { conditioning_interactions_enabled: true },
+    config: { conditioning_interactions_enabled: true, imagegen_enabled: false },
   });
-  const target = createPersona({ persona_id: 2, persona_lineage_id: 102, persona_nickname: "Mirri", is_alter: true });
+  const target = {
+    ...createPersona({ persona_lineage_id: 102, persona_nickname: "Mirri", is_alter: true }),
+    persona_id: 2,
+  };
   const invoker = {
     id: "123456789012345678",
     user: { username: "Bau", bot: false },
@@ -115,7 +129,7 @@ function fixture(targetType: "persona" | "user" = "persona") {
         ? {
             status: "resolved",
             targetType: "persona",
-            persona: { ...target, persona_id: 2 },
+            persona: target,
             displayLabel: target.persona_nickname,
           }
         : {
@@ -156,6 +170,7 @@ function fixture(targetType: "persona" | "user" = "persona") {
     }),
   );
   const queued = track(spyOn(chat, "tomoriChat").mockResolvedValue("queued"));
+  const recordNotice = track(spyOn(notices, "recordMinimalNoticeRef").mockResolvedValue(undefined));
   track(spyOn(chat, "suppressNextSelfReply").mockImplementation(() => undefined));
   return {
     context,
@@ -170,6 +185,7 @@ function fixture(targetType: "persona" | "user" = "persona") {
     message: delivered[0],
     delivered,
     record,
+    recordNotice,
     queued,
     whitelistSpy,
     whitelist,
@@ -225,6 +241,268 @@ function queuedEvent(queued: ReturnType<typeof spyOn>, call: number): string {
   const item = (args.injectedContextItems as Array<{ parts: Array<{ text?: string }> }>)[0];
   return item.parts[0].text ?? "";
 }
+
+it.each([
+  "hug",
+  "jail",
+  "pardon",
+])("illustrates %s and keeps the reason in the modal and the queued event", async (action) => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  const source = { provider: "google", model: "illustrator" };
+  const reason = "sharing snacks";
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (input) => {
+      if ("build" in input)
+        input.build({
+          source: "server",
+          kind: "image",
+          modelId: 1,
+          name: source.model,
+          provider: source.provider,
+          providerLabel: "Google",
+          purpose: "Illustrations",
+          enabled: true,
+          textToImage: true,
+          imageToImage: false,
+          inpaint: false,
+          outpaint: false,
+          negativePrompt: false,
+        });
+      return {
+        buffer: Buffer.from("drawing"),
+        filename: "art.png",
+        source,
+        prompt: action,
+        metricKey: source.model,
+        referencedIdentities: [],
+      };
+    }),
+  );
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action, reason }, f.context);
+  expect(result.data).toMatchObject({ image_attached: true, ...source });
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(f.channel.send).toHaveBeenCalledTimes(1);
+  const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  const embed = post.embeds[0].data;
+  expect(embed.image?.url).toBe("attachment://art.png");
+  expect(post.files?.[0].name).toBe("art.png");
+  expect(embed.description).not.toContain(reason);
+  const locale = "en-US";
+  expect(embed.footer?.text).toBe(
+    localizedCopy(
+      locale,
+      action === "jail" ? "commands.conditioning.shared.punish_footer" : "commands.conditioning.shared.reward_footer",
+      { bot: "Mirri" },
+    ),
+  );
+  expect(post.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: buildConditioningRouteId({ action: "reason", locale }) },
+    { custom_id: buildConditioningRouteId({ action: "stand-in", locale, subject: "persona" }) },
+  ]);
+  expect(f.recordNotice).toHaveBeenCalledTimes(1);
+  expect(f.recordNotice).toHaveBeenCalledWith(f.delivered[0].id, {
+    kind: "generation",
+    source: { ...source, interactionReason: reason },
+    prompt: action,
+  });
+  expect(f.record).toHaveBeenCalledTimes(1);
+  expect(f.queued).toHaveBeenCalledTimes(1);
+  expect(queuedEvent(f.queued, 0)).toContain(reason);
+});
+
+it.each(["jail", "pardon"])("plays out %s without granting the tool server manager powers", async (action) => {
+  const f = fixture();
+  const jail = track(spyOn(personaJailRepository, "jail").mockResolvedValue({ created: true, releaseAt: new Date() }));
+  const release = track(spyOn(personaJailRepository, "release").mockResolvedValue(null));
+  const result = await new ConditioningInteractionTool().execute(
+    { target: "Mirri", action, reason: "the cookie incident" },
+    f.context,
+  );
+  expect(result.responseDelivered).toBe(true);
+  expect(f.record).toHaveBeenCalledWith(expect.objectContaining({ actorPersonaId: ACTOR_ID, actionKey: action }));
+  const key = action === "jail" ? "commands.punish.jail" : "commands.reward.pardon";
+  expect(queuedEvent(f.queued, 0)).toContain(
+    localizedCopy("en-US", `${key}.embed_description_with_reason`, {
+      user: "Juno",
+      bot: "Mirri",
+      reason: "the cookie incident",
+    }),
+  );
+  expect(jail).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
+});
+
+it("stops a pending gesture when the actor has been jailed since the turn began", async () => {
+  const f = fixture();
+  f.actor.jailed_until = new Date(Date.now() + 3_600_000);
+  const result = await new ConditioningInteractionTool().execute(
+    { target: "Mirri", action: "jail", reason: "the cookie incident" },
+    f.context,
+  );
+  expect(result.success).toBe(false);
+  expect(f.record).not.toHaveBeenCalled();
+  expect(f.delivered).toHaveLength(0);
+});
+
+it("keeps a playful pardon from waking a persona serving a real sentence", async () => {
+  const f = fixture();
+  f.target.jailed_until = new Date(Date.now() + 3_600_000);
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "pardon" }, f.context);
+  expect(result.responseDelivered).toBe(true);
+  expect(f.queued).not.toHaveBeenCalled();
+});
+
+it("keeps the author of a borrowed message out of gesture billing and the target's next turn", async () => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.borrowsTriggerMessage = true;
+  f.context.streamContext = { disableYouTubeProcessing: false, triggererUserId: 12 };
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(generate).not.toHaveBeenCalled();
+  expect(f.whitelistSpy.mock.calls[0][2]).toBeUndefined();
+  expect(spotlightCache.getCachedPersonalSpotlightStatus).not.toHaveBeenCalled();
+  const receiver = f.queued.mock.calls[0][0];
+  expect(receiver.borrowsTriggerMessage).toBe(true);
+  expect(receiver.manualTriggerInvoker).toBeUndefined();
+});
+
+it("keeps returned gestures text-only when the original command opted out of images", async () => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.conditioningInteraction = { actorType: "user", type: "reward", action: "hug", textOnly: true };
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(generate).not.toHaveBeenCalled();
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
+});
+
+it.each([
+  true,
+  false,
+])("allows one reply to illustrate a plain gesture even if generation fails (success=%s)", async (success) => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  f.context.conditioningInteraction = { actorType: "persona", type: "reward", action: "hug", textOnly: false };
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue(
+      success
+        ? {
+            buffer: Buffer.from("drawing"),
+            filename: "hug.png",
+            source: { provider: "google", model: "illustrator" },
+            prompt: "hug",
+            metricKey: "illustrator",
+            referencedIdentities: [],
+          }
+        : { success: false },
+    ),
+  );
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug" }, f.context);
+  expect(result).toMatchObject({ responseDelivered: true, data: { image_attached: success } });
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(true);
+});
+
+it("delivers a text gesture when the turn disallows image generation", async () => {
+  const f = fixture();
+  f.actor.config.imagegen_enabled = true;
+  const generate = track(spyOn(GenerateImageTool.prototype, "generate").mockResolvedValue({ success: false }));
+  const tool = new ConditioningInteractionTool();
+  f.context.streamContext = { disableYouTubeProcessing: false, deliberateToolAllowedNames: [tool.name] };
+  const reason = "stealing a cookie";
+  const result = await tool.execute({ target: "Mirri", action: "bonk", reason }, f.context);
+  expect(result).toMatchObject({ success: true, responseDelivered: true });
+  expect(f.record).toHaveBeenCalledTimes(1);
+  expect(generate).not.toHaveBeenCalled();
+  const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  expect(post.embeds[0].data.description).toBe(
+    localizedCopy("en-US", "commands.punish.bonk.embed_description", { user: "Juno", bot: "Mirri" }),
+  );
+  expect(post.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: buildConditioningRouteId({ action: "reason", locale: f.context.locale }) },
+  ]);
+  expect(f.recordNotice).toHaveBeenCalledWith(f.delivered[0].id, { kind: "interaction_reason", body: reason });
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(false);
+});
+
+it.each([
+  "provider",
+  "permission",
+])("posts a text gesture with an image error button on %s failure", async (failure) => {
+  const f = fixture();
+  const locale = f.context.locale;
+  f.actor.config.imagegen_enabled = true;
+  const raw = "private upstream diagnostic";
+  const reason = "sharing snacks";
+  if (failure === "permission") {
+    Object.assign(f.channel, {
+      permissionsFor: () => ({ has: (permission: unknown) => permission !== PermissionFlagsBits.AttachFiles }),
+    });
+  }
+  const generate = track(
+    spyOn(GenerateImageTool.prototype, "generate").mockImplementation(async (_input, _context, onDetail) => {
+      onDetail?.(buildRestrictedErrorDetail(raw, { textCredentialSource: "server" }));
+      return createProviderToolFailure(new Error(raw), { locale, provider: "google", credentialScope: "server" });
+    }),
+  );
+  const tool = new ConditioningInteractionTool();
+  f.context.streamContext = {
+    disableYouTubeProcessing: false,
+    deliberateToolAllowedNames: [tool.name, "generate_image"],
+  };
+  const result = await tool.execute({ target: "Mirri", action: "kiss", reason }, f.context);
+  expect(generate).toHaveBeenCalledTimes(failure === "permission" ? 0 : 1);
+  expect(result).toMatchObject({ success: true, responseDelivered: true, data: { image_attached: false } });
+  expect(f.queued.mock.calls[0][0].conditioningInteraction?.textOnly).toBe(false);
+  const post = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  expect(post.embeds[0].data.description).not.toContain(reason);
+  expect(post.embeds[0].data.image).toBeUndefined();
+  expect(post.files).toBeUndefined();
+  expect(JSON.stringify({ post, result })).not.toContain(raw);
+  const customId = buildConditioningRouteId({ action: "image-error", locale });
+  expect(post.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: buildConditioningRouteId({ action: "reason", locale }) },
+    { custom_id: customId, label: localizedCopy(locale, "commands.conditioning.shared.image_error_button") },
+  ]);
+  expect(f.recordNotice).toHaveBeenCalledWith(f.delivered[0].id, { kind: "interaction_reason", body: reason });
+  expect(f.record).toHaveBeenCalledTimes(1);
+  expect(f.queued).toHaveBeenCalledTimes(1);
+
+  track(spyOn(userCache, "getCachedUserRow").mockResolvedValue(null));
+  const click = createRouteInteraction({ customId, guildId: f.context.guildId, isManager: false });
+  Object.assign(click.message, { id: f.delivered[0].id });
+  click.fetchReply = async () => ({
+    id: "error-reply",
+    createdTimestamp: Date.now(),
+    createMessageComponentCollector: () => ({ on: mock() }),
+  });
+  const registry = new InteractionRouteRegistry([createConditioningInteractionRoute()]);
+  await registry.dispatch(f.context.client, click as unknown as ButtonInteraction);
+  expect(click.replies[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+  const reply = click.replies[0] as ConditioningPost;
+  expect(JSON.stringify(reply)).not.toContain(raw);
+  if (failure === "permission") {
+    expect(reply.embeds[0].data.description).toBe(
+      localizedCopy(locale, "commands.conditioning.shared.image_attach_permission"),
+    );
+    expect(reply.components).toEqual([]);
+  } else {
+    expect(JSON.stringify(reply.components)).toContain(localizedCopy(locale, "genai.error_detail.button"));
+    const expired = createRouteInteraction({ customId, guildId: f.context.guildId, isManager: false });
+    Object.assign(expired.message, { id: "older-gesture" });
+    await registry.dispatch(f.context.client, expired as unknown as ButtonInteraction);
+    const unavailable = expired.replies[0] as ConditioningPost;
+    expect(unavailable.embeds[0].data.description).toBe(
+      localizedCopy(locale, "commands.conditioning.shared.image_error_expired"),
+    );
+    expect(unavailable.components).toEqual([]);
+  }
+});
 
 it("selects a sprite for a playful interaction without a preceding text reply", async () => {
   const f = fixture("user");
@@ -282,10 +560,9 @@ it("saves persona-attributed feedback and queues the target with the exact inter
   expect(f.record.mock.calls[0][0].userId).toBeUndefined();
   const payload = f.channel.send.mock.calls[0][0] as { embeds: EmbedBuilder[]; flags: number };
   expect(payload.embeds[0].data.description).toBe(
-    localizedCopy("en-US", "commands.reward.feed.embed_description_with_reason", {
+    localizedCopy("en-US", "commands.reward.feed.embed_description", {
       user: "Juno",
       bot: "Mirri",
-      reason: "sharing snacks",
       food_text: " `a cookie`",
     }),
   );
@@ -296,15 +573,18 @@ it("saves persona-attributed feedback and queues the target with the exact inter
       selectedPersonaId: 2,
       isManuallyTriggered: true,
       textQuotaSource: "system",
-      conditioningInteraction: { actorType: "persona", type: "reward", action: "feed" },
+      conditioningInteraction: { actorType: "persona", type: "reward", action: "feed", textOnly: false },
     }),
   );
   const event = queuedEvent(f.queued, 0);
-  expect(event).toContain("Juno");
-  expect(event).toContain("Mirri");
-  expect(event).toContain("fed");
-  expect(event).toContain("sharing snacks");
-  expect(event).toContain("a cookie");
+  expect(event).toContain(
+    localizedCopy("en-US", "commands.reward.feed.embed_description_with_reason", {
+      user: "Juno",
+      bot: "Mirri",
+      reason: "sharing snacks",
+      food_text: " `a cookie`",
+    }),
+  );
   expect(f.queued.mock.calls[0][0].injectedContextItems?.[0].messageId).toBe(f.delivered[0].id);
   expect(event).not.toMatch(/latest embed/i);
   const receiver = f.queued.mock.calls[0][0];
@@ -335,7 +615,9 @@ it.each([
   expect(result.success).toBe(true);
   expect(result.responseDelivered).toBe(true);
   expect(f.record).not.toHaveBeenCalled();
-  const payload = f.channel.send.mock.calls[0][0] as { embeds: EmbedBuilder[] };
+  expect(f.recordNotice).not.toHaveBeenCalled();
+  const payload = f.channel.send.mock.calls[0][0] as ConditioningPost;
+  expect(payload.components).toBeUndefined();
   expect(payload.embeds[0].data.description).toBe(
     localizedCopy("en-US", "commands.reward.hug.embed_description", { user: "Juno", bot: "Mirri" }),
   );
@@ -347,23 +629,26 @@ it.each([
   expect(event).not.toContain("undefined");
 });
 
-it("posts user interactions without writing conditioning or queueing a response", async () => {
+it("offers a reason for a text-only reply to a user without writing conditioning or queueing a response", async () => {
   const f = fixture("user");
-  const result = await new ConditioningInteractionTool().execute(
-    { target: "Mirri", action: "bonk", reason: "stealing a cookie" },
-    f.context,
-  );
+  f.actor.config.imagegen_enabled = true;
+  f.context.conditioningInteraction = { actorType: "user", type: "reward", action: "hug", textOnly: true };
+  const reason = "returning the hug";
+  const result = await new ConditioningInteractionTool().execute({ target: "Mirri", action: "hug", reason }, f.context);
   expect(result.success).toBe(true);
   expect(f.record).not.toHaveBeenCalled();
   expect(f.queued).not.toHaveBeenCalled();
-  const payload = f.channel.send.mock.calls[0][0] as { embeds: EmbedBuilder[] };
+  const payload = f.channel.send.mock.calls[0][0] as ConditioningPost;
   expect(payload.embeds[0].data.description).toBe(
-    localizedCopy("en-US", "commands.punish.bonk.embed_description_with_reason", {
+    localizedCopy("en-US", "commands.reward.hug.embed_description", {
       user: "Juno",
       bot: "<@223456789012345678>",
-      reason: "stealing a cookie",
     }),
   );
+  expect(payload.components?.[0].toJSON().components).toMatchObject([
+    { custom_id: buildConditioningRouteId({ action: "reason", locale: f.context.locale }) },
+  ]);
+  expect(f.recordNotice).toHaveBeenCalledWith(f.delivered[0].id, { kind: "interaction_reason", body: reason });
 });
 
 it("keeps the invoking persona's committed sprite for main-persona and threaded alter embeds", async () => {
@@ -421,12 +706,12 @@ it("keeps the invoking persona's committed sprite for main-persona and threaded 
       expect(payload.username).toBe(isIdentity ? "shy (Juno)" : "Juno");
       expect(payload.avatarURL).toBe("https://example.com/shy.png");
       expect(payload.threadId).toBe(isAlter ? CHANNEL : undefined);
+      expect(messages[0].withComponents).toBe(true);
       const embed = (messages[0] as { embeds: EmbedBuilder[] }).embeds[0];
       expect(embed.data.description).toBe(
-        localizedCopy("en-US", "commands.reward.kiss.embed_description_with_reason", {
+        localizedCopy("en-US", "commands.reward.kiss.embed_description", {
           user: "Juno",
           bot: "<@223456789012345678>",
-          reason: "being kind",
         }),
       );
       expect(getChannelLastDelivery(CHANNEL)).toMatchObject({
@@ -459,10 +744,9 @@ it("uses the actor's base identity instead of another persona's last sprite", as
   expect(f.channel.send).toHaveBeenCalledTimes(1);
   const payload = f.channel.send.mock.calls[0][0] as { embeds: EmbedBuilder[] };
   expect(payload.embeds[0].data.description).toBe(
-    localizedCopy("en-US", "commands.reward.hug.embed_description_with_reason", {
+    localizedCopy("en-US", "commands.reward.hug.embed_description", {
       user: "Juno",
       bot: "<@223456789012345678>",
-      reason: "being kind",
     }),
   );
 });
@@ -478,11 +762,20 @@ it("queues two interactions with their own actors, actions, reasons, and source 
   expect(f.queued).toHaveBeenCalledTimes(2);
   const first = queuedEvent(f.queued, 0);
   const second = queuedEvent(f.queued, 1);
-  expect(first).toContain("hugged");
-  expect(first).toContain("the first kind moment");
+  const actors = { user: "Juno", bot: "Mirri" };
+  expect(first).toContain(
+    localizedCopy("en-US", "commands.reward.hug.embed_description_with_reason", {
+      ...actors,
+      reason: "the first kind moment",
+    }),
+  );
   expect(first).not.toContain("the second silly moment");
-  expect(second).toContain("bonked");
-  expect(second).toContain("the second silly moment");
+  expect(second).toContain(
+    localizedCopy("en-US", "commands.punish.bonk.embed_description_with_reason", {
+      ...actors,
+      reason: "the second silly moment",
+    }),
+  );
   expect(second).not.toContain("the first kind moment");
   for (const call of [0, 1]) {
     const args = (f.queued.mock.calls[call][0] ?? {}) as unknown as Record<string, unknown>;

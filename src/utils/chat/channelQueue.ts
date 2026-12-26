@@ -885,6 +885,20 @@ export function forceKillChannelStream(channelId: string): boolean {
   return killed;
 }
 
+export function stopPersonaTurns(serverDiscId: string, personaId: number): void {
+  for (const [channelId, entry] of channelLocks) {
+    if (
+      entry.isLocked &&
+      entry.serverDiscId === serverDiscId &&
+      entry.activePersonaId === personaId &&
+      !entry.activeIsUserImpersonation
+    ) {
+      StreamOrchestrator.requestStop(channelId);
+      forceKillChannelStream(channelId);
+    }
+  }
+}
+
 export function killChannelProcessing(
   channelId: string,
   requesterId: string,

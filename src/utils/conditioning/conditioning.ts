@@ -1,11 +1,19 @@
 import type { ConditioningType } from "@/types/db/schema";
 
-const REWARD_ACTION_KEYS = ["headpat", "hug", "kiss", "tickle", "feed"] as const;
-const PUNISH_ACTION_KEYS = ["spank", "pinch", "bite", "squeeze", "bonk"] as const;
+const REWARD_ACTION_KEYS = ["headpat", "hug", "kiss", "tickle", "feed", "pardon"] as const;
+const PUNISH_ACTION_KEYS = ["spank", "pinch", "bite", "squeeze", "bonk", "jail"] as const;
 
 type RewardActionKey = (typeof REWARD_ACTION_KEYS)[number];
 type PunishActionKey = (typeof PUNISH_ACTION_KEYS)[number];
 export type ConditioningActionKey = RewardActionKey | PunishActionKey;
+
+export interface ConditioningInteraction {
+  actorType: "user" | "persona";
+  type: ConditioningType;
+  action: ConditioningActionKey;
+  textOnly?: boolean;
+}
+
 export const CONDITIONING_ACTION_TYPES = Object.fromEntries([
   ...REWARD_ACTION_KEYS.map((action) => [action, "reward"]),
   ...PUNISH_ACTION_KEYS.map((action) => [action, "punish"]),
@@ -16,6 +24,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: string;
     persona_description: string;
     user_description: string;
+    generate_image_description: string;
+    style_snippet_description: string;
     reason_description: string;
     embed_title: string;
     embed_titles: readonly string[];
@@ -26,10 +36,31 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     history_label_plural: string;
   }
 > = {
+  pardon: {
+    description: "commands.reward.pardon.description",
+    persona_description: "commands.reward.pardon.persona_description",
+    user_description: "commands.reward.pardon.user_description",
+    generate_image_description: "commands.reward.pardon.generate_image_description",
+    style_snippet_description: "commands.reward.pardon.style_snippet_description",
+    reason_description: "commands.reward.pardon.reason_description",
+    embed_title: "commands.reward.pardon.embed_title",
+    embed_titles: [
+      "commands.reward.pardon.embed_title",
+      "commands.reward.pardon.embed_title_playful",
+      "commands.reward.pardon.embed_title_extra",
+    ],
+    embed_description: "commands.reward.pardon.embed_description",
+    embed_description_with_reason: "commands.reward.pardon.embed_description_with_reason",
+    ignored_description: "commands.reward.pardon.ignored_description",
+    history_label: "commands.reward.pardon.history_label",
+    history_label_plural: "commands.reward.pardon.history_label_plural",
+  },
   headpat: {
     description: "commands.reward.headpat.description",
     persona_description: "commands.reward.headpat.persona_description",
     user_description: "commands.reward.headpat.user_description",
+    generate_image_description: "commands.reward.headpat.generate_image_description",
+    style_snippet_description: "commands.reward.headpat.style_snippet_description",
     reason_description: "commands.reward.headpat.reason_description",
     embed_title: "commands.reward.headpat.embed_title",
     embed_titles: [
@@ -49,6 +80,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.reward.hug.description",
     persona_description: "commands.reward.hug.persona_description",
     user_description: "commands.reward.hug.user_description",
+    generate_image_description: "commands.reward.hug.generate_image_description",
+    style_snippet_description: "commands.reward.hug.style_snippet_description",
     reason_description: "commands.reward.hug.reason_description",
     embed_title: "commands.reward.hug.embed_title",
     embed_titles: [
@@ -68,6 +101,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.reward.kiss.description",
     persona_description: "commands.reward.kiss.persona_description",
     user_description: "commands.reward.kiss.user_description",
+    generate_image_description: "commands.reward.kiss.generate_image_description",
+    style_snippet_description: "commands.reward.kiss.style_snippet_description",
     reason_description: "commands.reward.kiss.reason_description",
     embed_title: "commands.reward.kiss.embed_title",
     embed_titles: [
@@ -87,6 +122,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.reward.tickle.description",
     persona_description: "commands.reward.tickle.persona_description",
     user_description: "commands.reward.tickle.user_description",
+    generate_image_description: "commands.reward.tickle.generate_image_description",
+    style_snippet_description: "commands.reward.tickle.style_snippet_description",
     reason_description: "commands.reward.tickle.reason_description",
     embed_title: "commands.reward.tickle.embed_title",
     embed_titles: [
@@ -104,6 +141,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.reward.feed.description",
     persona_description: "commands.reward.feed.persona_description",
     user_description: "commands.reward.feed.user_description",
+    generate_image_description: "commands.reward.feed.generate_image_description",
+    style_snippet_description: "commands.reward.feed.style_snippet_description",
     reason_description: "commands.reward.feed.reason_description",
     embed_title: "commands.reward.feed.embed_title",
     embed_titles: [
@@ -123,6 +162,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.punish.spank.description",
     persona_description: "commands.punish.spank.persona_description",
     user_description: "commands.punish.spank.user_description",
+    generate_image_description: "commands.punish.spank.generate_image_description",
+    style_snippet_description: "commands.punish.spank.style_snippet_description",
     reason_description: "commands.punish.spank.reason_description",
     embed_title: "commands.punish.spank.embed_title",
     embed_titles: [
@@ -140,6 +181,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.punish.pinch.description",
     persona_description: "commands.punish.pinch.persona_description",
     user_description: "commands.punish.pinch.user_description",
+    generate_image_description: "commands.punish.pinch.generate_image_description",
+    style_snippet_description: "commands.punish.pinch.style_snippet_description",
     reason_description: "commands.punish.pinch.reason_description",
     embed_title: "commands.punish.pinch.embed_title",
     embed_titles: [
@@ -157,6 +200,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.punish.bite.description",
     persona_description: "commands.punish.bite.persona_description",
     user_description: "commands.punish.bite.user_description",
+    generate_image_description: "commands.punish.bite.generate_image_description",
+    style_snippet_description: "commands.punish.bite.style_snippet_description",
     reason_description: "commands.punish.bite.reason_description",
     embed_title: "commands.punish.bite.embed_title",
     embed_titles: [
@@ -176,6 +221,8 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     description: "commands.punish.squeeze.description",
     persona_description: "commands.punish.squeeze.persona_description",
     user_description: "commands.punish.squeeze.user_description",
+    generate_image_description: "commands.punish.squeeze.generate_image_description",
+    style_snippet_description: "commands.punish.squeeze.style_snippet_description",
     reason_description: "commands.punish.squeeze.reason_description",
     embed_title: "commands.punish.squeeze.embed_title",
     embed_titles: [
@@ -190,10 +237,31 @@ export const CONDITIONING_ACTION_LOCALE_KEYS: Record<
     history_label: "commands.punish.squeeze.history_label",
     history_label_plural: "commands.punish.squeeze.history_label_plural",
   },
+  jail: {
+    description: "commands.punish.jail.description",
+    persona_description: "commands.punish.jail.persona_description",
+    user_description: "commands.punish.jail.user_description",
+    generate_image_description: "commands.punish.jail.generate_image_description",
+    style_snippet_description: "commands.punish.jail.style_snippet_description",
+    reason_description: "commands.punish.jail.reason_description",
+    embed_title: "commands.punish.jail.embed_title",
+    embed_titles: [
+      "commands.punish.jail.embed_title",
+      "commands.punish.jail.embed_title_playful",
+      "commands.punish.jail.embed_title_extra",
+    ],
+    embed_description: "commands.punish.jail.embed_description",
+    embed_description_with_reason: "commands.punish.jail.embed_description_with_reason",
+    ignored_description: "commands.punish.jail.ignored_description",
+    history_label: "commands.punish.jail.history_label",
+    history_label_plural: "commands.punish.jail.history_label_plural",
+  },
   bonk: {
     description: "commands.punish.bonk.description",
     persona_description: "commands.punish.bonk.persona_description",
     user_description: "commands.punish.bonk.user_description",
+    generate_image_description: "commands.punish.bonk.generate_image_description",
+    style_snippet_description: "commands.punish.bonk.style_snippet_description",
     reason_description: "commands.punish.bonk.reason_description",
     embed_title: "commands.punish.bonk.embed_title",
     embed_titles: [
@@ -223,6 +291,7 @@ export const CONDITIONING_FOOTER_LOCALE_KEYS: Record<ConditioningType, string> =
 
 const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActionKey, string>> = {
   reward: {
+    pardon: "pardoned",
     headpat: "headpatted",
     hug: "hugged",
     kiss: "kissed",
@@ -232,9 +301,11 @@ const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActi
     pinch: "pinched",
     bite: "bitten",
     squeeze: "squeezed",
+    jail: "jailed",
     bonk: "bonked",
   },
   punish: {
+    pardon: "pardoned",
     headpat: "headpatted",
     hug: "hugged",
     kiss: "kissed",
@@ -244,6 +315,7 @@ const CONTEXT_PAST_PARTICIPLES: Record<ConditioningType, Record<ConditioningActi
     pinch: "pinched",
     bite: "bitten",
     squeeze: "squeezed",
+    jail: "jailed",
     bonk: "bonked",
   },
 };

@@ -17,6 +17,7 @@ export interface TomoriStateCacheEntry {
 }
 
 export const cache = new Map<string, TomoriStateCacheEntry>();
+export const pendingPersonaLoads = new Map<string, Promise<TomoriState[]>>();
 
 // Recent DB errors per server let the UI distinguish an unconfigured server from a DB outage when the cache returns
 // empty.
@@ -25,6 +26,7 @@ export const lastDbError = new Map<string, { message: string; timestamp: number 
 export function invalidateTomoriStateCache(serverDiscId: string): void {
   invalidateServerPersonaAppearances(serverDiscId);
   cache.delete(serverDiscId);
+  pendingPersonaLoads.delete(serverDiscId);
   lastDbError.delete(serverDiscId);
   broadcastInvalidation("tomoriState", [[serverDiscId]]);
 }
@@ -43,6 +45,7 @@ export function invalidateTomoriStateCaches(serverDiscIds: Iterable<string>): vo
 export function clearTomoriStateEntries(): void {
   clearPersonaAppearances();
   cache.clear();
+  pendingPersonaLoads.clear();
   lastDbError.clear();
 }
 

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { z } from "zod";
+import { TOMORI_STATE_CACHE_TTL_MS } from "@/constants/cacheTtl";
+import type { TomoriState } from "@/types/db/schema";
+import { DatabaseUnavailableError } from "@/types/errors";
 import {
   InvalidationBus,
   type InvalidationTransport,
@@ -7,8 +10,17 @@ import {
   invalidationDatabaseId,
   invalidationKey,
 } from "@/utils/cache/invalidationBus";
+import {
+  clearTomoriStateCache,
+  getCachedAllPersonas,
+  getCachedMainPersona,
+  getRecordedDbError,
+  invalidateTomoriStateCache,
+} from "@/utils/cache/tomoriStateCache";
+import { personaRepository } from "@/utils/db/repositories";
 import { parseShardTopology } from "@/utils/discord/shardOwnership";
 import { log } from "@/utils/misc/logger";
+import { createPersona } from "../../helpers/fixtures";
 
 const subset = parseShardTopology({ SHARD_COUNT: "4", SHARD_IDS: "1,3" });
 const buses: InvalidationBus[] = [];
@@ -56,6 +68,57 @@ function wire(args: unknown = [["42"]], overrides = {}) {
 afterEach(async () => {
   await Promise.all(buses.splice(0).map((bus) => bus.stop()));
   mock.restore();
+});
+
+describe("persona roster invalidation", () => {
+  const workspaceId = "200000000000000002";
+
+  afterEach(clearTomoriStateCache);
+
+  it("shares the updated roster with concurrent readers after a jail", async () => {
+    const old = Promise.withResolvers<TomoriState[]>();
+    const jailed = createPersona({ jailed_until: new Date(Date.now() + 3_600_000) });
+    const load = spyOn(personaRepository, "loadAllForServer")
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue([jailed]);
+    const roster = getCachedAllPersonas(workspaceId);
+    const main = getCachedMainPersona(workspaceId);
+    invalidateTomoriStateCache(workspaceId);
+    expect(await getCachedMainPersona(workspaceId)).toEqual(jailed);
+    old.resolve([createPersona()]);
+    expect(await roster).toEqual([jailed]);
+    expect(await main).toEqual(jailed);
+    expect(await getCachedAllPersonas(workspaceId)).toEqual([jailed]);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a late read from restoring a deleted DM setup after a cache clear", async () => {
+    const old = Promise.withResolvers<TomoriState[]>();
+    spyOn(personaRepository, "loadAllForServer").mockReturnValueOnce(old.promise).mockResolvedValue([]);
+    const main = getCachedMainPersona(workspaceId);
+    clearTomoriStateCache();
+    old.resolve([createPersona()]);
+    expect(await main).toBeNull();
+    expect(await getCachedAllPersonas(workspaceId)).toEqual([]);
+  });
+
+  it("ignores a failed refresh and its stale fallback after a pardon", async () => {
+    const now = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(now);
+    const old = Promise.withResolvers<TomoriState[]>();
+    const pardoned = createPersona();
+    spyOn(personaRepository, "loadAllForServer")
+      .mockResolvedValueOnce([createPersona({ jailed_until: new Date(now + 3_600_000) })])
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue([pardoned]);
+    await getCachedAllPersonas(workspaceId);
+    clock.mockReturnValue(now + TOMORI_STATE_CACHE_TTL_MS);
+    const refresh = getCachedMainPersona(workspaceId);
+    invalidateTomoriStateCache(workspaceId);
+    old.reject(new DatabaseUnavailableError("Roster read failed"));
+    expect(await refresh).toEqual(pardoned);
+    expect(getRecordedDbError(workspaceId)).toBeNull();
+  });
 });
 
 describe("derived cache invalidation transport", () => {

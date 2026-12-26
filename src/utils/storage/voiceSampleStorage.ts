@@ -13,11 +13,12 @@ import { safeDownload } from "@/utils/security/safeDownload";
 import { extractCloudObjectKeyFromUrl } from "@/utils/storage/cloudObjectStorage";
 import { log } from "@/utils/misc/logger";
 
-type VoiceSampleStoreOptions = {
+type VoiceSampleOwner = {
   serverId: number;
   sampleId: number;
-  buffer: Buffer;
 };
+
+type VoiceSampleStoreOptions = VoiceSampleOwner & { buffer: Buffer };
 
 type VoiceSampleStorageConfig =
   | { backend: "gcs"; bucket: string; prefix: string; publicBaseUrl: string }
@@ -84,7 +85,7 @@ function getS3Client(region: string, endpoint?: string): S3Client {
   return cachedS3Client;
 }
 
-function buildVoiceSampleObjectKey(config: VoiceSampleStorageConfig, options: VoiceSampleStoreOptions): string {
+function buildVoiceSampleObjectKey(config: VoiceSampleStorageConfig, options: VoiceSampleOwner): string {
   return `${config.prefix}/servers/${options.serverId}/samples/${options.sampleId}.wav`;
 }
 
@@ -93,7 +94,7 @@ function buildPublicUrl(config: VoiceSampleStorageConfig, key: string): string {
   return `${baseUrl}/${key}`;
 }
 
-function buildLocalStoredPath(options: VoiceSampleStoreOptions): string {
+function buildLocalStoredPath(options: VoiceSampleOwner): string {
   return path.posix.join("data", "voice-samples", String(options.serverId), `${options.sampleId}.wav`);
 }
 
@@ -320,6 +321,15 @@ async function deleteZonosReferences(reference: string): Promise<void> {
       token = page.NextContinuationToken;
     } while (token);
   }
+}
+
+export function isVoiceSampleOwnedBy(reference: string, owner: VoiceSampleOwner): boolean {
+  const target = reference.trim();
+  if (/^https?:\/\//i.test(target)) {
+    const config = getVoiceSampleStorageConfig();
+    return config !== null && extractKeyFromVoiceSampleUrl(config, target) === buildVoiceSampleObjectKey(config, owner);
+  }
+  return resolveLocalVoiceSamplePath(target) === resolveLocalVoiceSamplePath(buildLocalStoredPath(owner));
 }
 
 export async function deleteStoredVoiceSample(reference: string, hasZonosReferences = false): Promise<boolean> {

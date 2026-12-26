@@ -2,7 +2,6 @@
 title: "Personalización"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot puede recordar datos personales, nombres personalizados y credenciales de proveedores de IA que lo siguen en cada servidor que comparte con ella. Puede administrar estas configuraciones con los comandos `/personal` sin alterar la configuración compartida de ningún servidor.
@@ -53,7 +52,7 @@ Los proveedores personales permiten que sus propias solicitudes utilicen sus pro
 
 Hay dos alcances disponibles:
 
-- **Predeterminado del servidor**: credenciales compartidas y modelos configurados en `/providers` y `/model` por los administradores del servidor. Se aplica a todos en el servidor.
+- **Predeterminado del servidor**: credenciales compartidas y modelos configurados en `/providers` y `/config` > `Modelos` por los administradores del servidor. Se aplica a todos en el servidor.
 - **Ajuste personal**: credenciales y modelos configurados en `/personal providers` y `/personal config`. Se aplica solo a tus solicitudes en todos los servidores donde usas TomoriBot.
 
 ### Configuración
@@ -100,6 +99,9 @@ Para configurar un enfoque en `/personal config` > `Avanzado` > `Enfoque persona
 2. Elige el canal de destino.
 3. Selecciona las personas que quieres permitir en tu enfoque personal.
 4. Opcionalmente, elige una de esas personas como tu **persona personal de activación automática** (la que responde de forma predeterminada a tus mensajes en ese canal). Las menciones explícitas aún pueden apuntar a cualquier persona permitida. Presiona `Guardar enfoque` para omitir la configuración de una persona de activación automática.
+
+Si el servidor tiene más de 50 personas, el selector las muestra en grupos de 50.
+En un mismo enfoque personal solo puedes combinar personas del mismo grupo.
 
 ### Reglas del enfoque personal
 

@@ -8,7 +8,11 @@ import {
   type SelectMenuComponentOptionData,
   type StringSelectMenuComponentData,
 } from "discord.js";
-import { IMAGE_PAGE_SIZE, buildImageModelControls, type ImageModelSummary } from "@/utils/discord/ui/imageModelPicker";
+import {
+  buildImageModelRanges,
+  buildImageModelControls,
+  type ImageModelSummary,
+} from "@/utils/discord/ui/imageModelPicker";
 import type { LogitBiasEntry } from "@/types/provider/logitBias";
 import { IMAGE_STYLE_LIMIT, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { PanelReadStatus } from "@/types/discord/panel";
@@ -296,8 +300,8 @@ function buildSwitchModelsBody(input: ConfigModelsPageInput): ComponentInContain
     heading(locale, "commands.config.panel.switch_models_title", "commands.config.panel.switch_models_description"),
   ];
   if (!view) return components;
-  if (view.imageModels.start && view.imageModels.total > IMAGE_PAGE_SIZE)
-    return buildImageModelControls("server", locale, writesDisabled, view.imageModels);
+  const ranges = buildImageModelRanges("server", locale, writesDisabled, view.imageModels);
+  if (ranges) return ranges;
 
   for (const capability of CONFIG_MODEL_CAPABILITY_ORDER) {
     const slot = view.slots.find((candidate) => candidate.capability === capability);
@@ -366,10 +370,6 @@ function buildSwitchModelsBody(input: ConfigModelsPageInput): ComponentInContain
   }
 
   components.push(...buildImageModelControls("server", locale, writesDisabled, view.imageModels));
-  components.push({
-    type: ComponentType.TextDisplay,
-    content: `-# ${localizer(locale, "commands.config.panel.manage_providers_hint")}`,
-  });
 
   const capabilityNotice = buildCapabilityNoticeLine(locale, view, input.userByokMode === true);
   if (capabilityNotice) components.push(capabilityNotice);
@@ -389,6 +389,7 @@ function buildSwitchModelsBody(input: ConfigModelsPageInput): ComponentInContain
         labelKey: "commands.config.panel.persona_overrides_label",
         hintKey: "commands.config.panel.persona_overrides_hint",
       }),
+      `-# ${localizer(locale, "commands.config.panel.manage_providers_hint")}`,
     ].join("\n"),
   });
 
@@ -868,10 +869,16 @@ function buildImageStyleControls(
     : full
       ? "commands.config.panel.image_style_full"
       : "commands.config.panel.image_style_description";
+  const defaultStyle = styles.find((style) => style.isDefault);
+  const defaultName = defaultStyle
+    ? escapeMarkdown(defaultStyle.name)
+    : localizer(locale, "commands.config.panel.none_label");
   return [
     {
       type: ComponentType.TextDisplay,
-      content: `**${localizer(locale, "commands.config.panel.image_style_title")}**\n${localizer(locale, description, { limit: IMAGE_STYLE_LIMIT })}`,
+      content: `**${localizer(locale, "commands.config.panel.image_style_title")}**
+${localizer(locale, description, { limit: IMAGE_STYLE_LIMIT })}
+> ${localizer(locale, "commands.config.panel.image_style_default_label")}: ${defaultName}`,
     },
     {
       type: ComponentType.ActionRow,
@@ -896,17 +903,24 @@ function buildImageStyleControls(
     },
     {
       type: ComponentType.ActionRow,
-      components: [
-        deleting
-          ? cancel
-          : {
+      components: deleting
+        ? [cancel]
+        : [
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Secondary,
+              customId: buildConfigRouteId({ action: "image-style-default-open", locale, fp }),
+              label: localizer(locale, "commands.config.panel.image_style_default_button"),
+              disabled: disabled || !styles.length,
+            },
+            {
               type: ComponentType.Button,
               style: ButtonStyle.Danger,
               customId: buildConfigRouteId({ action: "image-style-delete", locale }),
               label: localizer(locale, "commands.config.panel.image_style_delete"),
               disabled: disabled || !styles.length,
             },
-      ],
+          ],
     },
   ];
 }

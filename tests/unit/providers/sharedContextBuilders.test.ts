@@ -1,6 +1,6 @@
 import { PROMPT_LAYOUT } from "@/utils/text/context/promptLayout";
 import { describe, expect, it, spyOn } from "bun:test";
-import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
+import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import {
   buildGifToolHint,
   buildGifUrlPlaceholder,
@@ -64,7 +64,23 @@ describe("shared GIF context placeholders", () => {
   });
 });
 
-describe("shared Gemini image prompt parts", () => {
+describe("shared Gemini image requests", () => {
+  it.each([
+    ["gemini-3.1-flash-image", "3:2"],
+    ["gemini-3.1-flash-image-preview", "1:1"],
+  ])("requests 512 on %s only for playful interactions", (model, aspectRatio) => {
+    expect(buildGeminiImageConfig(model, aspectRatio, true)).toEqual({ aspectRatio, imageSize: "512" });
+    expect(buildGeminiImageConfig(model, aspectRatio)).toEqual({ aspectRatio });
+  });
+
+  it.each([
+    "gemini-nano-banana-2.1",
+    "gemini-3.1-flash-lite-image",
+    "gemini-2.5-flash-image",
+  ])("keeps the default size for playful interactions on %s", (model) => {
+    expect(buildGeminiImageConfig(model, "3:2", true)).toEqual({ aspectRatio: "3:2" });
+  });
+
   it("places reference images before the prompt they describe", () => {
     expect(buildGeminiImagePromptParts("draw a cat", [reference])).toEqual([
       { inlineData: { mimeType: "image/png", data: "aGVsbG8=" } },

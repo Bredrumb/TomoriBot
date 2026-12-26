@@ -33,6 +33,11 @@ export default {
       live_notice_server: `Gemini Live đang dùng khóa Google của máy chủ.`,
       minimal_option: `Tối giản (nhanh hơn nhưng không có công cụ)`,
       channel_description: `Kênh thoại cho cuộc gọi (mặc định là kênh bạn đang tham gia)`,
+      persona_description: "Chọn persona sẽ nói trong cuộc gọi này (mặc định là persona chính)",
+      invalid_persona: "Hãy chọn một persona từ danh sách gợi ý trong `/voice join` hoặc nhập tên đầy đủ của persona.",
+      persona_change: "Hãy dùng `/voice leave` để kết thúc cuộc gọi trước khi chọn persona khác.",
+      alter_joined:
+        "Mình đang nói chuyện trong vai **{persona}** ở {room}. Trong kênh thoại, Discord vẫn hiển thị tên và ảnh đại diện của persona chính.",
       diagnostics_description: `Đăng báo cáo độ trễ thoại khi bot rời kênh`,
       stay_description: `Giữ kết nối khi mọi người rời đi (Mặc định hoặc Tối giản)`,
       nudges_description: "Để mình bắt chuyện khi cuộc gọi yên lặng (mặc định bật ở Mặc định và Tối giản)",
@@ -56,6 +61,7 @@ export default {
       caller_privacy:
         "Quyền riêng tư của bạn đang ở mức Đầy đủ. Để trò chuyện bằng giọng nói, hãy chọn Một phần hoặc Không trong `/personal config` > Quyền riêng tư.",
       persona_missing: `Hãy thiết lập persona chính trong /config.`,
+      persona_jailed: "Persona này đang ở tù. Hãy chọn persona khác hoặc chờ đến khi được thả.",
       permission_disabled: `Hãy nhờ người quản lý máy chủ bật Tin nhắn thoại và Trò chuyện thoại trong /config > Plugin > Công cụ khả dụng.`,
       room_restricted:
         "Mình không thể tham gia kênh thoại này. Hãy nhờ quản trị viên máy chủ kiểm tra quyền truy cập của bạn.",
@@ -68,19 +74,20 @@ export default {
       channel_and_role_restricted:
         "Hãy nhờ quản trị viên cho phép kênh thoại này và một vai trò của bạn trong `/config` > Hành vi > Quyền kích hoạt.",
       persona_restricted:
-        "Hãy nhờ quản trị viên thêm kênh thoại này vào danh sách của persona chính trong `/config` > Hành vi > Quyền kích hoạt > Persona.",
+        "Hãy nhờ quản trị viên thêm kênh thoại này vào danh sách của persona đã chọn trong `/config` > Hành vi > Quyền kích hoạt > Persona.",
       caller_blacklisted:
         "Bạn đang nằm trong blacklist của máy chủ. Hãy nhờ quản trị viên kiểm tra `/moderation` > Blacklist người dùng > Blacklist máy chủ.",
       persona_blocked:
-        "Bạn bị tắt tiếng hoặc bị chặn nên không thể gọi cho persona chính. Hãy nhờ quản trị viên kiểm tra `/moderation` > Blacklist người dùng > Chặn người dùng theo persona.",
-      text_model: `Hãy chọn model trả lời trong /config > Model > Chuyển đổi model hoặc /personal config > Model. Kiểm tra tùy chỉnh model của persona chính trong /config > Persona > Tùy chỉnh.`,
+        "Bạn bị tắt tiếng hoặc bị chặn nên không thể gọi cho persona này. Hãy nhờ quản trị viên kiểm tra `/moderation` > Blacklist người dùng > Chặn người dùng theo persona.",
+      text_model:
+        "Hãy chọn model trả lời trong `/config` > Model > Chuyển đổi model hoặc `/personal config` > Model. Kiểm tra tùy chỉnh model của persona đã chọn trong `/config` > Persona > Tùy chỉnh.",
       text_key: `Hãy thêm thông tin xác thực cho model trả lời trong /providers hoặc /personal providers. Nếu máy chủ yêu cầu nhà cung cấp cá nhân, hãy dùng nhà cung cấp của bạn.`,
       stt_model: `Hãy chọn model chuyển giọng nói thành văn bản trong /config > Model > Chuyển đổi model hoặc /personal config > Model.`,
       stt_key: `Hãy thêm thông tin xác thực cho model chuyển giọng nói thành văn bản trong /providers hoặc /personal providers.`,
       speech_model: `Hãy chọn model Thiết kế giọng đọc hoặc Sao chép giọng đọc trong /config > Model > Chuyển đổi model hoặc /personal config > Model.`,
       speech_key: `Hãy thêm thông tin xác thực cho model giọng nói trong /providers hoặc /personal providers.`,
       speech_voice:
-        "Trong `/config` > Persona > Giọng nói, hãy lưu mô tả giọng đọc, mẫu tham chiếu hoặc tên giọng cho persona chính. Lựa chọn này cần tương thích với model giọng nói đang dùng.",
+        "Trong `/config` > Persona > Giọng nói, hãy lưu mô tả giọng đọc, mẫu tham chiếu hoặc tên giọng cho persona này. Lựa chọn này cần tương thích với model giọng nói đang dùng.",
       speech_reference_transcript: `Fish S2 Pro cục bộ cần mẫu có Bản chép lời tham chiếu. Hãy tải mẫu trong /config > Model > Tham số & Giọng đọc TTS, rồi gán trong /config > Persona > Giọng nói.`,
       text_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint trả lời trong /providers hoặc /personal providers.`,
       stt_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint chuyển giọng nói thành văn bản trong /providers.`,
@@ -212,7 +219,7 @@ export default {
         cancelled: `Đã hủy gửi`,
         timeout: `Gửi quá lâu`,
         room_unavailable: `Cuộc gọi không khả dụng`,
-        persona_changed: `Persona chính đã đổi`,
+        persona_changed: "Persona trong cuộc gọi đã thay đổi",
         room_empty: `Không ai có thể nghe lời nhắc`,
         recipient_left: `Người nhận đã rời kênh`,
         recipient_deafened: `Người nhận đã tắt âm thanh`,
@@ -307,9 +314,11 @@ export default {
       text_failed: `Mình không thể tạo câu trả lời. Hãy thử lại hoặc kiểm tra nhà cung cấp trả lời.`,
       text_quota:
         "Nhà cung cấp trả lời đã chạm hạn mức, giới hạn tần suất hoặc giới hạn chi tiêu. Hãy thử lại khi có thể dùng dịch vụ.",
-      speech_setup: `Hãy kiểm tra model giọng nói và thông tin xác thực trong /config hoặc /personal config. Persona chính cần một giọng tương thích trong /config.`,
+      speech_setup:
+        "Hãy kiểm tra model giọng nói và thông tin xác thực trong /config hoặc /personal config. Persona đã chọn cần một giọng tương thích.",
       playback_failed: `Mình không thể phát âm thanh trong kênh thoại này. Hãy kiểm tra quyền nói của mình tại đây rồi thử lại.`,
-      speech_failed: `Mình không thể đọc câu trả lời. Hãy kiểm tra nhà cung cấp giọng nói và giọng của persona chính.`,
+      speech_failed:
+        "Mình không thể đọc câu trả lời. Hãy kiểm tra nhà cung cấp giọng nói và giọng của persona đã chọn.",
       speech_quota:
         "Nhà cung cấp giọng nói đã chạm hạn mức, giới hạn tần suất hoặc giới hạn chi tiêu. Hãy thử lại khi có thể dùng dịch vụ.",
     },

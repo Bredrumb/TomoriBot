@@ -9,8 +9,8 @@ export default {
       description: `管理你的個人供應商憑證、端點與模型目錄。`,
     },
     nuke: {
-      description: `清除 TomoriBot 在每個伺服器儲存的、關於你的一切。`,
-      confirmation_description: `確認你要永久清除自己的個人資料。這個動作無法復原。`,
+      description: `清除你在所有伺服器的個人資料和私訊設定（含人格、記憶、文件、提示詞與金鑰）。`,
+      confirmation_description: `確定要清除你的個人資料和私訊設定嗎？這個動作無法復原。清除後要重新執行/setup才能再用私訊聊天。`,
       confirmation_choice_yes: `是，清除我的資料`,
       confirmation_choice_no: `否，取消`,
       cancelled_title: `已取消清除`,
@@ -19,6 +19,8 @@ export default {
       no_data_description: `TomoriBot 沒有儲存任何關於你的紀錄。`,
       success_title: `個人資料已清除`,
       success_description: `已在每個伺服器清除：個人記憶、你的個人化設定與稱呼偏好、聚光燈、你儲存的供應商金鑰、個人端點與已註冊的模型、你的使用統計，以及你建立或為你設定的 **{reminders_deleted}** 個提醒。
+
+如果你曾在私訊中設定TomoriBot，我也清除了那裡的所有設定，包括人格、記憶、文件、提示詞和已儲存的金鑰。若要再用私訊聊天，請重新執行\`/setup\`。
 
 你透過 \`/reward\` 與 \`/punish\` 貢獻的人格制約也一併移除，因此受影響的人格在那些伺服器裡，對所有人的行為可能都不一樣了。
 

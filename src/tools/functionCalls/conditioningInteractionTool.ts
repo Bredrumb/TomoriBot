@@ -1,6 +1,8 @@
 import { MessageFlags, PermissionFlagsBits, escapeMarkdown } from "discord.js";
 import { z } from "zod";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
+import { allowsInteractionImage } from "@/tools/availability";
+import { illustrateInteraction, type InteractionIllustration } from "@/utils/conditioning/conditioningImage";
 import { tomoriChat, suppressNextSelfReply } from "@/events/messageCreate/tomoriChat";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
@@ -12,10 +14,11 @@ import {
   normalizeConditioningReason,
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
-import { buildConditioningInteractionEmbed } from "@/utils/conditioning/conditioningEmbed";
+import { buildConditioningInteractionPost, recordTextOnlyInteraction } from "@/utils/conditioning/conditioningEmbed";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
+import { recordGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { resolveIdentityTarget, resolveTriggererDiscordId } from "@/utils/discord/targetResolver";
-import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import { isPersonaAllowedForTrigger, canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { buildConditioningInteractionEvent } from "@/utils/conditioning/conditioningInteractionContext";
 import { log } from "@/utils/misc/logger";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
@@ -56,7 +59,12 @@ export class ConditioningInteractionTool extends BaseTool {
         description:
           "Exact persona nickname or user name in this server. Use persona: or user: when the identity type is known. Ask if ambiguous.",
       },
-      action: { type: "string", enum: actionKeys, description: "Gesture to perform." },
+      action: {
+        type: "string",
+        enum: actionKeys,
+        description:
+          "Gesture to perform. Jail and pardon are pretend gestures here. Only server managers can change who can speak.",
+      },
       reason: {
         type: "string",
         description: `What prompted the gesture, phrased after 'because'. Including this saves conditioning for a persona target. Maximum ${CONDITIONING_REASON_MAX_LENGTH} characters.`,
@@ -98,7 +106,7 @@ export class ConditioningInteractionTool extends BaseTool {
       const actor = personas.find(
         (persona) => persona.persona_id === (context.activePersonaId ?? context.tomoriState.persona_id),
       );
-      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id) {
+      if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id || !canPersonaSpeak(actor)) {
         return { success: false, error: "This interaction is unavailable for you right now." };
       }
       const spriteSelection = await resolveToolSpriteSelection(args, context, actor.persona_id);
@@ -125,7 +133,7 @@ export class ConditioningInteractionTool extends BaseTool {
       ) {
         return { success: false, error: "Missing permission to post an embed in this channel." };
       }
-      const invokerId = resolveTriggererDiscordId(context);
+      const invokerId = context.borrowsTriggerMessage ? undefined : resolveTriggererDiscordId(context);
       const invoker = invokerId ? await context.channel.guild.members.fetch(invokerId).catch(() => null) : null;
       if (resolution.targetType === "persona") {
         if (resolution.persona.persona_id === actor.persona_id) {
@@ -141,7 +149,9 @@ export class ConditioningInteractionTool extends BaseTool {
           invoker?.roles.cache.map((role) => role.id),
           parentId,
         );
-        const userId = context.internalUserId ?? context.streamContext?.triggererUserId;
+        const userId =
+          context.internalUserId ??
+          (context.borrowsTriggerMessage ? undefined : context.streamContext?.triggererUserId);
         const spotlight = userId
           ? await getCachedPersonalSpotlightStatus(actor.server_id, userId, parentId ?? context.channel.id)
           : null;
@@ -179,30 +189,44 @@ export class ConditioningInteractionTool extends BaseTool {
         resolution.targetType === "user" && /^\d{17,20}$/u.test(resolution.targetId)
           ? `<@${resolution.targetId}>`
           : undefined;
-      const embed = buildConditioningInteractionEmbed({
-        locale: context.locale,
-        type,
-        actionKey: action,
-        actorLabel: escapeMarkdown(actor.persona_nickname),
-        targetName: resolution.displayLabel,
-        targetMention,
-        reasonText: reason,
-        extraContext: { food_text: action === "feed" ? ` \`${food}\`` : "" },
-        footerKey:
-          resolution.targetType === "persona"
-            ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
-            : "commands.conditioning.shared.user_footer",
-      });
+      let illustration: InteractionIllustration | undefined;
+      if (allowsInteractionImage(context)) {
+        illustration = permissions.has(PermissionFlagsBits.AttachFiles)
+          ? await illustrateInteraction(context, {
+              actor,
+              target: resolution.targetType === "persona" ? resolution.persona : resolution.targetId,
+              action,
+              food,
+            })
+          : { error: { descriptionKey: "commands.conditioning.shared.image_attach_permission" } };
+      }
       if (cancelled())
         return {
           success: conditioningSaved,
           message: "Interaction cancelled before delivery.",
           data: { conditioningSaved },
         };
+      const post = buildConditioningInteractionPost(
+        {
+          locale: context.locale,
+          type,
+          actionKey: action,
+          actorLabel: escapeMarkdown(actor.persona_nickname),
+          targetName: resolution.displayLabel,
+          targetMention,
+          reasonText: reason,
+          extraContext: { food_text: action === "feed" ? ` \`${food}\`` : "" },
+          footerKey:
+            resolution.targetType === "persona"
+              ? CONDITIONING_FOOTER_LOCALE_KEYS[type]
+              : "commands.conditioning.shared.user_footer",
+        },
+        illustration,
+      );
       suppressNextSelfReply(context.channel.id);
       const outcome = await sendPersonaPost(
         { ...buildToolPersonaPostContext(context, actor), appearance: spriteSelection.appearance },
-        { embeds: [embed], flags: MessageFlags.SuppressNotifications },
+        { ...post, flags: MessageFlags.SuppressNotifications },
       );
       if (outcome.status !== "sent") {
         log.warn("Conditioning interaction was not delivered", outcome.error, {
@@ -231,14 +255,21 @@ export class ConditioningInteractionTool extends BaseTool {
       }
       const message = outcome.message;
       responseDelivered = true;
-      if (resolution.targetType === "persona" && !cancelled()) {
+      if (illustration?.image) await recordGeneratedImage(context, message.id, illustration.image, reason);
+      else await recordTextOnlyInteraction(message.id, reason, illustration?.error);
+      if (resolution.targetType === "persona" && canPersonaSpeak(resolution.persona) && !cancelled()) {
         await tomoriChat({
           client: context.client,
           message,
           isFromQueue: false,
           isManuallyTriggered: true,
           selectedPersonaId: resolution.persona.persona_id,
-          conditioningInteraction: { actorType: "persona", type, action },
+          conditioningInteraction: {
+            actorType: "persona",
+            type,
+            action,
+            textOnly: !!context.conditioningInteraction || !!illustration?.image,
+          },
           isPersonaJob: true,
           textQuotaSource: "system",
           manualTriggerInvoker:
@@ -248,6 +279,7 @@ export class ConditioningInteractionTool extends BaseTool {
           borrowsTriggerMessage: !invoker || invoker.user.bot,
           injectedContextItems: [
             buildConditioningInteractionEvent({
+              locale: context.locale,
               actorName: actor.persona_nickname,
               targetName: resolution.displayLabel,
               action,
@@ -262,7 +294,12 @@ export class ConditioningInteractionTool extends BaseTool {
         success: true,
         responseDelivered: true,
         message: `The ${action} interaction was delivered to ${resolution.displayLabel}. Continue without repeating the gesture.`,
-        data: { action, target: resolution.displayLabel, message_id: message.id },
+        data: {
+          action,
+          target: resolution.displayLabel,
+          message_id: message.id,
+          ...(illustration ? { image_attached: !!illustration?.image, ...illustration?.image?.source } : {}),
+        },
       };
     } catch (error) {
       await log.error("Failed to perform a conditioning interaction", error, {

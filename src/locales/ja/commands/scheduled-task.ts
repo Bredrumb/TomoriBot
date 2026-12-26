@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `スケジュール済みタスクとリマインダーを管理します。`,
     edit: {
+      picker_question: "どのタスクを編集しますか？",
       description: `スケジュール済みタスクまたはリマインダーを編集します。`,
       select_modal_title: `スケジュール済みタスクの編集`,
       select_label: `編集するスケジュール済みタスク`,
@@ -58,6 +59,7 @@ export default {
 **チャンネル：** {target_channel}`,
     },
     remove: {
+      picker_question: "どのタスクを削除しますか？",
       description: `スケジュール済みタスクまたはリマインダーを削除します。`,
       modal_title: `スケジュール済みタスクの削除`,
       select_label: `削除するスケジュール済みタスク`,

@@ -8,6 +8,7 @@ import type { TomoriState } from "@/types/db/schema";
 import { planChatTurns } from "@/utils/chat/turnPlanner";
 import { runPostTurnEffects } from "@/utils/chat/postTurnEffects";
 import * as guards from "@/utils/chat/admissionGuards";
+import * as stateCache from "@/utils/cache/tomoriStateCache";
 import { textQuotaTriggerStates } from "@/utils/chat/textQuotaState";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import path from "node:path";
@@ -120,6 +121,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("subscription capability ownership", () => 
       },
     };
     const spies = [
+      spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(personas),
       spyOn(guards, "validateDirectChatTrigger").mockResolvedValue({
         shouldContinue: true,
         isReplyToBot: false,

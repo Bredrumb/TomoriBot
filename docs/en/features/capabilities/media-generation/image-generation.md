@@ -57,12 +57,32 @@ both of you in the image.
 - `/config` > `Models` > `Image Generation Defaults`: server-wide positive and negative tags.
   Negative tags depend on provider support.
 
+TomoriBot tries to illustrate playful gestures in chat and in `/reward` and `/punish` by default.
+Set `generate_image` to `false` on a command to skip the image, including when a persona returns
+the gesture. Each exchange gets at most one picture. If the first gesture has no picture and
+you left images on, the first reply can add one. A new command starts a new exchange.
+
+- Open `/providers` or `/personal providers` and choose **Change Default Image Model**.
+  **Automatic** uses the most recently enabled model that can draw from text.
+- In `/config` > **Models** > **Image Generation Defaults**, choose **Change Default Style Snippet**.
+  To override it for one gesture, search by name or purpose in `style_snippet`.
+
+These defaults apply only to gestures. Each image generated with the server's key counts
+toward your image quota.
+
+Without appearance tags or a usable reference image, TomoriBot may send your Discord avatar
+to the image provider. Set privacy to `Full` to prevent this.
+
 ## Style snippets
 <!-- anchor: style-snippets -->
 
-Ask for a saved style by name, for example "Draw a quiet station in the Rainy Afternoon style."
-TomoriBot can also pick a style from its description. She uses one snippet per image and adds it
-to the server's positive defaults. This works in chat and in automatic image generation.
+In either mode of `/generate image`, use `style_snippet` to search saved styles by name or purpose.
+Choose one, then describe the scene. With `Write my own prompt`, TomoriBot applies the snippet
+directly to your prompt.
+
+In chat, you can ask "Draw a quiet station in the Rainy Afternoon style." TomoriBot can also pick
+a style from its description in chat or when you leave `style_snippet` blank in automatic mode.
+In both cases she adds the snippet to the server's positive defaults.
 
 Server managers can save up to 24 styles under `/config` > `Models` > `Image Generation Defaults`.
 Anyone on the server can use them. Names keep their capitalization, so `Rainy Afternoon` and

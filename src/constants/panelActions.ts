@@ -2,6 +2,13 @@
 // telemetry cardinality stays bounded.
 
 export const PANEL_ACTIONS = [
+  "overrides.workspace.model.remove",
+  "overrides.workspace.note.remove",
+  "overrides.workspace.prompt.remove",
+  "overrides.workspace.style.remove",
+  "overrides.workspace.auto.remove",
+  "overrides.workspace.cooldown.remove",
+
   "server-config.workspace.response-drafting.set",
   "server-config.workspace.response-review-items.set",
   "server-config.workspace.response-reviewer.set",
@@ -185,6 +192,7 @@ export const PANEL_ACTIONS = [
   "server-config.workspace.randomizer.set",
   "server-config.workspace.image-tags.set",
   "server-config.workspace.image-style.set",
+  "server-config.workspace.image-style-default.set",
   "server-config.workspace.image-style.delete",
   "server-config.workspace.nai-parameters.set",
   "server-config.workspace.system-prompt.set",

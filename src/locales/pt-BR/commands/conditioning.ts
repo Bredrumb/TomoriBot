@@ -3,6 +3,19 @@ export default {
     description: `Gerencie memórias persistentes de condicionamento de recompensa e punição.`,
     shared: {
       target_conflict_description: `Escolha um usuário ou uma persona para esta interação.`,
+      style_requires_image: "Deixe `generate_image` ativado para usar um estilo salvo ou remova `style_snippet`.",
+      reason_button: "Motivo",
+      reason_unavailable: "O motivo desse gesto não está mais disponível.",
+      stand_in_button: "Quem é ESSA figura?",
+      stand_in_description:
+        "Quando um personagem não tem aparência definida, desenho uma figura sem rosto no lugar dele.",
+      user_appearance_hint: "Para mudar como desenho você, abra `/personal config` > **Perfil** > **Aparência**.",
+      persona_appearance_hint:
+        "Para mudar como desenho seu personagem, abra `/config` > **Persona** > **Detalhes de Geração de Imagem**.",
+      image_unavailable: "Não consegui adicionar uma imagem a esta interação.",
+      image_error_button: "Erro na imagem",
+      image_error_expired: "Os detalhes do erro desta imagem não estão mais disponíveis.",
+      image_attach_permission: "Preciso da permissão `Anexar arquivos` para publicar imagens neste canal.",
       sent_title: `Enviado`,
       sent_description: `Publicado neste canal com o seu nome.`,
       user_footer: `{bot} vai se lembrar disso.`,

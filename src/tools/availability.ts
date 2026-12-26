@@ -109,6 +109,22 @@ export function getAvailableToolsForProvider(tools: Iterable<Tool>, provider: st
   return availableTools;
 }
 
+export function allowsInteractionImage({
+  tomoriState,
+  streamContext,
+  borrowsTriggerMessage,
+  conditioningInteraction,
+}: Pick<ToolContext, "tomoriState" | "streamContext" | "borrowsTriggerMessage" | "conditioningInteraction">): boolean {
+  return (
+    tomoriState.config.imagegen_enabled &&
+    !borrowsTriggerMessage &&
+    !conditioningInteraction?.textOnly &&
+    !streamContext?.disableAllTools &&
+    streamContext?.deliveryMode !== "user_impersonation" &&
+    (streamContext?.deliberateToolAllowedNames?.includes("generate_image") ?? true)
+  );
+}
+
 // Placeholder channel/client are passed at declaration time, so isAvailableForContext hooks may read only
 // streamContext and tomoriState.
 export function applyStreamContextAvailability(params: {
@@ -119,12 +135,8 @@ export function applyStreamContextAvailability(params: {
   tomoriState: TomoriState;
 }): Tool[] {
   const { providerLabel, provider, builtInTools, streamContext, tomoriState } = params;
-  if (!streamContext) {
-    return builtInTools;
-  }
-
   const declarationContext: ToolContext = {
-    streamContext,
+    streamContext: streamContext ?? undefined,
     provider,
     channel: {} as BaseGuildTextChannel,
     client: {} as Client,
@@ -132,11 +144,13 @@ export function applyStreamContextAvailability(params: {
     locale: "en-US",
   };
 
-  const filteredTools = builtInTools.flatMap((tool) => {
-    if (tool.isAvailableForContext?.(provider, declarationContext) === false) return [];
-    const variant = applyToolActionAvailability(tool, tomoriState.config, streamContext);
-    return variant ? [variant] : [];
-  });
+  const filteredTools = !streamContext
+    ? builtInTools
+    : builtInTools.flatMap((tool) => {
+        if (tool.isAvailableForContext?.(provider, declarationContext) === false) return [];
+        const variant = applyToolActionAvailability(tool, tomoriState.config, streamContext);
+        return variant ? [variant] : [];
+      });
 
   if (filteredTools.length !== builtInTools.length) {
     log.info(
@@ -145,6 +159,7 @@ export function applyStreamContextAvailability(params: {
   }
 
   const roster =
+    streamContext &&
     streamContext.deliveryMode !== "user_impersonation" &&
     !streamContext.disableAllTools &&
     streamContext.personaSprites?.personaId === tomoriState.persona_id

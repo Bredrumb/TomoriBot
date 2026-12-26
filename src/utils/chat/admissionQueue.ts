@@ -5,7 +5,7 @@ import { ContextItemTag } from "@/types/misc/context";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
-import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
+import { isManagedWebhookMessage, isUserImpersonationWebhook } from "@/utils/chat/webhookIdentity";
 import { ColorCode, log } from "@/utils/misc/logger";
 import {
   determineMatchingPersonas,
@@ -39,6 +39,7 @@ import type { MessageProxyMessageRecord } from "@/utils/messageProxy/proxyExpect
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
 import { MEDIA_GENERATION_TOOL_NAMES } from "@/utils/tools/deliberateToolMode";
 import { getMatchLimit } from "@/utils/chat/personaQueue";
+import { isVoicePersona } from "@/utils/voice/voiceRoom";
 import { isVoiceCallParticipant, type VoiceSession, type VoiceTextSource } from "@/utils/voice/voiceSession";
 
 type RateLimitedChannel = Parameters<typeof enforceGlobalRateLimit>[0]["channel"];
@@ -66,17 +67,17 @@ type AdmissionQueueAndTriggerArgs = {
   beforeTextFallback?: () => Promise<NonRunnableChatAdmission | null>;
 };
 
-export function mightTriggerVoicePersona(args: AdmissionQueueAndTriggerArgs): boolean {
-  const main = args.earlyAllPersonas.find((persona) => !persona.is_alter);
+export function mightTriggerVoicePersona(args: AdmissionQueueAndTriggerArgs, session: VoiceSession): boolean {
+  const persona = args.earlyAllPersonas.find((candidate) => isVoicePersona(session, candidate));
   const message = args.messageProxyRecord?.originalMessage ?? args.incoming.message;
   const reference = args.referencedMessage;
   return Boolean(
-    main &&
+    persona &&
       !message.content.startsWith("!") &&
       ((message.client.user && message.mentions.users.has(message.client.user.id)) ||
         isDirectReplyToBot(message, reference) ||
         (reference && isManagedWebhookMessage(reference)) ||
-        main.trigger_words?.some((word) => doesMessageMatchTrigger(message, word))),
+        persona.trigger_words?.some((word) => doesMessageMatchTrigger(message, word))),
   );
 }
 
@@ -289,6 +290,7 @@ async function evaluateLockedChannelAdmission(
   const channelIds = resolveMessageChannelScope(triggerMessage);
   const accessState = await evaluateEarlyAccessState({
     incoming,
+    referencedMessage: args.referencedMessage,
     channelScope,
     tomoriState: earlyTomoriState,
     allPersonas: earlyAllPersonas,
@@ -469,6 +471,7 @@ async function evaluatePreLockReplyGate(
   const isSelfMessage = isSelfTriggerMessage(triggerMessage, earlyAllPersonas);
   const accessState = await evaluateEarlyAccessState({
     incoming,
+    referencedMessage: args.referencedMessage,
     channelScope,
     tomoriState: earlyTomoriState,
     allPersonas: earlyAllPersonas,
@@ -568,8 +571,8 @@ async function handOffExplicitVoiceTrigger(
     access.personalDtm === "on" || (access.personalDtm === "follow" && state.config.deliberate_trigger_mode),
     access.allowedPersonaIds,
   ).slice(0, getMatchLimit(state));
-  const personaId = matched.find((persona) => !persona.is_alter)?.persona_id;
-  if (!personaId || !session.onTurn) return null;
+  if (!session.onTurn || !matched.some((persona) => isVoicePersona(session, persona))) return null;
+  const { personaId } = session;
   const handled = (reason: string): NonRunnableChatAdmission => ({
     incoming,
     disposition: "ignore",
@@ -712,6 +715,7 @@ async function noticeMentionInLogChannel(
 
 async function evaluateEarlyAccessState(args: {
   incoming: ChatIncoming;
+  referencedMessage: Message | null;
   channelScope: {
     guild: Guild | null;
     serverDiscId: string;
@@ -742,6 +746,7 @@ async function evaluateEarlyAccessState(args: {
   const accessState = await evaluateChatAccess({
     isDMChannel: args.channelScope.isDMChannel,
     isManuallyTriggered: args.incoming.isManuallyTriggered,
+    isUserImpersonation: args.incoming.isUserImpersonation || isUserImpersonationWebhook(args.referencedMessage),
     isSelfMessage: args.isSelfMessage,
     isAutochatOverride: isAutochatOverrideChannel(args.tomoriState.config, args.channelIds.effectiveChannelId),
     guildDiscId: args.channelScope.serverDiscId,

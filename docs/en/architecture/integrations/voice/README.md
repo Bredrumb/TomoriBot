@@ -7,8 +7,20 @@ aiGenerated: true
 ---
 
 TomoriBot uses shared speech-to-text (STT) and text-to-speech (TTS) dispatchers for live voice
-calls, audio attachments, and native Discord voice messages. Default and Minimal calls use the main persona
-and feed captured speech through normal chat generation before playing audio in the room.
+calls, audio attachments, and native Discord voice messages. Default and Minimal calls feed captured
+speech through normal chat generation before playing audio in the room.
+
+All three call modes use one persona per session. On a new call, `/voice join` defaults to the main
+persona. The optional `persona` picker checks trigger access in the destination voice channel.
+Autocomplete tags the persona ID so a typed number can still match a nickname.
+A typed name must match exactly one persona. The bot account
+keeps the main persona's name and avatar in Discord's voice roster.
+
+`VoiceSession` keeps the selected persona ID and memory lineage across moves, reconnects and
+`/voice refresh`. Room activation checks that identity again after the connection is ready.
+If the persona disappears, goes to jail or changes lineage, the call ends and post-call
+extraction skips the old transcript. A temporary roster lookup failure skips the pending turn
+and keeps an established call open. Changing personas requires a new call.
 
 ## Architecture and endpoints
 
@@ -102,7 +114,7 @@ owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns
 
 ## Gemini Live calls
 
-`/voice join mode:live` opens a Gemini Developer API session for the main persona and one speaker.
+`/voice join mode:live` opens a Gemini Developer API session for the selected persona and one speaker.
 Gemini handles the conversation and returns audio directly. An enabled personal Google text key
 takes priority. The server key is eligible when both the server and the caller allow server billing.
 The private join confirmation shows which key pays before the bot sends microphone audio to Gemini.
@@ -161,7 +173,7 @@ text breakdowns when available. The room posts the report on teardown after a su
 
 The command dispatcher acknowledges `/voice join` privately before command loading and database
 checks. Voice joins, moves and turns enforce Trigger Access even when Always Reply is on.
-For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
+For Default and Minimal calls, the join handler validates the caller, selected persona, room permissions and eligible routes
 before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
 probe, which uses normal provider accounting. On a fresh join with a human in the destination, the text probe uses the persona's
 sample dialogues to write a greeting for the room. The prompt identifies the member
@@ -200,7 +212,7 @@ checks as a person. Its arrival can open the conversation with its own greeting.
 listener for restricted channel history. Only human listeners keep the empty-room timer from starting.
 Membership changes add no user dialogue or caption. The last person's departure triggers no reply.
 If Discord restores an unavailable guild, the bot rebuilds the room roster from the new voice states.
-Turns reuse the room's privacy decisions and the cached main persona. History from speakers who
+Turns reuse the room's privacy decisions and the cached persona settings. History from speakers who
 have left uses their current privacy settings.
 
 Changing a privacy level requires leaving the call first. On split-shard deployments the settings
@@ -215,14 +227,15 @@ ineligible native move or removal from the voice channel ends the call. A setup 
 a slash move leaves the active call in place. If the destination fails after warm-up, the bot
 attempts to return to the original room. The restored call keeps its history and diagnostics.
 
-Chat admission offers an explicit trigger for the main persona to the active voice session when the
+Chat admission offers an explicit trigger for the call's persona to the active voice session when the
 sender is in its room and can hear it. It does this before taking the source channel's generation
 lock, including when the source is the voice channel's own chat. The latest waiting typed turn uses
 the call's pending slot. A spoken reply or a successful hangup handles the message in the call.
 Otherwise, admission continues through the normal text path. The room's transcript setting governs
 the written reply, and the speaker's original message takes the place of a speaker caption.
+Direct bot mentions still target the main persona. Other matching personas can reply in text.
 
-An eligible text turn exposes `relay_to_vc(channel, text)` with the current public room's name and ID.
+Only eligible text turns for the call's persona expose `relay_to_vc(channel, text)` with the current public room's name and ID.
 The voice runner waits for a gap and gives the model the request, the sender's Discord display name
 and the public source channel name alongside recent call history and the names of current listeners. The call generates a spoken reply
 with tools disabled. Server text and speech routes keep the conversation off the outside sender's
@@ -234,7 +247,7 @@ reply target when the target's author passes privacy and blacklist checks. Media
 model and history limits in minimal mode too. The spoken prompt names the source channel and the
 voice room. In Default mode it quotes text from up to ten posts before the trigger when the bot,
 sender and call audience can read the history. Minimal skips that history fetch. The excerpt follows channel blocklist, author privacy, and refresh
-rules and stays out of call history. In other channels, the main persona's text prompt records the ongoing call and
+rules and stays out of call history. In other channels, the selected persona's text prompt records the ongoing call and
 omits the room and participants when the room is private.
 
 `stat_counters` records `voice_turn` by call mode. Default and Minimal keep the usual text stats
@@ -405,7 +418,7 @@ before accepting audio again. Recovery preserves the empty-room deadline.
 
 Default and Minimal calls allow spontaneous topics unless the caller sets `nudges:false`.
 The room's silence timer restarts on usable speech (including laughs and sighs), admitted typed
-input and playback. The room reads the main persona's [talkativeness](/architecture/subsystems/natural-nudges/)
+input and playback. The room reads the selected persona's [talkativeness](/architecture/subsystems/natural-nudges/)
 at activation for timing and checks it again at expiry before generation. Each lull allows one
 attempt until a human speaks or types again. A request for quiet requires a direct address.
 
@@ -422,7 +435,7 @@ caption. A heard reply enters channel short-term memory and opens the group foll
 to all human listeners.
 
 `voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
-fallback, and the main persona's model selection. The cached persona configuration supplies
+fallback, and the selected persona's model selection. The cached persona configuration supplies
 the server's voice overrides and speaker window. Transcription and synthesis share one speaker
 policy read during route preparation. Dispatch checks permission to spend on the chosen route.
 The runner checks the current speaker again before external work.
@@ -458,7 +471,7 @@ room disclosure checks as written replies. If the room cannot receive the notice
 thought log may receive it under its usual channel privacy rules.
 Eligible moves preserve the call history. Leaving the channel or restarting the process ends the session.
 
-Each speaker's first eligible turn checks for a reunion with the main persona. Once the speaker
+Each speaker's first eligible turn checks for a reunion with the selected persona. Once the speaker
 hears part of a reply, later turns in the same call skip the lookup, including after a room move.
 Heard replies still update the speaker's last interaction. A fresh call checks again.
 

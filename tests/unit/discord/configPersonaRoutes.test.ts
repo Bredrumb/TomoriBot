@@ -2,6 +2,7 @@ import { type HumanizerSettings, humanizerSettingsFromDegree } from "@/constants
 import { computePersonaNudgeFingerprint, computePersonaNudgeListFingerprint } from "@/modules/natural-nudges/db/types";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { randomBytes } from "node:crypto";
+import JSZip from "jszip";
 import sharp from "sharp";
 import { readSpriteArchive } from "@/utils/persona/spriteArchive";
 import { AttachmentBuilder, MessageFlags, type APIAttachment, type Client } from "discord.js";
@@ -25,6 +26,7 @@ import * as modalModule from "@/utils/discord/ui/modals";
 import * as embedModule from "@/utils/discord/ui/embeds";
 import * as avatarStorage from "@/utils/storage/avatarStorage";
 import * as imageProcessor from "@/utils/image/imageProcessor";
+import { PERSONA_LIMITS } from "@/utils/security/rateLimiter";
 import * as safeDownloadModule from "@/utils/security/safeDownload";
 import {
   CONFIG_ROUTE_CODECS,
@@ -742,6 +744,14 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
   [
     "config:v2:img-style-save:en-US:2:abcd1234:nonce1234567",
     { action: "image-style-submit", locale: "en-US", index: 2, fp: "abcd1234", nonce: "nonce1234567" },
+  ],
+  [
+    "config:v2:img-style-default:en-US:abcd1234",
+    { action: "image-style-default-open", locale: "en-US", fp: "abcd1234" },
+  ],
+  [
+    "config:v2:img-style-default-sub:en-US:abcd1234:nonce1234567",
+    { action: "image-style-default-submit", locale: "en-US", fp: "abcd1234", nonce: "nonce1234567" },
   ],
   ["config:v2:img-style-delete:en-US", { action: "image-style-delete", locale: "en-US" }],
   ["config:v2:img-style-pick:en-US:abcd1234", { action: "image-style-delete-select", locale: "en-US", fp: "abcd1234" }],
@@ -4708,6 +4718,33 @@ describe("config Persona Sprites routes", () => {
     materializeSpy.mockRestore();
     uploadSpy.mockRestore();
     upsertSpy.mockRestore();
+    downloadSpy.mockRestore();
+  });
+
+  it("refuses a small sprite archive that expands far past the upload limit", async () => {
+    const names = Array.from({ length: 6 }, (_, index) => `mood${index}`);
+    const sprites = names.map((name) => ({ sprite_name: name, sprite_key: name, file: `${name}.png` }));
+    const zip = new JSZip();
+    zip.file("manifest.json", JSON.stringify({ export_type: "persona_sprites", version: 1, sprites }));
+    for (const name of names) zip.file(`${name}.png`, Buffer.alloc(PERSONA_LIMITS.MAX_AVATAR_SIZE_MB * 1024 * 1024));
+    const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    const downloadSpy = spyOn(safeDownloadModule, "safeDownload").mockResolvedValue({ success: true, buffer });
+
+    const imported = await configSpriteOperations.importSprites({
+      persona: makePersona({ persona_id: 99 }),
+      serverDiscId: "guild-1",
+      quotaKey: "user-import-expansion",
+      attachment: {
+        id: "a1",
+        filename: "aphel-sprites.zip",
+        size: buffer.byteLength,
+        url: "https://cdn.example.invalid/aphel-sprites.zip",
+        proxy_url: "https://cdn.example.invalid/aphel-sprites.zip",
+        content_type: "application/zip",
+      },
+    });
+
+    expect(imported).toEqual({ status: "invalid-archive", reason: "total_too_large" });
     downloadSpy.mockRestore();
   });
 

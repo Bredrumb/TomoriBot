@@ -9,8 +9,9 @@ export default {
       description: `Quản lý thông tin xác thực, endpoint và danh mục model cá nhân.`,
     },
     nuke: {
-      description: `Xóa mọi thứ TomoriBot lưu trữ về bạn trên mọi máy chủ.`,
-      confirmation_description: `Xác nhận bạn muốn xóa vĩnh viễn dữ liệu cá nhân. Thao tác này không thể hoàn tác.`,
+      description: "Xóa dữ liệu của bạn trên mọi máy chủ và thiết lập DM (persona, bộ nhớ, tài liệu, prompt, khóa).",
+      confirmation_description:
+        "Xác nhận xóa dữ liệu và thiết lập DM. Không thể hoàn tác. Cần dùng /setup để chat lại trong DM.",
       confirmation_choice_yes: `Có, xóa dữ liệu cá nhân`,
       confirmation_choice_no: `Không, hủy bỏ`,
       cancelled_title: `Đã hủy xóa dữ liệu`,
@@ -19,6 +20,8 @@ export default {
       no_data_description: `TomoriBot không có bản ghi nào được lưu trữ về bạn.`,
       success_title: `Đã xóa dữ liệu cá nhân`,
       success_description: `Đã xóa trên mọi máy chủ: bộ nhớ cá nhân, cài đặt cá nhân hóa và tùy chọn gọi tên, spotlight, khóa nhà cung cấp đã lưu, endpoint cá nhân và model đã đăng ký, thống kê sử dụng, cùng **{reminders_deleted}** lời nhắc bạn đã tạo hoặc được đặt cho bạn.
+
+Nếu bạn từng thiết lập TomoriBot trong DM, mình cũng đã xóa toàn bộ thiết lập đó, gồm persona, bộ nhớ, tài liệu, prompt và khóa đã lưu. Hãy chạy \`/setup\` để trò chuyện lại trong DM.
 
 Dữ liệu định hình persona bạn đã đóng góp qua \`/reward\` và \`/punish\` cũng đã bị xóa, vì vậy các persona bị ảnh hưởng có thể cư xử khác đi đối với mọi người trong những máy chủ đó.
 

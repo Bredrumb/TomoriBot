@@ -6,7 +6,7 @@ sidebar:
 aiGenerated: true
 ---
 
-TomoriBot可以加入服务器的语音频道，听大家说话，再以主人格的身份开口回答。通话需要三个模型，分别负责转写语音、撰写回复和念出回复。每个模型都可以用托管服务，也可以在你自己的电脑上运行。
+TomoriBot可以加入服务器的语音频道，听大家说话，再以主人格或副人格的身份开口回答。默认和精简模式的通话需要三个模型，分别负责转写语音、撰写回复和念出回复。每个模型都可以用托管服务，也可以在你自己的电脑上运行。
 
 ## 实际通话演示
 <!-- anchor: live-demo -->
@@ -28,7 +28,7 @@ TomoriBot可以加入服务器的语音频道，听大家说话，再以主人�
 
 1. 在`/providers`中添加你要使用的密钥或端点。
 2. 在`/config` > `模型` > `切换模型`中选择回复模型、支持你的语言的`语音识别`模型，以及`TTS（语音设计）`或`TTS（声音克隆）`模型。
-3. 在`/config` > `人格` > `语音`中选择主人格，并保存语音模型支持的一种声音来源，可以是文字描述、参考样本或有名称的声音。
+3. 在`/config` > `人格` > `语音`中，给每个要通话的人格保存一种声音。根据语音模型的支持情况，你可以用文字描述、提供参考样本或按名称指定声音。
 4. 在`/config` > `插件` > `可用工具`中勾选`语音消息和语音聊天`。
 5. 在语音频道中授予bot`查看频道`、`连接`、`讲话`和`发送消息`权限。要在频道里显示转写文本，请再授予`管理 webhook`权限。
 
@@ -92,4 +92,4 @@ Google、OpenRouter、ElevenLabs和Vertex AI提供托管语音模型。想了解
 ## 开始第一次通话
 <!-- anchor: start-your-first-call -->
 
-加入语音频道并运行`/voice join`。TomoriBot会预热三个模型。她准备好以后，你会收到一条只有你能看到的回复。接下来请参阅[在通话中聊天](/features/capabilities/voice-chat/talking-in-a-call/)。如果她没有回答，请参阅[故障排查](/features/capabilities/voice-chat/troubleshooting/)。
+加入语音频道并运行`/voice join`。想和副人格通话，请从`persona`列表中选择她。TomoriBot会预热三个模型。她准备好以后，你会收到一条只有你能看到的回复。接下来请参阅[在通话中聊天](/features/capabilities/voice-chat/talking-in-a-call/)。如果她没有回答，请参阅[故障排查](/features/capabilities/voice-chat/troubleshooting/)。

@@ -3,6 +3,20 @@ export default {
     description: `ご褒美・おしおきの条件付け記憶を管理します。`,
     shared: {
       target_conflict_description: `ユーザーかペルソナのどちらか一方を選んでください。`,
+      style_requires_image:
+        "保存済みのスタイルを使うには`generate_image`をオンのままにしてください。画像を生成しない場合は`style_snippet`を外してください。",
+      reason_button: "理由",
+      reason_unavailable: "このやり取りの理由はもう確認できません。",
+      stand_in_button: "この人、誰？",
+      stand_in_description: "外見が設定されていないキャラクターは、顔のない人物として描きます。",
+      user_appearance_hint:
+        "あなたの描かれ方を変えるには、`/personal config` > **プロフィール** > **外見**を開いてください。",
+      persona_appearance_hint:
+        "キャラクターの描かれ方を変えるには、`/config` > **ペルソナ** > **画像生成の詳細**を開いてください。",
+      image_unavailable: "このやり取りに画像を追加できませんでした。",
+      image_error_button: "画像エラー",
+      image_error_expired: "この画像エラーの詳細はもう確認できません。",
+      image_attach_permission: "このチャンネルに画像を投稿するには、私に`ファイルを添付`権限が必要です。",
       sent_title: `送信完了`,
       sent_description: `このチャンネルにあなたのアカウント名で投稿しました。`,
       user_footer: `{bot}はこのことを覚えているでしょう。`,

@@ -2484,6 +2484,6 @@ export async function executeModerationCommand(
   requestedPage: string | null,
   buildPanel: typeof buildInitialModerationPanel = buildInitialModerationPanel,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   await deliverGuardedPanel(interaction, await buildPanel(interaction, locale, undefined, requestedPage), { locale });
 }

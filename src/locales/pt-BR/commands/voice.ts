@@ -34,6 +34,11 @@ export default {
       live_notice_server: "O Gemini Live está usando a chave do Google do servidor.",
       minimal_option: `Mínimo (mais rápido, mas sem ferramentas)`,
       channel_description: `Canal de voz para a chamada (por padrão, seu canal atual)`,
+      persona_description: "Escolha quem vai falar nesta chamada (por padrão, a persona principal)",
+      invalid_persona: "Escolha uma das personas sugeridas em `/voice join` ou digite o nome completo da persona.",
+      persona_change: "Encerre a chamada com `/voice leave` antes de escolher outra persona.",
+      alter_joined:
+        "Estou falando como **{persona}** em {room}. O Discord mostra o nome e o avatar da persona principal no canal de voz.",
       diagnostics_description: `Publique um relatório de latência de voz quando o bot sair do canal`,
       stay_description: `Permaneça na chamada quando todos saírem (Padrão ou Mínimo)`,
       nudges_description: "Deixe-me puxar assunto nas pausas (ativo por padrão nos modos Padrão e Mínimo)",
@@ -57,6 +62,7 @@ export default {
       caller_privacy:
         "Seu nível de privacidade é Completo. Para usar o chat de voz, escolha Parcial ou Nenhum em `/personal config` > Privacidade.",
       persona_missing: `Configure a persona principal em /config.`,
+      persona_jailed: "Esta persona está na cadeia. Escolha outra ou espere até que ela saia.",
       permission_disabled: `Peça à administração para ativar Mensagens e Chat de Voz em /config > Plugins > Ferramentas Disponíveis.`,
       room_restricted:
         "Não consigo entrar neste canal de voz. Peça a um administrador do servidor para verificar seu acesso.",
@@ -69,11 +75,11 @@ export default {
       channel_and_role_restricted:
         "Peça a um administrador para permitir este canal de voz e um dos seus cargos em `/config` > Comportamento > Acesso aos Gatilhos.",
       persona_restricted:
-        "Peça a um administrador para adicionar este canal de voz à lista da persona principal em `/config` > Comportamento > Acesso aos Gatilhos > Personas.",
+        "Peça a um administrador para adicionar este canal de voz à lista da persona selecionada em `/config` > Comportamento > Acesso aos Gatilhos > Personas.",
       caller_blacklisted:
         "Você está na lista negra do servidor. Peça a um administrador para conferir seu registro em `/moderation` > Lista Negra de Usuários > Lista Negra do Servidor.",
       persona_blocked:
-        "Um silenciamento ou bloqueio impede que você ligue para a persona principal. Peça a um administrador para verificar `/moderation` > Lista Negra de Usuários > Bloqueios de Usuário de Persona.",
+        "Um silenciamento ou bloqueio impede que você ligue para esta persona. Peça a um administrador para verificar `/moderation` > Lista Negra de Usuários > Bloqueios de Usuário de Persona.",
       text_model: `Selecione um modelo de resposta em /config > Modelos > Trocar Modelos ou /personal config > Modelos. Confira a substituição em /config > Persona > Substituições.`,
       text_key: `Adicione credenciais do modelo de resposta em /providers ou /personal providers. Use seu próprio provedor se necessário.`,
       stt_model: `Selecione um modelo de fala para texto em /config > Modelos > Trocar Modelos ou /personal config > Modelos.`,
@@ -81,7 +87,7 @@ export default {
       speech_model: `Selecione um modelo de criação ou clonagem de voz em /config > Modelos > Trocar Modelos ou /personal config > Modelos.`,
       speech_key: `Adicione credenciais do modelo de fala em /providers ou /personal providers.`,
       speech_voice:
-        "Em `/config` > Persona > Voz, salve uma voz compatível para a persona principal usando uma descrição de voz, uma amostra de referência ou o nome da voz.",
+        "Em `/config` > Persona > Voz, salve uma voz compatível para esta persona usando uma descrição de voz, uma amostra de referência ou o nome da voz.",
       speech_reference_transcript: `O Fish S2 Pro local precisa de uma amostra com Transcrição de Referência. Envie-a em /config > Modelos > Parâmetros TTS e Vozes e atribua-a em /config > Persona > Voz.`,
       text_endpoint: `Confira se consigo acessar o endpoint de resposta em /providers ou /personal providers.`,
       stt_endpoint: `Confira se consigo acessar o endpoint de fala para texto em /providers.`,
@@ -213,7 +219,7 @@ export default {
         cancelled: `Entrega cancelada`,
         timeout: `Entrega demorou demais`,
         room_unavailable: `Chamada indisponível`,
-        persona_changed: `Persona principal mudou`,
+        persona_changed: `A persona da chamada mudou`,
         room_empty: `Ninguém podia ouvir o lembrete`,
         recipient_left: `Destinatário saiu do canal`,
         recipient_deafened: `Destinatário estava ensurdecido`,
@@ -310,9 +316,9 @@ export default {
       text_failed: `Não consegui gerar uma resposta. Tente novamente ou confira o provedor de respostas.`,
       text_quota:
         "O provedor de respostas atingiu uma cota, um limite de requisições ou um limite de gastos. Tente novamente quando estiver disponível.",
-      speech_setup: `Confira o modelo de fala e suas credenciais em /config ou /personal config. A persona principal precisa de uma voz compatível em /config.`,
+      speech_setup: `Confira o modelo de fala e suas credenciais em /config ou /personal config. A persona selecionada precisa de uma voz compatível.`,
       playback_failed: `Não consegui reproduzir o áudio neste canal de voz. Confira se tenho permissão para falar aqui e tente novamente.`,
-      speech_failed: `Não consegui falar a resposta. Confira o provedor de fala e a voz da persona principal.`,
+      speech_failed: `Não consegui falar a resposta. Confira o provedor de fala e a voz da persona selecionada.`,
       speech_quota:
         "O provedor de fala atingiu uma cota, um limite de requisições ou um limite de gastos. Tente novamente quando estiver disponível.",
     },

@@ -11,6 +11,7 @@ export default {
     panel_notice: {
       outdated_heading: `Painel desatualizado`,
       unavailable_heading: `Indisponível`,
+      modal_timeout_detail: "Não consegui carregar o formulário a tempo. Tente novamente.",
       empty_heading: `Nada aqui`,
       no_changes_heading: `Sem alterações`,
       limit_heading: `Limite atingido`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `Mais {count} caracteres ocultos. Pressione {action} para ver o restante.`,
     },
     pagination: {
+      range: "{first}-{last}",
       page_info: `Página {current} de {total}`,
       previous: `← Anterior`,
       next: `Próximo →`,
@@ -193,6 +195,11 @@ Repetição: {repeat_text}`,
     expand_task_button: `Mostrar Tarefa Completa`,
     expand_task_title: `Conteúdo Completo da Tarefa`,
     reminder_triggered_title: `🟡 Lembrete Acionado (Falha na Entrega)`,
+    reminder_jail_title: "Lembrete",
+    reminder_jail_description:
+      "Como a persona que criou este lembrete está na cadeia, estou enviando-o automaticamente.",
+    task_jail_title: "Tarefa ignorada",
+    task_jail_description: "A persona com quem você agendou esta tarefa está na cadeia e não pôde executá-la.",
     task_triggered_title: `🟡 Tarefa Acionada (Falha na Entrega)`,
     triggered_description: `**ID do item agendado:** \`{reminder_id}\`\n**Conteúdo original:**`,
     triggered_footer_one_time: `A geração falhou repetidas vezes, então o conteúdo agendado é mostrado inalterado. Este agendamento de vez única está concluído e foi removido.`,

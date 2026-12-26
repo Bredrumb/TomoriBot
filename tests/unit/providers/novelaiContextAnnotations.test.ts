@@ -170,6 +170,7 @@ describe("NovelAI conversation annotations", () => {
 
   it("keeps typed gesture fallback events without tool instructions for every profile", () => {
     const event = buildConditioningInteractionEvent({
+      locale: "en-US",
       actorName: "Bau",
       targetName: "Juno",
       action: "hug",

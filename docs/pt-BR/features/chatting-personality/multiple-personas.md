@@ -24,7 +24,22 @@ A personalidade da TomoriBot fica em uma persona: nome, avatar, traços, jeito d
 - `/persona export` e `/persona import`: faça backup ou compartilhe arquivos pessoais. A importação suporta a adição de um personagem como alter persona com seus próprios gatilhos e avatar de webhook.
 - `/persona remove`: exclua uma alter persona.
 
+### Como transferir uma persona para outro servidor
+
+Para manter o vínculo de uma persona personalizada com suas memórias, execute `/persona export`
+no servidor de origem e importe o novo arquivo da TomoriBot no mesmo bot. Escolha preservar as
+memórias ao importar. Se um cartão antigo não comprovar a identidade da persona, ela começa sem
+memórias em servidores que nunca usaram o cartão.
+
+O arquivo não contém memórias pessoais. Quem o receber pode usá-lo para trazer de volta a mesma
+persona, que pode acessar suas memórias pessoais sobre quem conversa com ela em qualquer um dos
+dois servidores. As memórias do servidor permanecem no servidor de origem.
+
 ## Personas alter
+
+Por padrão, um servidor pode ter até 50 personas, contando a principal e até 49 alters.
+Quem hospeda o bot pode mudar esse limite com `MAX_PERSONAS_PER_SERVER`. Mesmo no limite, você
+pode substituir a persona principal. Para adicionar outro alter, primeiro remova um com `/persona remove`.
 
 As personas alter permitem que vários personagens convivam em um servidor:
 
@@ -38,6 +53,13 @@ As personas alter permitem que vários personagens convivam em um servidor:
 - Adicione alters com `/persona import`, escolhendo a opção de alter, e gerencie-os com `/persona` e `/persona remove`.
 
 Para detalhes sobre o direcionamento das respostas e a identidade dos webhooks, veja a [arquitetura de múltiplas personas](/en/architecture/subsystems/multi-persona/).
+
+### Como escolher quem fala em uma cena
+
+Em `/generate scene`, escolha duas personas diferentes com `persona_1` e `persona_2`. Use
+`persona_3` para incluir uma terceira. Digite um nome para buscar entre as personas que você pode
+usar nesse canal. No formulário, defina o número de rodadas e acrescente as instruções que quiser.
+Em cada rodada, as personas falam na ordem que você escolheu.
 
 ## Moldando a Personalidade
 

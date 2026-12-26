@@ -1,3 +1,4 @@
+import type { DiffusionModelRow, SavedProviderConfigRow, UserSavedProviderConfigRow } from "@/types/db/schema";
 import type { ImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
 import { hasOptApiKey } from "@/utils/security/crypto";
 import type { GenerationModelCapability, GenerationModelSelection } from "@/types/provider/generationModels";
@@ -9,6 +10,7 @@ import { loadProviderModelChoices } from "@/utils/provider/modelCatalog";
 import { getStaticProviderInfo } from "@/utils/provider/providerInfoRegistry";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import {
+  filterSavedProvidersByCapability,
   loadSavedProvidersForCapability,
   loadUserSavedProvidersForCapability,
 } from "@/utils/provider/savedProviderConfig";
@@ -36,9 +38,15 @@ export function generationModelValue(selection: GenerationModelSelection): strin
   return `${selection.source}:${selection.kind}:${selection.modelId}:${selection.provider}`;
 }
 
+export interface LoadedImageCatalog {
+  configs: readonly (SavedProviderConfigRow | UserSavedProviderConfigRow)[];
+  imageRows: ReadonlyMap<string, DiffusionModelRow[]>;
+}
+
 export async function loadScopedGenerationChoices(
   scope: OpenRouterModelScope,
   capability: GenerationModelCapability,
+  catalog?: LoadedImageCatalog,
 ): Promise<GenerationModelChoice[]> {
   const capabilities =
     capability === "speech"
@@ -46,8 +54,9 @@ export async function loadScopedGenerationChoices(
       : [capability === "image-nai" ? ("image" as const) : capability];
   const result: GenerationModelChoice[] = [];
   for (const savedCapability of capabilities) {
-    const providers =
-      scope.kind === "server"
+    const providers = catalog
+      ? await filterSavedProvidersByCapability(catalog.configs, savedCapability, scope)
+      : scope.kind === "server"
         ? await loadSavedProvidersForCapability(scope.ownerId, savedCapability)
         : await loadUserSavedProvidersForCapability(scope.ownerId, savedCapability);
     const providerNames = providers
@@ -77,7 +86,9 @@ export async function loadScopedGenerationChoices(
             : (capability === "image" || capability === "image-nai") && nai
               ? "nai-image"
               : (capability as "text" | "image" | "video");
-      const choices = await loadProviderModelChoices(scope, catalogCapability, provider);
+      const choices = await loadProviderModelChoices(scope, catalogCapability, provider, "en-US", {
+        imageRows: catalog?.imageRows,
+      });
       result.push(
         ...choices.map(
           (model): GenerationModelChoice => ({

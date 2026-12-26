@@ -44,7 +44,7 @@ export async function execute(
   }
 
   try {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const tomoriState = await getCachedTomoriState(guild.id);
     if (!tomoriState) {

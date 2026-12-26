@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **97**.
+Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
 
 ## `/booru`
 
@@ -181,14 +181,6 @@ Kiểm tra và quản lý bộ nhớ máy chủ, tài liệu, lorebook và bộ 
 |---|---|
 | `/memories` | Kiểm tra và quản lý bộ nhớ máy chủ, tài liệu, lorebook và bộ nhớ ngắn hạn. |
 
-## `/model`
-
-Quản lý các model AI mặc định của máy chủ này.
-
-| Lệnh | Tóm tắt |
-|---|---|
-| `/model override remove` | Xóa các tùy chỉnh model cho kênh và persona. |
-
 ## `/moderation`
 
 Quản lý quyền thành viên, danh sách đen và hạn ngạch tạo nội dung.
@@ -232,6 +224,14 @@ Xóa sạch toàn bộ dữ liệu máy chủ. Yêu cầu chạy lại /setup sa
 |---|---|
 | `/nuke` | Xóa sạch toàn bộ dữ liệu máy chủ. Yêu cầu chạy lại /setup sau đó. |
 
+## `/overrides`
+
+Tìm và xóa các tùy chỉnh của kênh và persona trên máy chủ này.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/overrides` | Tìm và xóa các tùy chỉnh của kênh và persona trên máy chủ này. |
+
 ## `/persona`
 
 Quản lý các preset persona
@@ -255,7 +255,7 @@ Quản lý cài đặt cá nhân của bạn
 | `/personal language` | Chọn ngôn ngữ TomoriBot dùng để nói chuyện với bạn. |
 | `/personal memories` | Quản lý bộ nhớ dài hạn cá nhân và ngữ cảnh hội thoại ngắn hạn. |
 | `/personal message-proxy` | Chọn dịch vụ proxy tin nhắn được hỗ trợ cho tài khoản của bạn. |
-| `/personal nuke` | Xóa mọi thứ TomoriBot lưu trữ về bạn trên mọi máy chủ. |
+| `/personal nuke` | Xóa dữ liệu của bạn trên mọi máy chủ và thiết lập DM (persona, bộ nhớ, tài liệu, prompt, khóa). |
 | `/personal providers` | Quản lý thông tin xác thực, endpoint và danh mục model cá nhân. |
 
 ## `/ping`
@@ -282,6 +282,7 @@ Phạt mình bằng các tương tác trêu đùa.
 |---|---|
 | `/punish bite` | Cắn yêu mình một cái nào! |
 | `/punish bonk` | Gõ đầu mình một cái nào! |
+| `/punish jail` | Bắt giam cho vui. Người quản lý máy chủ có thể đặt số giờ persona phải im lặng. |
 | `/punish pinch` | Véo mình một cái nào! |
 | `/punish spank` | Tét đòn nhẹ mình nào! |
 | `/punish squeeze` | Bóp nhẹ mình một cái nào! |
@@ -330,6 +331,7 @@ Thưởng cho mình bằng các tương tác thú vị.
 | `/reward headpat` | Xoa đầu mình nào! |
 | `/reward hug` | Ôm mình một cái nào! |
 | `/reward kiss` | Hôn mình một cái nào! |
+| `/reward pardon` | Giả vờ ân xá cho thành viên. Người quản lý máy chủ có thể thả persona trước hạn. |
 | `/reward tickle` | Cù lét mình nào! |
 
 ## `/roll`

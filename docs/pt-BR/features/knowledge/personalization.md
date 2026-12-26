@@ -2,7 +2,6 @@
 title: "Personalização"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot pode lembrar detalhes pessoais, nomes personalizados e credenciais de provedor de IA que acompanham você em todos os servidores que você compartilha com ela. Você pode gerenciar essas configurações com os comandos `/personal` sem alterar nenhuma configuração compartilhada do servidor.
@@ -53,7 +52,7 @@ Os provedores pessoais permitem que suas próprias solicitações usem suas pró
 
 Dois escopos estão disponíveis:
 
-- **Padrão do servidor**: credenciais e modelos compartilhados configurados em `/providers` e `/model` pelos gerenciadores de servidores. Aplica-se a todos no servidor.
+- **Padrão do servidor**: credenciais e modelos compartilhados configurados em `/providers` e `/config` > `Modelos` pelos gerenciadores de servidores. Aplica-se a todos no servidor.
 - **Substituição pessoal**: credenciais e modelos configurados em `/personal providers` e `/personal config`. Aplica-se apenas às suas solicitações em todos os servidores onde você usa TomoriBot.
 
 ### Configurar
@@ -80,7 +79,7 @@ Você pode desativar o fallback do servidor em `/personal config` > `Modelos` > 
 Um servidor pode exigir que os membros forneçam suas próprias chaves API por meio do modo Usuário BYOK ([Moderação de Servidor](/pt-BR/features/setup-administration/server-moderation/#user-byok-bring-your-own-key)). Quando ativadas, suas mensagens exigem um provedor pessoal configurado antes que TomoriBot responda e as rotas pessoais com falha não retornem às credenciais do servidor.
 :::
 
-## Outras Configurações Pessoais
+## Outras configurações pessoais
 
 Use `/personal config` para personalizar recursos adicionais:
 
@@ -108,3 +107,6 @@ Para configurar um destaque em `/personal config` > `Avançado` > `Destaque Pess
 - As transferências de proxy de persona são restritas às personas incluídas em sua lista de destaque.
 
 Gerencie ou remova destaques em `/personal config` > `Avançado` > `Destaque Pessoal` (desmarque as entradas para removê-los; os destaques temporários expiram automaticamente). Em `/help`, escolha `Avançado` > `Destaque Pessoal` para um resumo rápido.
+
+Se o servidor tiver mais de 50 personas, o seletor mostra grupos de 50. Você só pode combinar
+personas do mesmo grupo em um único Destaque Pessoal.

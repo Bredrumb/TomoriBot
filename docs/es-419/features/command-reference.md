@@ -11,7 +11,7 @@ sidebar:
 
 Todos los comandos de barra que TomoriBot tiene registrados actualmente, generados a partir de los mismos constructores de comandos y descripciones en español que se usan para el registro en Discord (las descripciones sin traducir aparecen en inglés).
 
-Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **97**.
+Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **99**.
 
 ## `/booru`
 
@@ -181,14 +181,6 @@ Inspecciona y administra las memorias del servidor, documentos, lorebooks y memo
 |---|---|
 | `/memories` | Inspecciona y administra las memorias del servidor, documentos, lorebooks y memoria a corto plazo. |
 
-## `/model`
-
-Administra los modelos de IA predeterminados de este servidor.
-
-| Comando | Resumen |
-|---|---|
-| `/model override remove` | Elimina las excepciones de modelo de canal y persona. |
-
 ## `/moderation`
 
 Administra los permisos de miembros, la lista negra y las cuotas de generación.
@@ -232,6 +224,14 @@ Borra completamente todos los datos del servidor. Requiere ejecutar /setup despu
 |---|---|
 | `/nuke` | Borra completamente todos los datos del servidor. Requiere ejecutar /setup después. |
 
+## `/overrides`
+
+Busca y elimina las excepciones de canal y de persona de este servidor.
+
+| Comando | Resumen |
+|---|---|
+| `/overrides` | Busca y elimina las excepciones de canal y de persona de este servidor. |
+
 ## `/persona`
 
 Administra los preajustes de personalidad
@@ -255,7 +255,7 @@ Administra tus configuraciones personales
 | `/personal language` | Elige el idioma en el que TomoriBot te habla. |
 | `/personal memories` | Administra tus memorias personales a largo plazo y contexto corto de conversación. |
 | `/personal message-proxy` | Elige un servicio de proxy de mensajes compatible para tu cuenta. |
-| `/personal nuke` | Borra todo lo que TomoriBot guarda sobre ti en cada servidor. |
+| `/personal nuke` | Borra tus datos de cada servidor y ajustes de MD (personas, memorias, documentos, prompts y claves). |
 | `/personal providers` | Administra tus credenciales de proveedor, endpoints y catálogos de modelos personales. |
 
 ## `/ping`
@@ -282,6 +282,7 @@ Castígame con interacciones juguetonas.
 |---|---|
 | `/punish bite` | ¡Dame una mordida juguetona! |
 | `/punish bonk` | ¡Dame un golpecito en la cabeza! |
+| `/punish jail` | Simula un arresto. Con el permiso Gestionar servidor puedes silenciar a una persona por horas. |
 | `/punish pinch` | ¡Dame un pellizco! |
 | `/punish spank` | ¡Dame una nalgada juguetona! |
 | `/punish squeeze` | ¡Dame un apachurrón! |
@@ -330,6 +331,7 @@ Recompénsame con interacciones divertidas.
 | `/reward headpat` | ¡Dame unas caricias en la cabeza! |
 | `/reward hug` | ¡Dame un abrazo! |
 | `/reward kiss` | ¡Dame un beso! |
+| `/reward pardon` | Indulta en broma a un miembro. Con Gestionar servidor puedes liberar a una persona antes de tiempo. |
 | `/reward tickle` | ¡Hazme cosquillas! |
 
 ## `/roll`

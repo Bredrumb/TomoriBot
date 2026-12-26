@@ -702,6 +702,8 @@ export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], Co
   "image-tags-default-submit": "image",
   "image-style-select": "image",
   "image-style-submit": "image",
+  "image-style-default-open": "image",
+  "image-style-default-submit": "image",
   "image-style-delete": "image",
   "image-style-delete-select": "image",
   "image-style-delete-confirm": "image",

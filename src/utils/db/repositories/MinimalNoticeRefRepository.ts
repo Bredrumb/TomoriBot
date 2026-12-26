@@ -6,9 +6,9 @@ import {
 import { sql } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
 
+const RETENTION_DAYS = 30;
+
 class MinimalNoticeRefRepository {
-  // DB failures return false rather than throwing because a lost row only leaves that notice as a bare title in
-  // context.
   async record(messageDiscId: string, ref: MinimalNoticeRef): Promise<boolean> {
     try {
       await sql`
@@ -18,7 +18,7 @@ class MinimalNoticeRefRepository {
           ${"id" in ref ? ref.id : null},
           ${ref.kind === "generation" ? ref.source : null}::jsonb,
           ${ref.kind === "generation" ? ref.prompt : ref.kind === "voice" ? ref.spokenText : null},
-          ${ref.kind === "danbooru_tags" ? ref.body : null}
+          ${"body" in ref ? ref.body : null}
         )
         ON CONFLICT (message_disc_id) DO NOTHING
       `;
@@ -29,8 +29,6 @@ class MinimalNoticeRefRepository {
     }
   }
 
-  // Query failures return an empty map rather than throwing because missing bodies only degrade notices to bare
-  // titles.
   async resolveByMessageIds(messageDiscIds: string[]): Promise<Map<string, ResolvedMinimalNoticeRefRow>> {
     const result = new Map<string, ResolvedMinimalNoticeRefRow>();
     if (messageDiscIds.length === 0) {
@@ -57,6 +55,7 @@ class MinimalNoticeRefRepository {
         LEFT JOIN reminders rem
           ON r.ref_kind = 'task' AND rem.reminder_id = r.ref_id
         WHERE r.message_disc_id = ANY(${sql.array(messageDiscIds, "TEXT")})
+          AND r.created_at > NOW() - make_interval(days => ${RETENTION_DAYS})
       `;
 
       for (const row of rows) {
@@ -73,16 +72,16 @@ class MinimalNoticeRefRepository {
     return result;
   }
 
-  async pruneOlderThanDays(retentionDays: number): Promise<number> {
+  async pruneExpired(): Promise<number> {
     try {
       const rows = await sql<Array<{ message_disc_id: string }>>`
         DELETE FROM minimal_notice_refs
-        WHERE created_at < NOW() - make_interval(days => ${retentionDays})
+        WHERE created_at <= NOW() - make_interval(days => ${RETENTION_DAYS})
         RETURNING message_disc_id
       `;
       return rows.length;
     } catch (error) {
-      log.error(`Error pruning minimal notice refs older than ${retentionDays} days:`, error);
+      log.error("Error pruning expired minimal notice refs", error);
       return 0;
     }
   }

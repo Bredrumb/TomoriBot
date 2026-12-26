@@ -1,3 +1,5 @@
+import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import { isAlreadyAcknowledgedError } from "@/utils/discord/safeReply";
 import type { ResolvedRangeSelection } from "@/types/discord/panel";
 import { log } from "@/utils/misc/logger";
 import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
@@ -19,7 +21,41 @@ const INTERACTION_ACK_DEADLINE_MS = 3_000;
 
 // Warn-only threshold at half the Discord deadline because aborting a slow ack trades a late response for no response
 // when it can still succeed.
-const INTERACTION_ACK_WARN_MS = 1_500;
+export const INTERACTION_ACK_WARN_MS = 1_500;
+
+export async function deferPrivatePanelReply(interaction: ChatInputCommandInteraction): Promise<boolean> {
+  if (interaction.replied) return false;
+  if (interaction.deferred) return interaction.ephemeral === true;
+
+  const requestStartedAt = Date.now();
+  try {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral, withResponse: true });
+    return true;
+  } catch (error) {
+    if (!isAlreadyAcknowledgedError(error)) throw error;
+    const requestDurationMs = Date.now() - requestStartedAt;
+    const original = await interaction.fetchReply().catch(() => null);
+    const pending = original?.flags.has(MessageFlags.Ephemeral | MessageFlags.Loading) ?? false;
+    log.warn(
+      "Discord already acknowledged a private panel command",
+      undefined,
+      {
+        metadata: {
+          interactionId: interaction.id,
+          commandName: interaction.commandName,
+          interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
+          requestDurationMs,
+          pendingPrivateReply: pending,
+        },
+      },
+      { retain: true },
+    );
+    if (!pending) return false;
+    interaction.deferred = true;
+    interaction.ephemeral = true;
+    return true;
+  }
+}
 
 export interface PanelInteractionStart<T> {
   acknowledge?(): Promise<unknown>;
@@ -56,20 +92,29 @@ export async function acknowledgePanelInteraction(
 // Leave time for the modal acknowledgement before Discord's three-second deadline.
 const MODAL_LOAD_DEADLINE_MS = 2_000;
 
+export class PanelModalLoadTimeout extends Error {
+  constructor() {
+    super("Panel modal load deadline exceeded");
+  }
+}
+
 export async function loadForPanelModal<T>(
   interaction: { createdTimestamp: number },
   load: () => Promise<T>,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const elapsed = typeof interaction.createdTimestamp === "number" ? Date.now() - interaction.createdTimestamp : 0;
-  const remaining = Math.max(0, MODAL_LOAD_DEADLINE_MS - Math.max(0, elapsed));
+  const remaining = MODAL_LOAD_DEADLINE_MS - Math.max(0, elapsed);
+  if (remaining <= 0) throw new PanelModalLoadTimeout();
   try {
-    return await Promise.race([
+    const result = await Promise.race([
       load(),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("Panel modal load deadline exceeded")), remaining);
+        timer = setTimeout(() => reject(new PanelModalLoadTimeout()), remaining);
       }),
     ]);
+    if (Date.now() - interaction.createdTimestamp >= MODAL_LOAD_DEADLINE_MS) throw new PanelModalLoadTimeout();
+    return result;
   } finally {
     clearTimeout(timer);
   }

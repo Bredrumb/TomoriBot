@@ -3,6 +3,7 @@ import { expandDeliberateToolAllowedNames, isToolAllowedByDeliberateMode } from 
 import { applyToolActionAvailability, getActionSelector, getAvailableToolSelectors } from "@/utils/tools/toolActions";
 import type { StreamingContext } from "@/types/tool/interfaces";
 import { log } from "@/utils/misc/logger";
+import { formatIsoTimeWithOffset } from "@/utils/text/timezoneHelper";
 import type { AssembledServerConfig, TomoriState } from "@/types/db/schema";
 import { renderPromptConditionals, type PromptConditionPredicate } from "./promptConditionals";
 
@@ -26,7 +27,20 @@ const PROMPT_CAPABILITY_NAMES = [
 type PromptCapabilityName = (typeof PROMPT_CAPABILITY_NAMES)[number];
 export type PromptCapabilityValues = Partial<Record<PromptCapabilityName, boolean>>;
 
+interface PromptClock {
+  nowMs: number;
+  utcOffsetHours: number | null;
+}
+
+export function resolvePromptClock(config: AssembledServerConfig): PromptClock {
+  return {
+    nowMs: Date.now(),
+    utcOffsetHours: config.time_awareness_enabled !== false ? config.timezone_offset : null,
+  };
+}
+
 export interface ToolPromptMacroContext {
+  clock?: PromptClock;
   provider?: string | null;
   stateForContext?: ToolStateForContext | null;
   capabilities?: PromptCapabilityValues | null;
@@ -168,6 +182,14 @@ export function createToolPromptMacroResolver(context?: ToolPromptMacroContext |
   };
 
   const evaluateCondition = async (predicate: PromptConditionPredicate): Promise<boolean | undefined> => {
+    if (predicate.namespace === "time") {
+      const clock = context?.clock;
+      if (clock?.utcOffsetHours == null) return undefined;
+      const now = formatIsoTimeWithOffset(clock.nowMs, clock.utcOffsetHours);
+      const { start, end } = predicate;
+      return start < end ? now >= start && now < end : now >= start || now < end;
+    }
+
     if (predicate.namespace === "capability") {
       if (!PROMPT_CAPABILITY_NAMES.includes(predicate.name as PromptCapabilityName)) {
         return undefined;
@@ -383,6 +405,7 @@ export function createToolPromptMacroResolverForState(
   streamContext?: StreamingContext,
 ): ToolPromptMacroResolver {
   return createToolPromptMacroResolver({
+    clock: resolvePromptClock(tomoriState.config),
     provider: tomoriState.llm.llm_provider,
     deliberateToolAllowedNames,
     streamContext,

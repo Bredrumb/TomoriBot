@@ -1,4 +1,5 @@
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
+import type { ConditioningInteraction } from "@/utils/conditioning/conditioning";
 import type { ProviderUsageContext } from "@/utils/provider/providerUsage";
 
 import type { LlmRow, TomoriState } from "@/types/db/schema";
@@ -237,6 +238,7 @@ export interface ToolContext {
   // The turn's trigger message is a bystander's anchor, so `userId` names no requester and `internalUserId` is who
   // pays.
   borrowsTriggerMessage?: boolean;
+  conditioningInteraction?: ConditioningInteraction;
   guildId?: string;
   streamContext?: StreamingContext<SpokenToolTurn>;
 

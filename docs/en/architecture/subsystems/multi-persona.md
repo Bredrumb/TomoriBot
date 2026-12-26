@@ -45,6 +45,12 @@ Stores scheduled reminder tasks:
 
 - `persona_id`: Identifies the persona that created the reminder. Delivery runs with that persona's identity, falling back to the main persona if the creating persona was deleted.
 
+If the creator is blacklisted, the scheduler skips the occurrence. If the assigned persona is
+jailed, the bot sends the reminder as an embed with a nonce tied to the occurrence. A definite
+refusal can retry. If Discord loses the acknowledgement after dispatch, the scheduler consumes
+the occurrence to avoid a second ping, even if the persona is pardoned before the next check.
+This can lose a notice if the request never reached Discord.
+
 ## Triggering and routing
 
 ### Direct routing
@@ -67,12 +73,17 @@ Because official character presets include the shared base name (`tomori`), poin
 
 This deduplication runs at read time, so routing remains consistent across imports, materialization, and preset updates.
 
-### Generation persona selection
+### Persona selection for generation and calls
 
-`/generate scene` and automatic `/generate image` encode persona suggestions with a prefix longer
-than the nickname limit. The command resolves a selected suggestion by ID and typed text by
-nickname, including numeric nicknames. If the selected ID is unavailable, the command refuses
-privately. Both forms recheck the resolved IDs against the eligible personas on submission.
+`/generate scene`, automatic `/generate image` and `/voice join` tag persona suggestions with a
+prefix longer than the nickname limit. Each command resolves a suggestion by ID and typed text
+by nickname, including numeric nicknames. If the selected ID is unavailable, the command refuses
+privately. Generation forms check speaker eligibility again on submission.
+
+The automatic image planner uses the selected persona for context, self references and delivery.
+History still attributes the bot account's messages to the main persona. An Alter needs a managed
+webhook, so the command checks for one before planning. The planner rechecks the speaker against
+the current roster before dispatching a tool.
 
 ### Turn queuing and cascade limits
 

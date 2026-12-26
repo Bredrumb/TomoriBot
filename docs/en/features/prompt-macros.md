@@ -132,6 +132,7 @@ Tell the user when you cannot save a long-term memory.
 | `{{if tool:<function_name>}}` | The tool or its saved action group is available to the provider and model. |
 | `{{if capability:<name>}}` | The named capability is enabled. |
 | `{{if tool_family:url_fetch}}` | The built-in URL reader or a server MCP replacement is available. |
+| `{{if time:HH:mm-HH:mm}}` | The server clock falls within the daily time range. |
 
 Prefix the condition with `!`, as in `{{if !capability:time_awareness}}`, to test for its
 absence. Use at most one `{{else}}` per block and close each block with `{{/if}}`. Nest blocks up
@@ -149,6 +150,29 @@ or reaction availability and `tool:manage_message` to check pin, edit, or delete
 Discord permissions are checked when the tool runs. Unknown capability
 names evaluate as false and produce a warning. TomoriBot omits malformed blocks and leaves
 conditional tags as written if nesting exceeds the limit.
+
+### Time ranges
+
+Nerine's preset favors her `drunk` sprite at night. To see the full block, select Nerine in
+`/config` > `Persona` > `Advanced` and choose `Set Prompt` under `Persona Prompt`.
+Here's a shorter version you can adapt for another persona.
+
+```text
+{{if time:23:00-04:00}}
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
+{{/if}}
+```
+
+TomoriBot adds the instruction to the prompt from 23:00 through 03:59 server time.
+At 04:00 she leaves it out. Add `{{else}}` before `{{/if}}` for a daytime instruction.
+
+Use two different 24-hour times from `00:00` to `23:59`, including leading zeros. An earlier
+end time crosses midnight. For example, `{{if time:09:30-12:00}}` covers the morning up to noon.
+
+Set the server's fixed UTC offset in `/config` > `Behavior` > `General Behavior` > `Change Timezone`.
+Personal time zones have no effect. If `Better Time Awareness` is off under `/config` > `Plugins` >
+`Context Additions`, both `time:` and `!time:` skip to `{{else}}` or insert nothing.
 
 ## SillyTavern preset macros
 <!-- anchor: sillytavern-preset-macros -->
@@ -176,8 +200,8 @@ identity, random-choice, and tool macros described above.
 | `{{getvar::key}}` | The variable's value, or empty if unset. |
 
 `<USER>` and `<BOT>` are case-sensitive compatibility tokens. The five date and time macros use
-one clock reading and the server's fixed UTC offset. Change the server offset when daylight
-saving changes. All five are empty when Time Awareness is off. Place them in late or
+the same server clock as `{{if time:...}}`. Change the server offset when daylight
+saving changes. All five are empty when `Better Time Awareness` is off. Place them in late or
 depth-injected nodes to keep earlier text eligible for prompt caching.
 
 ### Preset conditionals
@@ -192,15 +216,15 @@ A bare name such as `description` means `{{description}}`. You can put a value m
 in the condition, as in `{{#if {{input}}}}`. TomoriBot ignores case and surrounding spaces when
 it tests the value. Empty text, `false`, and `0` are false. Unrecognized value macros count as empty.
 
-These blocks can nest with [tool and capability conditions](#conditional-prompt-blocks).
+These blocks can nest with [tool, capability, and time conditions](#conditional-prompt-blocks).
 Close `#if` with `{{/if}}` and `#unless` with `{{/unless}}`. An unclosed preset block ends at the
 end of its node. TomoriBot drops stray closing tags and `{{else}}` tags and omits blocks with
 a second `{{else}}` or a mismatched closer. The 32-level limit also applies to mixed blocks.
 
 Preset conditions see variable declarations earlier in the node order, including earlier in the
 same node. Declarations inside a skipped preset branch have no effect. A `{{getvar::key}}`
-outside a condition sees the final value after TomoriBot visits the enabled nodes. Tool and
-capability conditions run after variable assignment.
+outside a condition sees the final value after TomoriBot visits the enabled nodes. Tool,
+capability, and time conditions run after variable assignment.
 
 ## Verify a macro
 

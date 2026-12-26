@@ -1,4 +1,5 @@
 import { SnowflakeUtil } from "discord.js";
+import { canPersonaSpeak } from "@/utils/persona/personaAccess";
 import { measureProse } from "@/utils/chat/proseMetrics";
 import { persistMemoryRecall } from "@/utils/text/context/memoryRecall";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
@@ -478,7 +479,9 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     forcedMentions: incoming.forcedMentions,
     manualTriggerInvoker: incoming.manualTriggerInvoker,
     systemTriggerIdentity: incoming.systemTriggerIdentity,
-    manualStreamingContextOverrides: incoming.manualStreamingContextOverrides,
+    manualStreamingContextOverrides: context.streamingContext.disableConditioningInteraction
+      ? { ...incoming.manualStreamingContextOverrides, disableConditioningInteraction: true }
+      : incoming.manualStreamingContextOverrides,
     sceneTurn: incoming.sceneTurn,
     naturalNudge: incoming.naturalNudge,
     conditioningInteraction: incoming.conditioningInteraction,
@@ -583,6 +586,7 @@ function queueNaturalNudgeReplies(context: ChatTurnContext, result: GenerationTu
     .flatMap((persona) =>
       persona.persona_id === undefined ||
       persona.persona_id === context.currentPersona.persona_id ||
+      !canPersonaSpeak(persona) ||
       lockEntry.messageQueue.some(
         (job) =>
           job.naturalNudge &&

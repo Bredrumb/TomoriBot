@@ -1118,6 +1118,26 @@ describe("config Persona General collections", () => {
 });
 
 describe("config Persona Memories body", () => {
+  it.each([1, 2])("shows localized jail and pardon history for a count of %i", (totalCount) => {
+    const payload = build(GUILD_MANAGER, {
+      page: "memories",
+      personaMemoryView: {
+        ...MEMORY_VIEW,
+        conditioningGroups: [
+          { ...MEMORY_CONDITIONING, conditioningType: "punish", actionKey: "jail", totalCount },
+          { ...MEMORY_CONDITIONING, conditioningType: "reward", actionKey: "pardon", totalCount },
+        ],
+      },
+    });
+    const text = walk(payload)
+      .map((component) => component.content)
+      .join("\n");
+    const label = totalCount === 1 ? "history_label" : "history_label_plural";
+    for (const key of ["punish.jail", "reward.pardon"]) {
+      expect(text).toContain(`${totalCount} ${localizedCopy("en-US", `commands.${key}.${label}`)}`);
+    }
+  });
+
   it("sums conditioning per action and names each total in its own number", () => {
     // Groups key on reason as well as action, so two Headpat rows with different reasons are one
     // Headpat total to the reader; the singular label only survives on a count of exactly one.

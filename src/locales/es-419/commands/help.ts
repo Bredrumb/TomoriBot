@@ -480,7 +480,7 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
         description:
           "Límites que se aplican a todos en este servidor. Solo para administradores.\n> **Dónde hablo**: canales, límites de canal por persona y enfriamientos, todo en {configTriggerAccess}.\n> **Cuándo hablo por mi cuenta**: {configAutoTrigger}.\n> **Quién me activa**: roles permitidos, también bajo {configTriggerAccess}.\n> **Dónde van mis notas**: {configWelcome}.",
         footer:
-          "Las excepciones de canal pueden dar a un canal su propio modelo o reglas. Ve {configChannelOverrides}.",
+          "Edita un canal en {configChannelOverrides}. Usa `/overrides` para buscar y eliminar excepciones de canal o de persona.",
       },
       personal_settings: {
         title: `Ajustes personales`,

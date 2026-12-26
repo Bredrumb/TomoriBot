@@ -24,6 +24,9 @@ export type ConditioningAggregateEntry = ConditioningGroup & {
 export const CONDITIONING_MODAL_CAPACITY = 50;
 
 export type ConditioningPanelRoute =
+  | { action: "image-error"; locale: string }
+  | { action: "reason"; locale: string }
+  | { action: "stand-in"; locale: string; subject: "user" | "persona" | "both" }
   | { action: "page"; locale: string; page: number }
   | { action: "remove-submit"; locale: string; page: number; fp: string; nonce: string };
 
@@ -64,6 +67,18 @@ const nonceField: RouteFieldCodec<"nonce", string> = {
 };
 
 const CONDITIONING_ROUTE_CODECS: ConditioningRouteCodecs = {
+  "image-error": { wireToken: "image-error", fields: [] },
+  reason: { wireToken: "reason", fields: [] },
+  "stand-in": {
+    wireToken: "stand-in",
+    fields: [
+      {
+        key: "subject",
+        encode: String,
+        decode: (value) => (value === "user" || value === "persona" || value === "both" ? value : null),
+      },
+    ],
+  },
   page: {
     wireToken: "page",
     fields: [pageField],

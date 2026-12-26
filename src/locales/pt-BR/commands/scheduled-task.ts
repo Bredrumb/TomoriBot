@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `Gerenciar tarefas agendadas e lembretes.`,
     edit: {
+      picker_question: "Qual tarefa você quer editar?",
       description: `Edita uma tarefa agendada ou lembrete.`,
       select_modal_title: `Editar Tarefa Agendada`,
       select_label: `Tarefa Agendada para Editar`,
@@ -58,6 +59,7 @@ export default {
 **Canal:** {target_channel}`,
     },
     remove: {
+      picker_question: "Qual tarefa você quer remover?",
       description: `Remove uma tarefa agendada ou lembrete.`,
       modal_title: `Remover Tarefa Agendada`,
       select_label: `Tarefa Agendada para Remover`,

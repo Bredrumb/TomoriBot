@@ -61,11 +61,12 @@ const TEXT_MODEL: models.GenerationModelChoice = {
   name: "fixture-model",
 };
 
-const user = createUserRow();
+const user = createUserRow({ user_disc_id: "fake_user_id" });
 const client = { user: { id: "fixture-bot" } } as Client;
 let personas: TomoriState[] = [];
 let whitelist = OPEN_ACCESS;
 let spotlight: PersonalSpotlightStatus | null = null;
+let muted = false;
 let forms: ModalOptions[] = [];
 let started: TomoriChatInput[] = [];
 const restores: Array<{ mockRestore(): void }> = [];
@@ -77,6 +78,7 @@ beforeEach(() => {
   useRoster(40);
   whitelist = OPEN_ACCESS;
   spotlight = null;
+  muted = false;
   forms = [];
   started = [];
   restores.push(
@@ -85,6 +87,20 @@ beforeEach(() => {
     spyOn(personaRepository, "loadState").mockImplementation(async () => personas[0]),
     spyOn(whitelistCache, "getCachedWhitelistStatus").mockImplementation(async () => whitelist),
     spyOn(spotlightCache, "getCachedPersonalSpotlightStatus").mockImplementation(async () => spotlight),
+    spyOn(blockCache, "getCachedActiveBlocksForUser").mockImplementation(async (serverId, userDiscId) =>
+      muted && serverId === personas[0].server_id && userDiscId === user.user_disc_id
+        ? [
+            {
+              server_id: serverId,
+              persona_id: 40,
+              user_disc_id: userDiscId,
+              block_type: "mute",
+              reason: "fixture",
+              expires_at: new Date(Date.now() + 60_000),
+            },
+          ]
+        : [],
+    ),
     spyOn(userRepository, "loadByDiscordId").mockResolvedValue(user),
     spyOn(models, "loadGenerationModelChoices").mockResolvedValue([TEXT_MODEL]),
     spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
@@ -219,7 +235,6 @@ async function planFirstTurn(input: TomoriChatInput) {
     spyOn(userCache, "getCachedUserRow").mockResolvedValue(user),
     spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false),
     spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL),
-    spyOn(blockCache, "getCachedActiveBlocksForUser").mockResolvedValue([]),
     spyOn(guards, "enforceGlobalRateLimit").mockResolvedValue(true),
     spyOn(guards, "enforceServerTriggerCooldownForAdmission").mockResolvedValue(true),
     spyOn(guards, "checkTextQuotaForAdmission").mockResolvedValue({ allowed: true, state: null }),
@@ -311,6 +326,24 @@ describe("/generate scene options", () => {
 });
 
 describe("/generate scene", () => {
+  it("hides a persona that muted the invoker and refuses a typed name before opening the form", async () => {
+    muted = true;
+    expect(await suggest("persona_2", "Persona 40")).toEqual([]);
+    const calls = await runScene({ speakers: ["Persona 1", "Persona 40"] });
+    expect(answer(calls.command)).toEqual(refusal("persona_unavailable_description", { option: "persona_2" }));
+    expect(forms).toEqual([]);
+    expect(started).toEqual([]);
+  });
+
+  it("hides a jailed first speaker and refuses their selected ID before opening the form", async () => {
+    personas[39].jailed_until = new Date(Date.now() + 60_000);
+    expect(await suggest("persona_1", "Persona 40")).toEqual([]);
+    const calls = await runScene({ speakers: [40, 1].map(generationPersonaOptionValue) });
+    expect(answer(calls.command)).toEqual(refusal("persona_unavailable_description", { option: "persona_1" }));
+    expect(forms).toEqual([]);
+    expect(started).toEqual([]);
+  });
+
   it("runs 40 personas in the chosen order with one quota key per turn", async () => {
     const calls = await runScene({ speakers: [40, 1, 26].map(generationPersonaOptionValue), cycles: "2" });
     const order = [40, 1, 26, 40, 1, 26];
@@ -392,6 +425,18 @@ describe("/generate scene", () => {
 
   it.each<[string, () => void]>([
     ["removed", () => useRoster(39)],
+    [
+      "muting the invoker",
+      () => {
+        muted = true;
+      },
+    ],
+    [
+      "jailed",
+      () => {
+        personas[39] = { ...personas[39], jailed_until: new Date(Date.now() + 60_000) };
+      },
+    ],
     ["restricted by the whitelist", () => whitelistOnly(1, 2)],
     ["left out of a new spotlight", () => spotlightOnly(1, 2)],
     [

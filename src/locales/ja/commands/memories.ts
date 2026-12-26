@@ -184,6 +184,9 @@ export default {
     document_quota_detail: `あなたのドキュメント処理クォータは現在使い切られています。`,
     embedding_credentials_missing_heading: `埋め込み用の認証情報がありません`,
     embedding_credentials_missing_detail: `続行する前に埋め込みプロバイダーを設定してください。`,
+    embedding_limited_heading: "埋め込みプロバイダーの利用上限に達しました",
+    embedding_limited_detail:
+      "変更は保存されませんでした。時間をおいてもう一度試すか、プロバイダーの支出上限とクレジット残高を確認してください。",
     embedding_model_missing_heading: `埋め込みモデルがありません`,
     embedding_model_missing_detail: `続行する前に埋め込みモデルを設定してください。`,
     lorebooks_title: `[ロアブック](https://docs.tomoribot.app/ja/features/knowledge/memory/lorebooks/)`,

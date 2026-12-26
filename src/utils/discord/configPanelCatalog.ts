@@ -4,6 +4,8 @@ import {
   buildRouteSegments,
   decodeRouteSegments,
   indexCodecsByWireToken,
+  imageModelRouteCodecs,
+  type ImageModelRoute,
   parseNonNegativeInt,
   parseNonce,
   parsePositiveId,
@@ -533,9 +535,7 @@ export type ConfigPanelRoute =
   | { action: "sprite-import-open"; locale: string; personaId: number }
   | { action: "sprite-import-submit"; locale: string; personaId: number; nonce: string }
   | { action: "sprite-export"; locale: string; personaId: number }
-  | { action: "image-models-open"; locale: string; start: number }
-  | { action: "image-models-page"; locale: string; start: number }
-  | { action: "image-models-submit"; locale: string; start: number; fp: string; nonce: string }
+  | ImageModelRoute
   | { action: "model-provider-select"; locale: string; capability: ConfigModelCapability }
   | {
       action: "model-modal-submit";
@@ -570,6 +570,8 @@ export type ConfigPanelRoute =
   | { action: "image-tags-default-submit"; locale: string; negative: boolean; nonce: string }
   | { action: "image-style-select"; locale: string; fp: string }
   | { action: "image-style-submit"; locale: string; index: number; fp: string; nonce: string }
+  | { action: "image-style-default-open"; locale: string; fp: string }
+  | { action: "image-style-default-submit"; locale: string; fp: string; nonce: string }
   | { action: "image-style-delete"; locale: string }
   | { action: "image-style-delete-select"; locale: string; fp: string }
   | { action: "image-style-delete-confirm"; locale: string; index: number; fp: string }
@@ -1143,9 +1145,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "sprite-import-open": { wireToken: "sprite-import-open", fields: [personaIdField] },
   "sprite-import-submit": { wireToken: "sprite-import-sub", fields: [personaIdField, nonceField] },
   "sprite-export": { wireToken: "sprite-export", fields: [personaIdField] },
-  "image-models-open": { wireToken: "image-open", fields: [startField] },
-  "image-models-page": { wireToken: "image-page", fields: [startField] },
-  "image-models-submit": { wireToken: "image-submit", fields: [startField, fpField, nonceField] },
+  ...imageModelRouteCodecs,
   "model-provider-select": { wireToken: "model-prov-select", fields: [capabilityField] },
   "model-modal-submit": { wireToken: "model-modal", fields: [capabilityField, providerField, nonceField] },
   "parameters-provider-select": { wireToken: "param-prov-select", fields: [] },
@@ -1174,6 +1174,8 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "image-tags-default-submit": { wireToken: "img-tags-sub", fields: [negativeField, nonceField] },
   "image-style-select": { wireToken: "img-style", fields: [fpField] },
   "image-style-submit": { wireToken: "img-style-save", fields: [indexField, fpField, nonceField] },
+  "image-style-default-open": { wireToken: "img-style-default", fields: [fpField] },
+  "image-style-default-submit": { wireToken: "img-style-default-sub", fields: [fpField, nonceField] },
   "image-style-delete": { wireToken: "img-style-delete", fields: [] },
   "image-style-delete-select": { wireToken: "img-style-pick", fields: [fpField] },
   "image-style-delete-confirm": { wireToken: "img-style-confirm", fields: [indexField, fpField] },

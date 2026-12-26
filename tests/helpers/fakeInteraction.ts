@@ -1,3 +1,5 @@
+import { type InteractionDeferReplyOptions, MessageFlags } from "discord.js";
+
 export type FakeCall = {
   method: string;
   args: unknown[];
@@ -5,6 +7,7 @@ export type FakeCall = {
 
 export type FakeInteraction = {
   deferred: boolean;
+  ephemeral: boolean | null;
   replied: boolean;
   id: string;
   createdTimestamp: number;
@@ -49,6 +52,7 @@ export function makeFakeInteraction(overrides: Partial<FakeInteraction> = {}): {
   // update `deferred`/`replied` flags synchronously before any awaiter resumes.
   const interaction: FakeInteraction = {
     deferred: false,
+    ephemeral: null,
     replied: false,
     id: "fake_interaction_id",
     createdTimestamp: Date.now() - 50,
@@ -85,6 +89,8 @@ export function makeFakeInteraction(overrides: Partial<FakeInteraction> = {}): {
     deferReply: async (...args: unknown[]) => {
       calls.push({ method: "deferReply", args });
       interaction.deferred = true;
+      const options = args[0] as InteractionDeferReplyOptions | undefined;
+      interaction.ephemeral = options?.flags === MessageFlags.Ephemeral;
     },
 
     // Leave replied=false because discord.js does not set it on showModal even though the interaction is consumed.

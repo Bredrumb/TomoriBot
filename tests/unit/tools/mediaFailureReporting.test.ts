@@ -1,17 +1,28 @@
 import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
-import type { Client } from "discord.js";
+import type { ButtonInteraction, Client } from "discord.js";
 import { PeekProfilePictureTool } from "@/tools/functionCalls/peekProfilePictureTool";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import type { ToolContext } from "@/types/tool/interfaces";
+import type { RestrictedDetailModal } from "@/types/discord/embed";
 import * as avatars from "@/utils/discord/avatarResolver";
 import * as credentials from "@/utils/provider/credentialResolver";
-import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
+import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
+import * as imageQuota from "@/utils/quota/imageQuotaManager";
+import * as naiModels from "@/utils/image/naiDiffusionModels";
+import * as naiGeneration from "@/utils/image/naiImageGeneration";
+import {
+  customEndpointSchema,
+  savedProviderConfigSchema,
+  userSavedProviderConfigSchema,
+  videoGenerationModelSchema,
+} from "@/types/db/schema";
 import { llmModelRepo } from "@/utils/db/repositories";
 import { log } from "@/utils/misc/logger";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 import { STUB_PUBLIC_HOST, stubGlobalFetch } from "../../helpers/fetchStub";
 
 beforeAll(initializeLocalizer);
@@ -98,7 +109,7 @@ it("classifies real custom image HTTP failures without hiding malformed-request 
   const warnings = spyOn(log, "warn").mockImplementation(() => {});
   let responseStatus = 401;
   const fetch = stubGlobalFetch(
-    async () => new Response("UPSTREAM_FAILURE", { status: responseStatus, statusText: "Fixture status" }),
+    async () => new Response("UPSTREAM_FAILURE", { status: responseStatus, statusText: "Fixture status fixture-key" }),
   );
   for (const status of [401, 403, 422]) {
     responseStatus = status;
@@ -113,6 +124,78 @@ it("classifies real custom image HTTP failures without hiding malformed-request 
     expect(warnings.mock.calls.length).toBe(status === 422 ? 0 : 1);
     expect(result.error).not.toContain("UPSTREAM_FAILURE");
   }
+  const details: RestrictedDetailModal[] = [];
+  const owner = createRouteInteraction({ isManager: false });
+  const result = await new GenerateImageTool().generate(
+    { model: model.name, prompt: "fixture prompt" },
+    { ...context, userId: owner.user.id },
+    (detail) => details.push(detail),
+  );
+  expect(details).toHaveLength(1);
+  expect(details[0].content).toContain("UPSTREAM_FAILURE");
+  expect(details[0].content).not.toContain("fixture-key");
+  expect(details[0].access.canOpen(owner as unknown as ButtonInteraction)).toBe(true);
+  expect(details[0].access.deniedKey).toBe("genai.error_detail.personal_only");
+  expect(JSON.stringify(result)).not.toContain("UPSTREAM_FAILURE");
+});
+
+it("restricts NovelAI server errors to managers and omits details for local denials", async () => {
+  const model: imageCapabilities.ImageToolModel = {
+    source: "server",
+    provider: "novelai",
+    providerLabel: "NovelAI",
+    modelId: 3,
+    name: "nai-diffusion-5-full",
+    kind: "image-nai",
+    enabled: true,
+    purpose: "Illustrations",
+    textToImage: true,
+    imageToImage: false,
+    inpaint: false,
+    outpaint: false,
+    negativePrompt: true,
+  };
+  spyOn(imageCapabilities, "resolveImageToolModels").mockResolvedValue([model]);
+  spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+    provider: model.provider,
+    source: model.source,
+    apiKey: "fixture-nai-key",
+    keyVersion: 1,
+    modelId: model.modelId,
+    savedConfig: savedProviderConfigSchema.parse({
+      server_id: context.tomoriState.server_id,
+      provider: model.provider,
+      api_key: Buffer.from("stored-key"),
+      llm_id: null,
+      diffusion_model_id: null,
+      embedding_model_id: null,
+      nai_diffusion_model_id: model.modelId,
+      nai_preset_name: null,
+    }),
+  });
+  spyOn(imageQuota, "reserveImageQuota").mockResolvedValue({ allowed: true, reservation: null });
+  spyOn(naiModels, "resolveNaiDiffusionModel").mockResolvedValue({
+    diffusionModelId: model.modelId,
+    codename: model.name,
+    source: "override",
+  });
+  spyOn(log, "error").mockResolvedValue(undefined);
+  spyOn(naiGeneration, "generateNovelAiImage")
+    .mockRejectedValueOnce(new ProviderRequestDeniedError(undefined, () => ({ titleKey: "denied", description: "" })))
+    .mockRejectedValueOnce(new Error("UPSTREAM_NAI_FAILURE fixture-nai-key"));
+  const details: RestrictedDetailModal[] = [];
+  const generate = () =>
+    new GenerateImageTool().generate({ model: model.name, prompt: "fixture prompt" }, context, (detail) =>
+      details.push(detail),
+    );
+  await generate();
+  expect(details).toHaveLength(0);
+  const result = await generate();
+  expect(details).toHaveLength(1);
+  expect(details[0].content).toContain("UPSTREAM_NAI_FAILURE");
+  expect(details[0].content).not.toContain("fixture-nai-key");
+  expect(details[0].access.deniedKey).toBe("genai.error_detail.manage_server_only");
+  expect(JSON.stringify(result)).not.toContain("UPSTREAM_NAI_FAILURE");
 });
 
 it("reports Z.ai video HTTP failures once with scrubbed provider details and the correct severity", async () => {

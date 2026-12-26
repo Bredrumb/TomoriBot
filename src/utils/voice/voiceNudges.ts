@@ -1,8 +1,7 @@
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { log } from "@/utils/misc/logger";
 import { systemContextItem } from "@/utils/text/context/systemContextItem";
-import type { VoiceSession } from "@/utils/voice/voiceSession";
+import { loadVoicePersonaOrStop, type VoiceSession } from "@/utils/voice/voiceSession";
 
 const OPENING = { minSeconds: 20, maxSeconds: 45, cooldownMinutes: 2 };
 const PACES = [
@@ -85,7 +84,7 @@ export class VoiceNudgePacing {
 export async function loadVoiceNudgePersona(session: VoiceSession) {
   const room = session.room;
   try {
-    const persona = await getCachedMainPersona(session.guildId);
+    const persona = await loadVoicePersonaOrStop(session);
     if (!persona?.persona_id) return;
     const configs = await naturalNudgeRepository.loadPersonaConfigs([persona.persona_id]);
     const config = configs.get(persona.persona_id);

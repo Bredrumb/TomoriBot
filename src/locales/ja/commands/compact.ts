@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `要約をドキュメントとして保存`,
     save_as_doc_name_label: `ドキュメント名`,
     save_as_doc_name_description: `ストア内のドキュメント名（最大64文字）。`,
+    save_as_doc_persona_question: "どのペルソナがこのドキュメントを使えるようにしますか？",
     save_as_doc_persona_label: `ペルソナ`,
     save_as_doc_persona_description: `このドキュメントを使用できるペルソナ。「すべてのペルソナ」のままにするとサーバー全体で共有されます。`,
     save_as_doc_persona_all: `すべてのペルソナ`,

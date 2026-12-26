@@ -2,7 +2,6 @@
 title: "Cá nhân hóa"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot có thể ghi nhớ thông tin cá nhân, tên tùy chỉnh và thông tin đăng nhập của nhà cung cấp AI theo bạn trên mọi máy chủ mà bạn chia sẻ với cô ấy. Bạn có thể quản lý các cài đặt này bằng các lệnh `/personal` mà không thay đổi cấu hình chia sẻ của bất kỳ máy chủ nào.
@@ -53,7 +52,7 @@ Các nhà cung cấp cá nhân cho phép các yêu cầu của riêng bạn sử
 
 Hai phạm vi có sẵn:
 
-- **Mặc định của máy chủ**: thông tin xác thực và model được chia sẻ được người quản lý máy chủ định cấu hình trong `/providers` và `/model`. Áp dụng cho tất cả mọi người trong máy chủ.
+- **Mặc định của máy chủ**: thông tin xác thực và model được chia sẻ được người quản lý máy chủ định cấu hình trong `/providers` và `/config` > `Model`. Áp dụng cho tất cả mọi người trong máy chủ.
 - **Ghi đè cá nhân**: thông tin xác thực và kiểu máy được định cấu hình trong `/personal providers` và `/personal config`. Chỉ áp dụng cho các yêu cầu của bạn trên mọi máy chủ nơi bạn sử dụng TomoriBot.
 
 ### Cài đặt
@@ -108,3 +107,6 @@ Tiêu điểm cá nhân thu hẹp những cá tính nào bạn có thể kích h
 - Việc chuyển giao proxy Persona được giới hạn ở những Persona có trong danh sách tiêu điểm của bạn.
 
 Quản lý hoặc xóa tiêu điểm trong `/personal config` > `Nâng cao` > Tiêu điểm cá nhân (bỏ chọn các mục để xóa chúng; tiêu điểm định giờ sẽ tự động hết hạn). Trong `/help`, chọn `Nâng cao` > `Spotlight cá nhân` để xem tóm tắt nhanh.
+
+Nếu máy chủ có hơn 50 persona, danh sách sẽ chia thành từng nhóm 50 persona.
+Bạn chỉ có thể chọn các persona trong cùng một nhóm cho một spotlight.

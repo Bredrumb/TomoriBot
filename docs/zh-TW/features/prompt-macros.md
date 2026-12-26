@@ -113,12 +113,30 @@ Tell the user when you cannot save a long-term memory.
 | `{{if tool:<function_name>}}` | 工具或其儲存的動作群組對目前供應商與模型可用。 |
 | `{{if capability:<name>}}` | 所指定的功能已啟用。 |
 | `{{if tool_family:url_fetch}}` | 內建 URL 讀取器或伺服器 MCP 替代工具可用。 |
+| `{{if time:HH:mm-HH:mm}}` | 伺服器目前的時間落在每天指定的時段內。 |
 
 在條件前加上 `!`（例如 `{{if !capability:time_awareness}}`）可測試其未啟用或不可用的狀態。每個區塊最多使用一個 `{{else}}`，並以 `{{/if}}` 閉合每個區塊。巢狀區塊最多支援 32 層。如需多個條件需求，請使用巢狀區塊。
 
 支援的功能名稱有 `tool_use`、`self_teaching`、`personal_memories`、`emoji_usage`、`sticker_usage`、`web_search`、`manage_message`、`thread_creation`、`image_generation`、`video_generation`、`voice_message`、`user_blocking`、`short_term_memory` 與 `time_awareness`。當目前使用中的模型無法呼叫工具時，`tool_use` 為 false。
 
 工具條件會檢查組裝提示詞時可用的工具，包括來自`明確工具模式`的限制。儲存的條件（例如 `tool:create_long_term_memory`）會檢查合併工具的對應動作。使用 `tool:interact_with_recent_message` 檢查回覆或反應是否可用，使用 `tool:manage_message` 檢查釘選、編輯或刪除是否可用。Discord 權限會在工具執行時檢查。未知的功能名稱會判定為 false 並產生警告。TomoriBot 會省略格式有誤的區塊，並在巢狀超過上限時將條件標籤保持原樣。
+
+### 時段
+
+Nerine的預設集會在夜間優先使用`drunk`立繪。若要查看完整區塊，請到`/config` > `人格` > `進階`選擇Nerine，再按`人格提示詞`下的`設定提示詞`。你可以把下面的簡短範例改成適合其他人格的指示。
+
+```text
+{{if time:23:00-04:00}}
+Nerine has had her late-night sake. Favor the `drunk` sprite if available.
+Her voice glitches and she says "I" instead of "this unit".
+{{/if}}
+```
+
+每天伺服器時間23:00到隔天03:59，TomoriBot會把這段指示加進提示詞。到了04:00就不再加入。若要指定白天的指示，請在`{{/if}}`前加上`{{else}}`，再寫下指示。
+
+請用24小時制，在`00:00`到`23:59`之間選兩個不同的時間。小時和分鐘都要寫成兩位數，不足兩位時在前面補零。結束時間比開始時間早，就代表時段跨過午夜。例如`{{if time:09:30-12:00}}`從早上09:30生效，到中午12:00結束。
+
+到`/config` > `行為` > `一般行為` > `變更時區`設定伺服器的固定UTC時差。個人時區不影響判斷。若關閉`/config` > `外掛` > `脈絡附加`中的`更準確的時間感`，`time:`和`!time:`都會跳到`{{else}}`分支。沒有這個分支時，就不會插入任何內容。
 
 ## SillyTavern 預設集巨集
 <!-- anchor: sillytavern-preset-macros -->
@@ -144,7 +162,7 @@ Tell the user when you cannot save a long-term memory.
 | `{{setvar::key::value}}`, `{{addvar::key::value}}` | 設定或附加文字到跨越預設集各節點共用的變數。 |
 | `{{getvar::key}}` | 該變數的數值；若未設定則為空白。 |
 
-`<USER>` 與 `<BOT>` 是區分大小寫的相容標記。五個日期與時間巨集共用同一次時鐘讀數與伺服器的固定 UTC 偏移。日光節約時間變動時請更新伺服器偏移。當時間感知關閉時，這五個巨集皆為空白。請將它們放在靠後或深度注入的節點中，讓前面的文字能保留提示詞快取資格。
+`<USER>` 與 `<BOT>` 是區分大小寫的相容標記。五個日期和時間巨集與`{{if time:...}}`使用相同的伺服器時間。日光節約時間開始或結束時，請更新伺服器的UTC時差。關閉`更準確的時間感`時，這五個巨集都會留空。請將它們放在靠後或深度注入的節點中，讓前面的文字能保留提示詞快取資格。
 
 ### 預設集條件式
 <!-- anchor: preset-conditionals -->
@@ -156,10 +174,10 @@ Tell the user when you cannot save a long-term memory.
 
 像 `description` 這樣的單純名稱代表 `{{description}}`。你也可以直接在條件中放入數值巨集，例如 `{{#if {{input}}}}`。TomoriBot 在測試數值時會忽略大小寫與前後空格。空文字、`false` 與 `0` 會判定為 false。無法辨識的數值巨集視為空白。
 
-這些區塊可以與[工具與功能條件](#conditional-prompt-blocks)巢狀共用。
+這些區塊可以和[工具、功能及時間條件](#conditional-prompt-blocks)互相巢狀使用。
 請以 `{{/if}}` 閉合 `#if`，以 `{{/unless}}` 閉合 `#unless`。未閉合的預設集區塊會在所屬節點結尾處結束。TomoriBot 會捨棄孤立的閉合標籤與 `{{else}}` 標籤，並省略含有第二個 `{{else}}` 或閉合標籤不相符的區塊。32 層上限同樣適用於混合區塊。
 
-預設集條件可以讀取節點順序中更早出現的變數宣告，包括同一節點前面部分的宣告。被跳過的預設集分支中的宣告不會生效。位於條件外的 `{{getvar::key}}` 會在 TomoriBot 走訪完所有已啟用節點後讀取最終值。工具與功能條件會在變數賦值完成後才執行。
+預設集條件可以讀取節點順序中更早出現的變數宣告，包括同一節點前面部分的宣告。被跳過的預設集分支中的宣告不會生效。位於條件外的 `{{getvar::key}}` 會在 TomoriBot 走訪完所有已啟用節點後讀取最終值。設定好變數值後，TomoriBot才會判斷工具、功能和時間條件。
 
 ## 驗證巨集
 

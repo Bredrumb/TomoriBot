@@ -2,6 +2,7 @@ import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { llmProviderRepo } from "@/utils/db/repositories/LlmProviderRepository";
 import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import { providerPanelOperations } from "@/utils/provider/providerPanelOperations";
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -169,6 +170,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
       expect(preference).toMatchObject({ provider, enabled: false, purpose: input.imagePurpose });
       if (!preference) throw new Error("Missing registered model");
       await imageModelRepo.setEnabled(owner, [preference]);
+      await imageModelRepo.setDefault(owner, preference, await imageModelRepo.list(owner));
+      expect((await loadImageModelOptions(owner, true)).find((model) => model.isDefault)).toMatchObject({
+        provider,
+        modelId: preference.modelId,
+        isExplicitDefault: true,
+      });
       const edit = { ...input, editingModelId: preference.modelId, imagePurpose: "Landscapes" };
       expect((await providerPanelOperations.saveProviderModel(edit)).status).toBe("success");
       const scope = await providerPanelOperations.loadPersonalProviderPanelScope(USER_DISC_ID, serverDiscId);
@@ -177,6 +184,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
       expect(entry.capabilities.find((section) => section.capability === "image")?.models).toContainEqual(
         expect.objectContaining({ id: preference.modelId, imagePurpose: edit.imagePurpose, isWorkspaceActive: true }),
       );
+      expect(
+        (await providerPanelOperations.saveProviderModel({ ...edit, imageSupportValues: ["img2img"] })).status,
+      ).toBe("success");
+      expect((await loadImageModelOptions(owner, true)).some((model) => model.isDefault)).toBe(false);
+      await expect(imageModelRepo.setDefault(owner, preference, await imageModelRepo.list(owner))).rejects.toThrow();
     } finally {
       await llmProviderRepo.deleteUserCustomEndpointConnectionGroup(userId, [connectionId]);
     }

@@ -12,11 +12,12 @@ import {
   type StringSelectMenuComponentData,
   type TopLevelComponentData,
 } from "discord.js";
-import { CooldownType } from "@/types/db/schema";
+import type { CooldownType } from "@/types/db/schema";
 import type { PanelReceipt } from "@/types/discord/panel";
 import type { RawDiscordComponent } from "@/types/discord/rawApiTypes";
 import { MODERATION_PANEL_RANGE_SIZE, resolveRangeSelection } from "@/utils/discord/interactions/panelController";
 import {
+  COOLDOWN_TYPE_KEYS,
   buildMemberAccessModalFieldId,
   buildModerationRemoveModalFieldId,
   buildModerationRouteId,
@@ -76,15 +77,6 @@ export interface ModerationPanelPayload {
   components: TopLevelComponentData[];
   flags: MessageFlags.IsComponentsV2;
 }
-
-const COOLDOWN_TYPE_KEYS: Record<CooldownType, string> = {
-  [CooldownType.COMMAND_CATEGORY]: "commands.config.cooldown.type.choice_off",
-  [CooldownType.OFF]: "commands.config.cooldown.type.choice_off",
-  [CooldownType.PER_USER]: "commands.config.cooldown.type.choice_per_user",
-  [CooldownType.PER_CHANNEL]: "commands.config.cooldown.type.choice_per_channel",
-  [CooldownType.SERVER_WIDE]: "commands.config.cooldown.type.choice_server_wide",
-  [CooldownType.STRICT_SERVER_WIDE]: "commands.config.cooldown.type.choice_strict_server_wide",
-};
 
 function formatChannelCooldown(
   locale: string,

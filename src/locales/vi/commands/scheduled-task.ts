@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `Quản lý tác vụ đã lên lịch và lời nhắc.`,
     edit: {
+      picker_question: "Bạn muốn chỉnh sửa tác vụ nào?",
       description: `Chỉnh sửa tác vụ đã lên lịch hoặc lời nhắc.`,
       select_modal_title: `Chỉnh sửa tác vụ đã lên lịch`,
       select_label: `Tác vụ đã lên lịch cần sửa`,
@@ -58,6 +59,7 @@ export default {
 **Kênh:** {target_channel}`,
     },
     remove: {
+      picker_question: "Bạn muốn xóa tác vụ nào?",
       description: `Xóa tác vụ đã lên lịch hoặc lời nhắc.`,
       modal_title: `Xóa tác vụ đã lên lịch`,
       select_label: `Tác vụ đã lên lịch cần xóa`,

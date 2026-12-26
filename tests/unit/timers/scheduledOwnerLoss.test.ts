@@ -11,6 +11,7 @@ import { ShardLeaseCoordinator } from "@/utils/cluster/shardLeases";
 import * as personaCache from "@/utils/cache/tomoriStateCache";
 import * as userCache from "@/utils/cache/userCache";
 import { serverScheduleRepository } from "@/utils/db/repositories";
+import { personaJailRepository } from "@/utils/db/repositories/PersonaJailRepository";
 import { parseShardTopology } from "@/utils/discord/shardOwnership";
 import { log } from "@/utils/misc/logger";
 import * as shutdownState from "@/utils/misc/shutdownState";
@@ -27,6 +28,9 @@ let draining = false;
 beforeAll(initializeLocalizer);
 beforeEach(() => {
   draining = false;
+  spies.push(spyOn(personaJailRepository, "due").mockResolvedValue([]));
+  spies.push(spyOn(personaJailRepository, "next").mockResolvedValue(null));
+  spies.push(spyOn(personaCache, "getCachedAllPersonas").mockResolvedValue([createPersona()]));
   spies.push(spyOn(shutdownState, "isDraining").mockImplementation(() => draining));
   spies.push(
     spyOn(shutdownState, "beginDrain").mockImplementation(() => {
@@ -196,6 +200,58 @@ async function fixture() {
     },
   };
 }
+
+it("releases an overdue persona in its original channel once, even after a restart", async () => {
+  const f = await fixture();
+  f.due.mockResolvedValue([]);
+  const anchor: Message<true> = Reflect.construct(Message, [
+    f.client,
+    {
+      id: "1500000000000000001",
+      content: "Hello",
+      type: 0,
+      author: { id: f.reminder.user_discord_id, username: "Juno", bot: false },
+    },
+    f.channel,
+  ]);
+  f.messages.mockResolvedValue(new Collection([[anchor.id, anchor]]));
+  const releaseAt = new Date(Date.now() - 3_600_000);
+  const guildId = f.channel.guild.id;
+  const release = spyOn(personaJailRepository, "release")
+    .mockResolvedValueOnce({
+      persona_id: 1,
+      channel_disc_id: f.channel.id,
+      jailed_by_disc_id: "warden",
+      reason: "hiding snacks",
+      jailed_at: new Date(releaseAt.getTime() - 48 * 3_600_000),
+      release_at: releaseAt,
+      released_at: releaseAt,
+    })
+    .mockResolvedValue(null);
+  spies.push(
+    release,
+    spyOn(personaJailRepository, "due").mockResolvedValue([
+      { server_id: 1, server_disc_id: guildId, persona_id: 1, release_at: releaseAt },
+    ]),
+  );
+  try {
+    await runAndSettle(f.coordinator);
+    await runAndSettle(f.coordinator);
+    expect(release).toHaveBeenCalledWith(guildId, 1, "expired");
+    expect(f.fetch).toHaveBeenCalledWith(f.channel.id);
+    expect(f.chatCall).toHaveBeenCalledTimes(1);
+    expect(f.chatCall.mock.calls[0][0]).toMatchObject({
+      selectedPersonaId: 1,
+      isManuallyTriggered: true,
+      borrowsTriggerMessage: true,
+      textQuotaSource: "system",
+      manualSystemPrompt: expect.stringMatching(/2.*warden.*hiding snacks/),
+    });
+    expect(f.chatCall.mock.calls[0][0].message).toBe(anchor);
+  } finally {
+    await f.close();
+  }
+});
 
 it("preserves the pending reminder in Task 07's immediate owner-loss shutdown reproduction", async () => {
   const f = await fixture();

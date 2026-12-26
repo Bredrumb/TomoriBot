@@ -9,6 +9,7 @@ export default {
       newer_messages: `只有當這則回覆是對話中的最後一則訊息時，才能使用這些控制項。`,
     },
     panel_notice: {
+      modal_timeout_detail: "我沒能及時載入表單，請再試一次。",
       outdated_heading: `面板已過期`,
       unavailable_heading: `無法使用`,
       empty_heading: `目前無內容`,
@@ -66,6 +67,7 @@ export default {
       hidden_marker_action: `已隱藏另外 {count} 個字元。按下 {action} 查看其餘內容。`,
     },
     pagination: {
+      range: "{first}到{last}",
       page_info: `第 {current} 頁，共 {total} 頁`,
       previous: `← 上一頁`,
       next: `下一頁 →`,
@@ -192,6 +194,10 @@ export default {
     expand_task_button: `顯示完整任務`,
     expand_task_title: `完整任務內容`,
     reminder_triggered_title: `🟡 提醒已觸發（傳送失敗）`,
+    reminder_jail_title: "提醒",
+    reminder_jail_description: "設定這則提醒的人格正在坐牢，所以這次由我自動送出提醒。",
+    task_jail_title: "已略過任務",
+    task_jail_description: "你排定這項任務時選的人格正在坐牢，無法執行任務。",
     task_triggered_title: `🟡 任務已觸發（傳送失敗）`,
     triggered_description: `**排程項目 ID：** \`{reminder_id}\`\n**原始內容：**`,
     triggered_footer_one_time: `生成一直失敗，所以直接顯示排程的內容。這個單次排程已完成並移除。`,

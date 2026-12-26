@@ -115,6 +115,9 @@ export default {
     tools_description: "Được dùng nếu persona có; gợi ý vẫn hoạt động khi không có công cụ. Chọn tối đa {max}.",
     tools_placeholder: "Không có công cụ",
     toggle_modal_title: "Bật/tắt tính khả dụng",
+    toggle_page_question: "Những persona nào được dùng gợi ý này?",
+    toggle_page_description:
+      "Persona được chọn có thể dùng gợi ý này. Khi lưu, bạn chỉ đổi quyền của các persona trên trang này.",
     toggle_group_description:
       "Persona được chọn có thể dùng gợi ý này. Không chọn mục nào sẽ tắt; chọn tất cả bao gồm các persona thêm sau.",
     remove_modal_title: "Xóa gợi ý",

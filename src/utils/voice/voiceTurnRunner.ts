@@ -778,24 +778,10 @@ export function attachVoiceTurnRunner(
       return;
     }
     if (turn.address === "solo" && conversation.group && turn.context) {
-      turn.address = conversation.decide(
-        turn.userId,
-        transcript,
-        turn.context.mainPersona,
-        turn.inputAt,
-        turn.replyingTo,
-      );
+      turn.address = conversation.decide(turn.userId, transcript, turn.context.persona, turn.inputAt, turn.replyingTo);
     }
     if (turn.address !== "solo") session.room.diagnostics?.recordGroupTurn(turn.address);
-    if (
-      conversation.heard(
-        turn.userId,
-        turn.address,
-        transcript,
-        turn.inputAt,
-        turn.context?.mainPersona.persona_nickname,
-      )
-    )
+    if (conversation.heard(turn.userId, turn.address, transcript, turn.inputAt, turn.context?.persona.persona_nickname))
       yieldToConversation(turn);
     if (turn.address === "listen" || turn.address === "quiet") {
       if (running?.turns.includes(turn) && !running.controller.signal.aborted) discardHeldReply(running);
@@ -839,7 +825,7 @@ export function attachVoiceTurnRunner(
     }
     latestTypedInput = input;
     recordHumanActivity();
-    conversation.heard(turn.userId, "direct", turn.transcript, queuedAt, admission.mainPersona.persona_nickname);
+    conversation.heard(turn.userId, "direct", turn.transcript, queuedAt, admission.persona.persona_nickname);
     yieldPeer();
     session.pendingTurn?.textSource?.outcome.resolve("replaced");
     session.pendingTurn = { ...turn, queuedAt };
@@ -923,7 +909,7 @@ export function attachVoiceTurnRunner(
     return streams.begin(
       turn.userId,
       target,
-      { serverId: prepared.mainPersona.server_id, userId: prepared.userId ?? undefined },
+      { serverId: prepared.persona.server_id, userId: prepared.userId ?? undefined },
       turn.signal,
       access.canSend,
       diagnostics && {
@@ -1338,7 +1324,7 @@ export function attachVoiceTurnRunner(
         turn.address = conversation.decide(
           userId,
           joinedText,
-          prepared.mainPersona,
+          prepared.persona,
           segment.firstPacketAt,
           turn.replyingTo,
         );
@@ -1781,7 +1767,7 @@ async function transcribeVoiceBatch(
   onStart?: () => void,
 ): Promise<SegmentTranscription> {
   const result = await transcribeAudioBuffer({
-    serverId: prepared.mainPersona.server_id,
+    serverId: prepared.persona.server_id,
     userId: prepared.userId ?? undefined,
     targets: [target],
     mayAttempt: access.canSend,
@@ -1819,7 +1805,7 @@ async function prepareVoiceInput(
     speaker,
     userId,
     locale,
-    mainPersona,
+    persona,
     personaId,
     voiceChannel,
     isCurrentSpeaker,
@@ -1844,7 +1830,7 @@ async function prepareVoiceInput(
     return;
 
   const routes = await resolveVoiceTurnRoutes({
-    persona: { ...mainPersona, persona_id: personaId },
+    persona: { ...persona, persona_id: personaId },
     channel: voiceChannel,
     userId: turn.kind === "relay" ? null : reminder ? (reminder.created_by_user_id ?? null) : userId,
     needsTranscription: microphone,
@@ -1894,7 +1880,7 @@ async function prepareVoiceInput(
   }
   if (!text.invocation || speech.failureReason || routes.transcription?.failureReason) {
     log.warn("Voice turn has no eligible route", undefined, {
-      serverId: mainPersona.server_id,
+      serverId: persona.server_id,
       metadata: {
         speakerDiscId: turn.userId,
         text: text.failureReason,
@@ -1919,12 +1905,12 @@ async function prepareVoiceInput(
         serverDiscId: session.guildId,
         userDiscId: turn.userId,
         channelId: voiceChannel.id,
-        cooldownType: mainPersona.config.cooldown_type ?? CooldownType.OFF,
+        cooldownType: persona.config.cooldown_type ?? CooldownType.OFF,
         member: speaker,
         isAutochatOverride: false,
         author: speaker.user,
         locale,
-        botName: mainPersona.persona_nickname,
+        botName: persona.persona_nickname,
         notifyUser: false,
       }));
     if (rejected) return;
@@ -1932,7 +1918,7 @@ async function prepareVoiceInput(
       shouldApplyTextQuota: true,
       isPersonaJob: false,
       triggerKey: textQuotaTriggerKey,
-      serverId: mainPersona.server_id,
+      serverId: persona.server_id,
       userDiscId: turn.userId,
       channel: voiceChannel,
       locale,
@@ -1952,7 +1938,7 @@ async function prepareVoiceInput(
     canPublish,
     warn,
     routes,
-    mainPersona,
+    persona,
     personaId,
     voiceChannel,
   };
@@ -2035,15 +2021,12 @@ async function processVoiceReply(
     active.turns = [turn];
     if (session.activeTurn?.controller === active.controller) session.activeTurn.userId = turn.userId;
   }
-  const { speaker, isCurrentSpeaker, canPublish, warn, routes, mainPersona, personaId, voiceChannel } = context;
+  const { speaker, isCurrentSpeaker, canPublish, warn, routes, persona, personaId, voiceChannel } = context;
   const { text, speech } = routes;
   if (!text.invocation || speech.failureReason) return;
   const canTrigger = async () => !signal.aborted && (await context.canTrigger()) && !signal.aborted;
   const expression = resolveSpokenExpression(speech);
-  const speakerNames = [
-    mainPersona.persona_nickname,
-    ...collectPersonaNameAliases(mainPersona, mainPersona.persona_nickname),
-  ];
+  const speakerNames = [persona.persona_nickname, ...collectPersonaNameAliases(persona, persona.persona_nickname)];
   const inputs = prepared.flatMap(({ turn, context }) => {
     if (!hasSpeakerInput(turn)) return [];
     const transcript =
@@ -2076,7 +2059,7 @@ async function processVoiceReply(
       serverDiscId: session.guildId,
       cooldownUserDiscId: turn.userId,
       message: trigger,
-      tomoriState: mainPersona,
+      tomoriState: persona,
       locale: context.locale,
       notifyUser: false,
     }))
@@ -2107,7 +2090,7 @@ async function processVoiceReply(
     if (entry.id === last?.utterance.id) return [];
     if (entry.authorType !== "persona" || !entry.content || !/[:ï¼š]/u.test(entry.content)) return [entry];
     const filter =
-      entry.authorName === mainPersona.persona_nickname
+      entry.authorName === persona.persona_nickname
         ? filterHistoryLabels
         : createSpokenNameLabelFilter([entry.authorName], expression.pairedTags);
     const content = filter(entry.content, true);
@@ -2221,7 +2204,7 @@ async function processVoiceReply(
           },
         };
         log.warn("Voice reply clause could not be synthesized", {
-          serverId: mainPersona.server_id,
+          serverId: persona.server_id,
           metadata: { speakerDiscId: turn.userId, backend: result.backendKey, error: result.errorKind },
         });
         return null;
@@ -2354,7 +2337,7 @@ async function processVoiceReply(
   let heardReply: SimplifiedMessageForContext | undefined;
   const storeHeard = (heard: string, captionId: string | undefined, complete: boolean) => {
     if (!heard || heardReply || !canShareLookupReply()) return;
-    const reply = appendSpokenPersonaHistory(session, mainPersona, captionId ?? `${trigger.id}-reply`, heard);
+    const reply = appendSpokenPersonaHistory(session, persona, captionId ?? `${trigger.id}-reply`, heard);
     heardReply = reply;
     if (complete && nudge) conversation.answered(voiceHumanListeners(session), heard, true);
     else if (complete && inputs.length)
@@ -2369,7 +2352,7 @@ async function processVoiceReply(
         kind: "persona",
         id: reply.id,
         channel: voiceChannel,
-        name: mainPersona.persona_nickname,
+        name: persona.persona_nickname,
         content: heard,
         speakerIds: [
           ...new Set([
@@ -2730,7 +2713,7 @@ async function processVoiceReply(
         const caption = await sendPersonaPost(
           {
             channel: voiceChannel,
-            persona: mainPersona,
+            persona,
             abortSignal: signal,
             isExecutionCancelled: () => !isCurrentSpeaker() || !canShareLookupReply(),
             selfReplyChain: createSelfReplyChain(turn.userId),

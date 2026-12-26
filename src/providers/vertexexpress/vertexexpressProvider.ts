@@ -14,7 +14,7 @@ import type {
 } from "discord.js";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { buildStreamContext } from "@/utils/provider/streamContext";
-import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
+import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { type ToolStateForContext, getAvailableToolsWithMCP } from "@/tools/toolRegistry";
 import { applyStreamContextAvailability } from "@/tools/availability";
 import type { StreamingContext } from "@/types/tool/interfaces";
@@ -246,9 +246,7 @@ export class VertexexpressProvider
       message: messageParts,
       config: {
         responseModalities: ["IMAGE"],
-        imageConfig: {
-          aspectRatio: request.aspectRatio,
-        },
+        imageConfig: buildGeminiImageConfig(request.model, request.aspectRatio, request.playfulInteraction),
       },
     });
     const rejection = getProviderContentRejectionCode(response);

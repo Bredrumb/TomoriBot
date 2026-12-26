@@ -1,6 +1,18 @@
+import type { ImageModelOption } from "@/utils/provider/usableImageModels";
+import * as userCache from "@/utils/cache/userCache";
+import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
+import { buildImageModelPicker } from "@/utils/discord/ui/imageModelPicker";
+import type { RawModalPayload } from "@/utils/discord/ui/configModals";
+import { validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { ChatInputCommandInteraction, Client } from "discord.js";
+import {
+  MessageFlags,
+  MessageFlagsBitField,
+  RESTJSONErrorCodes,
+  type ChatInputCommandInteraction,
+  type Client,
+} from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type { ProviderPanelEntry } from "@/types/discord/providerPanel";
 import { providerPanelOperations, type LoadedProviderPanelScope } from "@/utils/provider/providerPanelOperations";
@@ -31,6 +43,7 @@ import {
   PROVIDERS_ENTRIES_PER_SELECTOR_PAGE,
   type ProvidersPanelRenderInput,
 } from "@/utils/discord/ui/providersPanel";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { createPersona } from "../../helpers/fixtures";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as providerOptionRegistry from "@/utils/provider/providerOptionRegistry";
@@ -59,6 +72,22 @@ it("returns a provider panel with a receipt from an already acknowledged compone
 
 const WIRE_CONTRACT_V1: ReadonlyArray<readonly [string, ProvidersPanelRoute]> = [
   ["providers:v1:select:en-US", { action: "select", locale: "en-US" }],
+  ["providers:v1:image-open:en-US:0", { action: "image-models-open", locale: "en-US", start: 0 }],
+  [
+    "providers:v1:image-page:en-US:1:default",
+    { action: "image-models-page", locale: "en-US", start: 1, mode: "default" },
+  ],
+  [
+    "providers:v1:image-submit:en-US:9:abcd1234:nonce1234567:default",
+    {
+      action: "image-models-submit",
+      locale: "en-US",
+      start: 9,
+      mode: "default",
+      fp: "abcd1234",
+      nonce: "nonce1234567",
+    },
+  ],
   ["providers:v1:retry:en-US", { action: "retry", locale: "en-US" }],
   ["providers:v1:range-open:en-US", { action: "range-open", locale: "en-US" }],
   ["providers:v1:range-cancel:en-US", { action: "range-cancel", locale: "en-US" }],
@@ -132,6 +161,21 @@ const WIRE_CONTRACT_V1: ReadonlyArray<readonly [string, ProvidersPanelRoute]> = 
   ["providers:v1:add-submit:en-US:abcdefgh", { action: "add-submit", locale: "en-US", nonce: "abcdefgh" }],
   ["providers:v1:endpoint-submit:en-US:abcdefgh", { action: "endpoint-submit", locale: "en-US", nonce: "abcdefgh" }],
 ];
+
+function imageChoices(source: "server" | "personal", count: number): ImageModelOption[] {
+  return Array.from({ length: count }, (_, index) => ({
+    source,
+    kind: "image",
+    name: `image-${index}`,
+    modelId: index + 1,
+    provider: "openrouter",
+    providerLabel: "OpenRouter",
+    purpose: "Illustration",
+    enabled: true,
+    imageSupports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: false },
+    isDefault: index === 0,
+  }));
+}
 
 const scope: LoadedProviderPanelScope = {
   state: { server_id: 42 } as TomoriState,
@@ -277,14 +321,17 @@ describe("providers routes", () => {
     }
   });
 
-  it("guarantees 20-action exhaustiveness across catalog, accepted actions, wire contract, and route handler comparisons", () => {
-    const ACCEPTED_20_ACTIONS = [
+  it("guarantees action exhaustiveness across catalog, accepted actions, wire contract, and route handler comparisons", () => {
+    const ACCEPTED_ACTIONS = [
       "add-submit",
       "edit-endpoint-open",
       "edit-endpoint-submit",
       "edit-provider-open",
       "edit-provider-submit",
       "endpoint-submit",
+      "image-models-open",
+      "image-models-page",
+      "image-models-submit",
       "model-close",
       "model-open",
       "model-range",
@@ -310,26 +357,29 @@ describe("providers routes", () => {
     );
     const handlerActions = new Set([...routesSource.matchAll(/route\.action === "([a-z0-9-]+)"/g)].map((m) => m[1]));
 
-    expect(wireActions).toEqual(ACCEPTED_20_ACTIONS);
-    expect(codecTableActions).toEqual(ACCEPTED_20_ACTIONS);
+    expect(wireActions).toEqual(ACCEPTED_ACTIONS);
+    expect(codecTableActions).toEqual(ACCEPTED_ACTIONS);
 
-    expect(handlerActions.size).toBe(20);
-    expect([...handlerActions].sort()).toEqual(ACCEPTED_20_ACTIONS);
-    expect(ACCEPTED_20_ACTIONS.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !ACCEPTED_20_ACTIONS.includes(a))).toEqual([]);
+    expect(handlerActions.size).toBe(ACCEPTED_ACTIONS.length);
+    expect([...handlerActions].sort()).toEqual(ACCEPTED_ACTIONS);
+    expect(ACCEPTED_ACTIONS.filter((a) => !handlerActions.has(a))).toEqual([]);
+    expect([...handlerActions].filter((a) => !ACCEPTED_ACTIONS.includes(a))).toEqual([]);
     expect(codecTableActions.filter((a) => !handlerActions.has(a))).toEqual([]);
     expect([...handlerActions].filter((a) => !codecTableActions.includes(a))).toEqual([]);
   });
 
   it("guarantees producer coverage against production UI and modal surfaces with explicit allowlist for producerless actions", () => {
     const PRODUCERLESS_ACTIONS = ["model-open", "model-close", "range-cancel", "range-open", "range-page"] as const;
-    const ACCEPTED_20_ACTIONS = [
+    const ACCEPTED_ACTIONS = [
       "add-submit",
       "edit-endpoint-open",
       "edit-endpoint-submit",
       "edit-provider-open",
       "edit-provider-submit",
       "endpoint-submit",
+      "image-models-open",
+      "image-models-page",
+      "image-models-submit",
       "model-close",
       "model-open",
       "model-range",
@@ -364,10 +414,26 @@ describe("providers routes", () => {
     );
     customIds.push(buildProviderModelModal("en-US", "provider", "google", "text", null, "nonce1234567").custom_id);
 
+    const models = imageChoices("server", 10);
+    customIds.push(
+      buildImageModelPicker(
+        PROVIDERS_ROUTE_NAMESPACE,
+        { kind: "server", ownerId: 42 },
+        {
+          action: "image-models-open",
+          locale: "en-US",
+          start: 9,
+          mode: "default",
+        },
+        "nonce1234567",
+        models,
+      ).custom_id,
+    );
     const panelInputs: ProvidersPanelRenderInput[] = [
       {
         locale: "en-US",
         entries: scope.data.entries,
+        imageModels: models,
         initialEntryId: "provider:google",
         readStatus: "fresh",
         page: { kind: "entry", entryId: "provider:google" },
@@ -486,7 +552,7 @@ describe("providers routes", () => {
     }
 
     const unionedActions = [...new Set([...producedActions, ...PRODUCERLESS_ACTIONS])].sort();
-    expect(unionedActions).toEqual(ACCEPTED_20_ACTIONS);
+    expect(unionedActions).toEqual(ACCEPTED_ACTIONS);
   });
 
   it("enforces exact 100-character bound for the maximum personal route and covers guild namespace", () => {
@@ -539,6 +605,7 @@ describe("providers routes", () => {
     expect(parseProvidersPanelRoute(parsed("providers:v1:model-submit:en-US:provider:google:text:0"))).toBeNull();
 
     expect(parseProvidersPanelRoute(parsed("providers:v1:select:en-US:extra"))).toBeNull();
+    expect(parseProvidersPanelRoute(parsed("providers:v1:image-open:en-US:0:unknown"))).toBeNull();
     expect(parseProvidersPanelRoute(parsed("providers:v1:range:en-US:1:extra"))).toBeNull();
 
     expect(parseProvidersPanelRoute(parsed("providers:v1:range:en-US:-1"))).toBeNull();
@@ -609,6 +676,102 @@ describe("providers routes", () => {
 
     await route.execute({} as Client, interaction as never, parsed(customId));
     expect(calls).toEqual(["deferUpdate", "write:personal:77:", "editReply"]);
+  });
+
+  it("keeps the personal default picker in scope across range pages and saves the single trailing choice", async () => {
+    const imageModels = imageChoices("personal", 91);
+    const personalScope: LoadedProviderPanelScope = {
+      scopeKind: "personal",
+      ownerId: 77,
+      state: null,
+      routeNamespace: PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
+      data: { ...scope.data, imageModels },
+    };
+    const modals: RawModalPayload[] = [];
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
+    const invalidate = spyOn(userCache, "invalidateUserCache").mockImplementation(() => undefined);
+    const route = createProvidersInteractionRoute(
+      {
+        resolveScope: async () => personalScope,
+        showImageModelModal: async (_interaction, modal) => {
+          modals.push(modal);
+        },
+        takeImageModel: () => "0",
+      },
+      {
+        namespace: PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
+        authorize: () => true,
+        includeBrave: false,
+        allowRotation: false,
+      },
+    );
+    const dispatch = async (customId: string, kind: "button" | "modal" = "button") => {
+      const interaction = createRouteInteraction({ customId, kind, isManager: false });
+      await route.execute({} as Client, interaction as never, parsed(customId));
+      return interaction;
+    };
+    try {
+      const first = await dispatch("personal-providers:v1:image-page:en-US:1:default");
+      expect(JSON.stringify(first.edits)).toContain("personal-providers:v1:image-page:en-US:2:default");
+      const last = await dispatch("personal-providers:v1:image-page:en-US:2:default");
+      const openId = "personal-providers:v1:image-open:en-US:90:default";
+      expect(JSON.stringify(last.edits)).toContain(openId);
+      expect((await dispatch(openId)).calls).toHaveLength(0);
+      const modal = modals[0];
+      expect(validateRawModalLimits(modal).violations).toEqual([]);
+      const radio = modal.components[0].component;
+      expect(radio?.options?.map((option) => [option.value, option.default])).toEqual([
+        ["auto", true],
+        ["0", false],
+      ]);
+      expect(radio?.options?.[1].label).toContain("image-90");
+      imageModels[0].isExplicitDefault = true;
+      await dispatch(modal.custom_id, "modal");
+      expect(save).not.toHaveBeenCalled();
+      imageModels[0].isExplicitDefault = false;
+      const submit = await dispatch(modal.custom_id, "modal");
+      expect(submit.calls[0].method).toBe("deferUpdate");
+      expect(save).toHaveBeenCalledWith(
+        { kind: "personal", ownerId: 77 },
+        { provider: "openrouter", modelId: 91 },
+        expect.arrayContaining([{ provider: "openrouter", modelId: 1, enabled: true, isExplicitDefault: false }]),
+      );
+      expect(invalidate).toHaveBeenCalledWith(submit.user.id);
+      expect(JSON.stringify(submit.edits)).toContain("personal-providers:v1:image-page:en-US:1:default");
+    } finally {
+      save.mockRestore();
+      invalidate.mockRestore();
+    }
+  });
+
+  it("rechecks server management permission and read status before opening or saving a default", async () => {
+    const imageModels = imageChoices("server", 2);
+    const server = { ...scope, data: { ...scope.data, imageModels } };
+    const opens: RawModalPayload[] = [];
+    const route = createProvidersInteractionRoute({
+      resolveScope: async () => server,
+      showImageModelModal: async (_interaction, modal) => {
+        opens.push(modal);
+      },
+      takeImageModel: () => "1",
+    });
+    const save = spyOn(imageModelRepo, "setDefault").mockResolvedValue(true);
+    const dispatch = async (customId: string, kind: "button" | "modal", isManager: boolean) => {
+      const interaction = createRouteInteraction({ customId, kind, isManager });
+      await route.execute({} as Client, interaction as never, parsed(customId));
+    };
+    try {
+      const openId = "providers:v1:image-open:en-US:0:default";
+      await dispatch(openId, "button", false);
+      expect(opens).toHaveLength(0);
+      await dispatch(openId, "button", true);
+      await dispatch(opens[0].custom_id, "modal", false);
+      server.data.readStatus = "stale";
+      await dispatch(opens[0].custom_id, "modal", true);
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      save.mockRestore();
+    }
   });
 
   it("opens Edit Provider directly with the provider-scoped rotation count", async () => {
@@ -1962,17 +2125,51 @@ describe("providers routes", () => {
   });
 
   it("defers the slash command before panel data loads", async () => {
-    const calls: string[] = [];
-    const interaction = {
-      deferReply: async () => calls.push("deferReply"),
-      editReply: async () => calls.push("editReply"),
-    } as unknown as ChatInputCommandInteraction;
-
-    await executeProvidersCommand(interaction, "en-US", async () => {
-      calls.push("load");
-      return { components: [], flags: 32768 };
+    const { interaction, calls } = makeFakeInteraction();
+    await executeProvidersCommand(interaction as unknown as ChatInputCommandInteraction, "en-US", async () => {
+      expect(calls).toEqual([{ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral, withResponse: true }] }]);
+      return { components: [], flags: MessageFlags.IsComponentsV2 };
     });
-    expect(calls).toEqual(["deferReply", "load", "editReply"]);
+    expect(calls.map(({ method }) => method)).toEqual(["deferReply", "editReply"]);
+  });
+
+  it.each([
+    ["a private pending reply", MessageFlags.Ephemeral | MessageFlags.Loading, true],
+    ["a completed private reply", MessageFlags.Ephemeral, false],
+    ["a public pending reply", MessageFlags.Loading, false],
+    ["an unavailable reply", null, false],
+  ] as const)("handles an acknowledgement conflict with %s", async (_, flags, resume) => {
+    const { interaction, calls } = makeFakeInteraction({
+      deferReply: async () => {
+        throw Object.assign(new Error(), { code: RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged });
+      },
+      fetchReply: async () => {
+        if (flags === null) throw new Error();
+        return { id: "original", createdTimestamp: Date.now(), flags: new MessageFlagsBitField(flags) };
+      },
+    });
+    const command = interaction as unknown as ChatInputCommandInteraction;
+    let loads = 0;
+    await executeProvidersCommand(command, "en-US", async () => {
+      loads++;
+      expect(command.deferred).toBe(true);
+      expect(command.ephemeral).toBe(true);
+      return { components: [], flags: MessageFlags.IsComponentsV2 };
+    });
+    expect(loads).toBe(resume ? 1 : 0);
+    expect(calls.map(({ method }) => method)).toEqual(resume ? ["editReply"] : []);
+  });
+
+  it("propagates other deferral errors without trying to recover the reply", async () => {
+    const error = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+    const { interaction } = makeFakeInteraction({
+      deferReply: async () => {
+        throw error;
+      },
+    });
+    await expect(executeProvidersCommand(interaction as unknown as ChatInputCommandInteraction, "en-US")).rejects.toBe(
+      error,
+    );
   });
 
   it("offers registration-failed copy only when the provider rejects the key", async () => {

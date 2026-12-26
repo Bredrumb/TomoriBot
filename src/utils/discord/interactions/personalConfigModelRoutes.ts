@@ -41,6 +41,8 @@ export async function handlePersonalConfigModelRoutes(context: PersonalConfigPos
   const { interaction, route, dependencies } = context;
 
   if (route.action === "image-models-page" || route.action === "image-models-submit") {
+    if (route.action === "image-models-page" && !interaction.isButton())
+      throw new Error("Image model pagination requires a button");
     if (route.action === "image-models-submit" && !interaction.isModalSubmit())
       throw new Error("Image model selection requires a modal");
     const panelReceipt =
@@ -64,7 +66,7 @@ export async function handlePersonalConfigModelRoutes(context: PersonalConfigPos
       scope: context.scope,
       category: "models",
       page: "switch",
-      imageModelStart: route.action === "image-models-page" ? route.start : undefined,
+      imageModelPage: route.action === "image-models-page" ? route : undefined,
       panelReceipt,
       dependencies,
     });
