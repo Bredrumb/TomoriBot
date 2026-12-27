@@ -42,7 +42,7 @@ We use data to provide requested features and paid benefits under our agreement 
 
 ## Your choices and rights
 
-- Use `/personal config` for message visibility, memory use, and persona pings. Review or remove memories with `/personal memories` or `/memories`. Use `/export` for settings and memories.
+- Use `/personal config` for message visibility, memory use, and persona pings. Review or remove memories with `/personal memories` or `/memories`. Use `/personal export` for settings and memories.
 - `/personal nuke` erases personal settings, memories, keys, usage counts, and reminders for or by you. Privacy opt-outs survive. Turn off persona pings again if desired. Shared memories and documents stay with authorship removed. **If someone else saved information about you, you can email us directly to request removal**, even if you never used the bot.
 - Server managers can run `/nuke` before removing the bot. Removing it alone keeps server data for a future invitation. Email us to access, unlink, or erase subscription records separately. Unlinking ends access and sponsorships, removes detailed local usage, and requests deletion of the managed key. Cancel billing through Patreon.
 - Depending on the law that applies to you, including in the EEA, UK, or Switzerland, you can request access, correction, erasure, restriction, or a portable copy, object to processing, or complain to your local authority. See the [EEA authority directory](https://www.edpb.europa.eu/about-edpb/our-members_en), [UK Information Commissioner's Office](https://ico.org.uk/make-a-complaint/), or [Philippine National Privacy Commission](https://privacy.gov.ph/file-a-complaint/).
