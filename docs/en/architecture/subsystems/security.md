@@ -45,6 +45,7 @@ Server-wide provider keys support pooled failover and load balancing via `src/ut
 - **Personal scope isolation**: personal provider credentials (`/personal providers`) bypass rotation pools entirely. They edit the user's primary saved credential directly and never read or write server rotation rows.
 
 ## Copying server credentials
+<!-- anchor: copying-server-credentials -->
 
 `credential_owner_user_id` identifies the user who supplied each server credential in
 `saved_provider_configs`, `api_key_rotation` and `opt_api_keys`. Each custom endpoint capability
@@ -55,11 +56,15 @@ remain usable with a null owner.
 `ProviderOwnershipRepository` verifies unassigned keys against the stored value and supports
 [host assignment](/self-hosting/maintenance/#assign-provider-ownership). Ownership controls copying
 only. A manager replacing a credential gets copy access to the replacement. Changing an
-authenticated endpoint URL requires submitting a token again.
+authenticated endpoint URL requires submitting a token again. An authenticated endpoint with
+a missing token or a legacy placeholder needs a replacement token before verification.
 
 `ProviderCopyRepository` checks source ownership and destination conflicts in one transaction.
-It re-encrypts each destination credential so activity tracking can distinguish the copies. It
-copies scoped registrations and creates fresh connections and model rows for custom endpoints.
+The review includes image model purposes, so editing a purpose invalidates the selection.
+Each distinct endpoint token gets fresh ciphertext in the destination. Capabilities that shared
+a token still share it there, so activity on one keeps the others active without renewing the
+source token. The copy includes scoped registrations and creates new connections and model rows
+for custom endpoints.
 The destination's active configuration, personal credentials, host authentication and usage
 counters stay out of the transfer.
 

@@ -144,10 +144,11 @@ docker compose up -d
 credential cache.
 
 ## Assign provider ownership
+<!-- anchor: assign-provider-ownership -->
 
 If you host the bot and have access to its database, you can assign existing server credentials
-in bulk. The server and user must already be known to the bot. Replace the placeholders with their
-Discord IDs and review the counts first.
+in bulk. Run this command with the same secret source as the bot. The bot must already know
+the server and user. Replace the placeholders with their Discord IDs and review the counts first.
 
 ```bash
 bun run assign-provider-owner --server <server-id> --user <user-id>

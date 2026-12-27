@@ -1,9 +1,6 @@
 import { parseArgs } from "node:util";
-import { config } from "dotenv";
-import { sql } from "@/utils/db/client";
-import { assignProviderOwner } from "@/utils/db/repositories/ProviderOwnershipRepository";
+import { loadInitializedKeyManager } from "../lib/keyManagerBootstrap";
 
-config({ path: process.env.TOMORI_ENV_FILE || ".env", quiet: true });
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
@@ -23,14 +20,24 @@ if (values.help || !values.user || !values.server || !snowflake.test(values.user
   if (!values.help) process.exitCode = 1;
 } else {
   try {
-    const counts = await assignProviderOwner(values.server, values.user, { all: !!values.all, apply: !!values.apply });
-    const total = counts.providers + counts.backups + counts.optional + counts.endpoints;
-    console.log(`${values.apply ? "APPLY" : "PREVIEW"}  Server ${values.server}  User ${values.user}`);
-    console.table(counts);
-    console.log(
-      `${values.apply ? "Assigned" : "Would assign"} ${total} entries, including ${counts.reassigned} from other owners.`,
-    );
-    if (!values.apply) console.log("No changes made. Add --apply to save.");
+    await loadInitializedKeyManager();
+    const { sql } = await import("@/utils/db/client");
+    const { assignProviderOwner } = await import("@/utils/db/repositories/ProviderOwnershipRepository");
+    try {
+      const counts = await assignProviderOwner(values.server, values.user, {
+        all: !!values.all,
+        apply: !!values.apply,
+      });
+      const total = counts.providers + counts.backups + counts.optional + counts.endpoints;
+      console.log(`${values.apply ? "APPLY" : "PREVIEW"}  Server ${values.server}  User ${values.user}`);
+      console.table(counts);
+      console.log(
+        `${values.apply ? "Assigned" : "Would assign"} ${total} ${total === 1 ? "entry" : "entries"}, including ${counts.reassigned} from other owners.`,
+      );
+      if (!values.apply) console.log("No changes made. Add --apply to save.");
+    } finally {
+      await sql.close();
+    }
   } catch (error) {
     console.error(
       error instanceof Error && error.message === "Unknown server or user"
@@ -38,7 +45,5 @@ if (values.help || !values.user || !values.server || !snowflake.test(values.user
         : "Could not assign ownership. Check the database connection, schema and permissions.",
     );
     process.exitCode = 1;
-  } finally {
-    await sql.close();
   }
 }

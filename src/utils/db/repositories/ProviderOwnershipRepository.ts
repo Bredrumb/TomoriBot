@@ -2,6 +2,7 @@ import type { SQL } from "bun";
 import { sql } from "@/utils/db/client";
 import { keyManager } from "@/utils/security/keyManager";
 import { getStaticProviderInfo } from "@/utils/provider/providerInfoRegistry";
+import { CUSTOM_ENDPOINT_PLACEHOLDER_KEY } from "@/utils/provider/legacyCustomProvider";
 import { isValidCustomEndpointLabel } from "@/utils/provider/customProviderUtils";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
 
@@ -20,6 +21,7 @@ export interface ServerCredential {
   key_version: number;
   revision: string;
   enabled: boolean;
+  shared_token_id?: number;
   connection_id?: number | null;
   label?: string | null;
   requires_auth?: boolean | null;
@@ -54,6 +56,25 @@ async function loadCredentials(db: SQL, serverId: number, lock: boolean) {
     WHERE s.server_id = ${serverId} AND s.provider NOT IN ('vertex','custom')
     ORDER BY c.connection_id, s.saved_config_id ${lock ? db`FOR UPDATE OF s` : db``}
   `;
+  const authenticated = primary.filter((k) => k.requires_auth && k.has_key);
+  for (const [version, keys] of Map.groupBy(authenticated, (k) => k.key_version)) {
+    const ids = db.array(
+      keys.map((key) => key.id),
+      "int4",
+    );
+    const tokens = await db<{ ids: number[]; usable: boolean }[]>`
+      SELECT array_agg(saved_config_id ORDER BY saved_config_id) AS ids,
+             pgp_sym_decrypt(api_key,${keyManager.getKey(version)}) NOT IN ('', ${CUSTOM_ENDPOINT_PLACEHOLDER_KEY}) AS usable
+      FROM saved_provider_configs
+      WHERE saved_config_id=ANY(${ids}) AND COALESCE(key_version,1)=${version} AND api_key IS NOT NULL
+      GROUP BY api_key
+    `;
+    for (const key of keys) {
+      const token = tokens.find(({ ids }) => ids.includes(key.id));
+      key.has_key = token?.usable === true;
+      key.shared_token_id = token?.ids[0];
+    }
+  }
   const backups = await db<ServerCredential[]>`
     SELECT 'backup' AS kind, rotation_key_id AS id, provider, credential_owner_user_id AS owner_id,
            true AS has_key, COALESCE(key_version,1) AS key_version, credential_activity_epoch::text AS revision, is_enabled AS enabled
@@ -118,6 +139,20 @@ export async function resolveProviderActor(db: SQL, server: string, user: string
     WHERE server_disc_id=${server} AND NOT is_dm_channel AND user_disc_id=${user}
   `;
   return actor;
+}
+
+export async function verifiableProviderIds(server: string, user: string): Promise<Set<string>> {
+  const actor = await resolveProviderActor(sql, server, user);
+  const ids = new Set<string>();
+  if (!actor) return ids;
+  for (const group of await loadProviderGroups(sql, actor.server_id)) {
+    const eligible =
+      group.kind === "endpoint"
+        ? copyAccess(group, actor.user_id) === "unverified"
+        : [...group.keys, ...group.backups].some((key) => key.owner_id === null && key.has_key);
+    if (eligible) ids.add(group.id);
+  }
+  return ids;
 }
 
 async function setOwner(tx: SQL, key: ServerCredential, actor: number) {

@@ -1,5 +1,4 @@
-import { sql } from "@/utils/db/client";
-import { loadProviderGroups, verifyProviderOwnership } from "@/utils/db/repositories/ProviderOwnershipRepository";
+import { verifiableProviderIds, verifyProviderOwnership } from "@/utils/db/repositories/ProviderOwnershipRepository";
 import { log } from "@/utils/misc/logger";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { openImageModelPicker, saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
@@ -210,16 +209,8 @@ async function defaultResolveScope(
     forceRefresh,
   );
   if (interaction.guildId && scope?.state && scope.data.readStatus === "fresh") {
-    const groups = await loadProviderGroups(sql, scope.state.server_id);
-    for (const entry of scope.data.entries) {
-      const group = groups.find((g) => g.id === entry.id);
-      if (group)
-        entry.canVerifyOwnership =
-          group.kind === "endpoint"
-            ? group.keys.length === group.keys[0].connection_count &&
-              group.keys.every((k) => k.owner_id === null && k.has_key && k.requires_auth)
-            : [...group.keys, ...group.backups].some((k) => k.owner_id === null && k.has_key);
-    }
+    const verifiable = await verifiableProviderIds(interaction.guildId, interaction.user.id);
+    for (const entry of scope.data.entries) entry.canVerifyOwnership = verifiable.has(entry.id);
   }
   return scope;
 }

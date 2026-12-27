@@ -129,7 +129,11 @@ describe("/copy providers review", () => {
     const member = {
       id: other,
       name: "Reading Club",
-      members: { cache: new Map(), fetch: async () => ({ permissions: { has: () => false } }) },
+      ownerId: "100000000000000004",
+      members: {
+        cache: new Map(),
+        fetch: async () => ({ guild: { ownerId: "100000000000000004" }, permissions: { has: () => false } }),
+      },
     };
     const client = {
       guilds: {
@@ -162,7 +166,15 @@ describe("/copy providers review", () => {
       ids.mockRestore();
     }
   });
-  for (const outcome of ["confirm", "cancel", "lost-source", "lost-target", "no-manager", "empty"] as const) {
+  for (const outcome of [
+    "confirm",
+    "cancel",
+    "lost-source",
+    "former-owner",
+    "lost-target",
+    "no-manager",
+    "empty",
+  ] as const) {
     it(`checks permissions and writes only a confirmed selection (${outcome})`, async () => {
       const from = "100000000000000001";
       const to = "100000000000000002";
@@ -180,7 +192,15 @@ describe("/copy providers review", () => {
             reads++;
             return {
               name: "Garden Club",
-              members: { fetch: async () => ({ permissions: { has: () => outcome !== "lost-source" || reads < 3 } }) },
+              ownerId: "100000000000000003",
+              members: {
+                fetch: async () => ({
+                  guild: {
+                    ownerId: outcome === "former-owner" && reads === 3 ? interaction.user.id : "100000000000000003",
+                  },
+                  permissions: { has: () => outcome !== "lost-source" || reads < 3 },
+                }),
+              },
             };
           },
         },

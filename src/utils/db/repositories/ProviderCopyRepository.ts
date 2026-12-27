@@ -34,6 +34,12 @@ export interface CopyCandidate {
   revision: string;
 }
 
+interface ImagePurpose {
+  saved_config_id: number;
+  diffusion_model_id: number;
+  purpose: string;
+}
+
 interface Registration {
   id: number;
   provider: string;
@@ -89,10 +95,20 @@ async function planCopy(db: SQL, source: string, target: string, user: string, l
     FROM custom_endpoints m JOIN custom_endpoint_connections c USING(connection_id)
     WHERE c.server_id=${actor.server_id} ORDER BY m.custom_endpoint_id
   `;
+  const purposes = await db<ImagePurpose[]>`
+    SELECT p.saved_config_id,p.diffusion_model_id,p.purpose FROM image_model_preferences p
+    JOIN saved_provider_configs s USING(saved_config_id)
+    JOIN image_diffusion_models m ON m.diffusion_model_id=p.diffusion_model_id AND m.provider=s.provider
+    WHERE s.server_id=${actor.server_id} AND p.purpose IS NOT NULL AND NOT m.is_deprecated
+    ORDER BY p.saved_config_id,p.diffusion_model_id
+  `;
   const items = groups.map((group) => {
     const credentials = group.keys;
     const registrationsForGroup = (group.kind === "endpoint" ? models : registrations).filter((m) =>
       credentials.some((k) => k.provider === m.provider),
+    );
+    const imagePurposes = purposes.filter((p) =>
+      credentials.some((k) => k.kind === "primary" && k.id === p.saved_config_id),
     );
     const access = copyAccess(group, actor.user_id);
     const conflict = existing.some(
@@ -111,10 +127,10 @@ async function planCopy(db: SQL, source: string, target: string, user: string, l
       models: registrationsForGroup.length,
       requiresAuth: credentials.some((k) => k.requires_auth),
       revision: createHash("sha256")
-        .update(JSON.stringify([group, registrationsForGroup]))
+        .update(JSON.stringify([group, registrationsForGroup, imagePurposes]))
         .digest("hex"),
     };
-    return { candidate, credentials, backups, registrations: registrationsForGroup };
+    return { candidate, credentials, backups, registrations: registrationsForGroup, imagePurposes };
   });
   return { items, destination, actor: actor.user_id };
 }
@@ -174,7 +190,14 @@ async function cloneModel(tx: SQL, model: CustomEndpointRow, oldProvider: string
   return rows[0].id;
 }
 
-async function copyCredential(tx: SQL, key: ServerCredential, destination: number, actor: number) {
+async function copyCredential(
+  tx: SQL,
+  key: ServerCredential,
+  destination: number,
+  actor: number,
+  purposes: ImagePurpose[],
+  copiedTokens: Map<number, Buffer>,
+) {
   const version = keyManager.getCurrentVersion();
   if (key.kind === "optional") {
     await tx`INSERT INTO opt_api_keys(server_id,service_name,api_key,key_version,credential_owner_user_id)
@@ -221,22 +244,22 @@ async function copyCredential(tx: SQL, key: ServerCredential, destination: numbe
     FROM saved_provider_configs WHERE saved_config_id=${key.id}`;
   const config = savedProviderConfigSchema.parse(settings);
   const remap = (id?: number | null) => (id && key.connection_id ? (ids.get(id) ?? null) : (id ?? null));
-  await tx`
+  const shared = key.shared_token_id === undefined ? undefined : copiedTokens.get(key.shared_token_id);
+  const encrypted =
+    shared ?? tx`(SELECT ${rewrap(tx, key)} FROM saved_provider_configs WHERE saved_config_id=${key.id})`;
+  const [saved] = await tx<{ api_key: Buffer | null }[]>`
     INSERT INTO saved_provider_configs(server_id,provider,api_key,key_version,credential_owner_user_id,
       llm_id,vision_llm_id,diffusion_model_id,embedding_model_id,video_model_id,nai_diffusion_model_id,nai_preset_name,
       llm_temperature,llm_top_p,llm_top_k,llm_frequency_penalty,llm_presence_penalty,llm_min_p,llm_max_output_tokens,
       llm_disabled_params,llm_logit_biases,thinking_level)
-    VALUES (${destination},${provider},(SELECT ${rewrap(tx, key)} FROM saved_provider_configs WHERE saved_config_id=${key.id}),${version},${actor},
+    VALUES (${destination},${provider},${encrypted},${version},${actor},
       ${remap(config.llm_id)},${remap(config.vision_llm_id)},${remap(config.diffusion_model_id)},${remap(config.embedding_model_id)},
       ${remap(config.video_model_id)},${key.connection_id ? null : config.nai_diffusion_model_id},${config.nai_preset_name},
       ${config.llm_temperature ?? null},${config.llm_top_p ?? null},${config.llm_top_k ?? null},${config.llm_frequency_penalty ?? null},${config.llm_presence_penalty ?? null},${config.llm_min_p ?? null},${config.llm_max_output_tokens ?? null},
-      ${tx.array(config.llm_disabled_params, "text")},${JSON.stringify(config.llm_logit_biases)}::jsonb,${config.thinking_level})
+      ${tx.array(config.llm_disabled_params, "text")},${config.llm_logit_biases},${config.thinking_level})
+    RETURNING api_key
   `;
-  const purposes = await tx<{ diffusion_model_id: number; purpose: string }[]>`
-    SELECT p.diffusion_model_id,p.purpose FROM image_model_preferences p
-    JOIN image_diffusion_models m USING(diffusion_model_id)
-    WHERE p.saved_config_id=${key.id} AND p.purpose IS NOT NULL AND NOT m.is_deprecated AND m.provider=${key.provider}
-  `;
+  if (key.shared_token_id !== undefined && saved.api_key) copiedTokens.set(key.shared_token_id, saved.api_key);
   for (const purpose of purposes) {
     const modelId = remap(purpose.diffusion_model_id);
     if (modelId)
@@ -276,7 +299,11 @@ export async function applyProviderCopy(
           )})
           ON CONFLICT DO NOTHING`;
       }
-      for (const key of item.credentials) await copyCredential(tx, key, destination, actor);
+      const copiedTokens = new Map<number, Buffer>();
+      for (const key of item.credentials) {
+        const purposes = item.imagePurposes.filter((p) => p.saved_config_id === key.id);
+        await copyCredential(tx, key, destination, actor, purposes, copiedTokens);
+      }
       if (!item.backups.length) continue;
       await tx`INSERT INTO api_key_rotation(server_id,provider,is_main_key_pointer)
          VALUES (${destination},${item.candidate.name},true) ON CONFLICT DO NOTHING`;

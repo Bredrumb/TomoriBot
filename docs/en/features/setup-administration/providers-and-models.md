@@ -56,6 +56,7 @@ Brave Search is separate from your AI provider. Add its key in `/providers` to l
 see [Web search](/features/capabilities/tools-and-extensions/web-search/) for other ways to set up search.
 
 ## Copy providers between servers
+<!-- anchor: copy-providers-between-servers -->
 
 You need **Manage Server** in both servers. In the destination server, run `/copy providers`
 and choose the source in **from**. Select the connections, review the private summary, then

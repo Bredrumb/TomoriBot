@@ -1,6 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { applyProviderCopy, previewProviderCopy } from "@/utils/db/repositories/ProviderCopyRepository";
-import { assignProviderOwner, verifyProviderOwnership } from "@/utils/db/repositories/ProviderOwnershipRepository";
+import {
+  assignProviderOwner,
+  verifyProviderOwnership,
+  verifiableProviderIds,
+} from "@/utils/db/repositories/ProviderOwnershipRepository";
+import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
+import {
+  loadCredentialActivityReferences,
+  recordCredentialRequestAttempt,
+  clearInactiveApiKeys,
+} from "@/utils/db/repositories/ApiKeyRetentionRepository";
+import { CUSTOM_ENDPOINT_PLACEHOLDER_KEY } from "@/utils/provider/legacyCustomProvider";
+import { registerCustomEndpoint } from "@/utils/provider/customEndpointService";
+import { createServerConfig } from "../../helpers/fixtures";
 import { llmProviderRepo } from "@/utils/db/repositories/LlmProviderRepository";
 import { keyManager } from "@/utils/security/keyManager";
 import { addRotationKey } from "@/utils/security/keyRotation";
@@ -34,6 +47,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     process.env.CRYPTO_SECRET_CURRENT = "1";
     keyManager.initialize();
     await db`DELETE FROM servers WHERE server_disc_id=${source}`;
+    await db`DELETE FROM custom_endpoint_connections WHERE server_id=${fixture.serverId}`;
     await db`DELETE FROM saved_provider_configs WHERE server_id=${fixture.serverId}`;
     await db`DELETE FROM api_key_rotation WHERE server_id=${fixture.serverId}`;
     await db`DELETE FROM opt_api_keys WHERE server_id=${fixture.serverId}`;
@@ -65,20 +79,32 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
       await db`INSERT INTO scoped_model_registrations(server_id,diffusion_model_id) VALUES(${server},${image.diffusion_model_id}) RETURNING scoped_model_registration_id`;
     await db`INSERT INTO image_model_preferences(saved_config_id,diffusion_model_id,scoped_model_registration_id,purpose,enabled,is_default)
       SELECT saved_config_id,${image.diffusion_model_id},${registration.scoped_model_registration_id},'Portraits',true,true FROM saved_provider_configs WHERE server_id=${server}`;
+    const biases = [{ id: "positive", text: "garden", value: 1, kind: "text", tokenizations: [] }];
+    await db`UPDATE saved_provider_configs SET llm_logit_biases=${biases} WHERE server_id=${server}`;
     const [active] = await db`SELECT llm_id,api_key FROM server_model_configs WHERE server_id=${fixture.serverId}`;
     const preview = (await previewProviderCopy(source, target, user)) ?? [];
     expect(preview).toHaveLength(2);
     expect(preview[0]).toMatchObject({ reason: null, backups: 1, otherBackups: 1, models: 2 });
     expect(JSON.stringify(preview)).not.toContain(key);
     expect(await applyProviderCopy(source, target, other, preview)).toBe(false);
-    expect(await applyProviderCopy(source, target, user, preview)).toBe(true);
+    await imageModelRepo.setPurpose(
+      { kind: "server", ownerId: server },
+      { provider: "openrouter", modelId: image.diffusion_model_id },
+      "Landscapes",
+    );
+    expect(await applyProviderCopy(source, target, user, preview)).toBe(false);
+    const refreshed = (await previewProviderCopy(source, target, user)) ?? [];
+    expect(await applyProviderCopy(source, target, user, refreshed)).toBe(true);
     expect(await applyProviderCopy(source, target, user, preview)).toBe(false);
     const [result] =
-      await db`SELECT dest.api_key<>src.api_key AS independent,pgp_sym_decrypt(dest.api_key,${secret}) AS plaintext,dest.llm_temperature,dest.credential_owner_user_id
+      await db`SELECT dest.api_key<>src.api_key AS independent,pgp_sym_decrypt(dest.api_key,${secret}) AS plaintext,dest.llm_temperature,dest.credential_owner_user_id,
+        jsonb_typeof(dest.llm_logit_biases) AS bias_type,dest.llm_logit_biases
       FROM saved_provider_configs dest JOIN saved_provider_configs src USING(provider)
       WHERE dest.server_id=${fixture.serverId} AND src.server_id=${server}`;
     expect(result).toMatchObject({
       independent: true,
+      bias_type: "array",
+      llm_logit_biases: biases,
       plaintext: key,
       llm_temperature: 0.75,
       credential_owner_user_id: fixture.userId,
@@ -92,7 +118,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     const [preference] =
       await db`SELECT p.* FROM image_model_preferences p JOIN scoped_model_registrations r USING(scoped_model_registration_id)
       WHERE r.server_id=${fixture.serverId}`;
-    expect(preference).toMatchObject({ purpose: "Portraits", enabled: false, is_default: false });
+    expect(preference).toMatchObject({ purpose: "Landscapes", enabled: false, is_default: false });
     expect(
       await db`SELECT * FROM opt_api_keys WHERE server_id=${fixture.serverId} AND credential_owner_user_id=${fixture.userId}`,
     ).toHaveLength(1);
@@ -191,6 +217,93 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     const [dest] = await db`SELECT credential_owner_user_id FROM opt_api_keys WHERE server_id=${fixture.serverId}`;
     expect(dest.credential_owner_user_id).toBeNull();
   });
+  it("keeps an expired endpoint missing when a model is registered and rejects legacy placeholders as proof", async () => {
+    const [connection] =
+      await db`INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
+      VALUES(${server},'maple','decision','system-one','https://models.example.com/v1',true) RETURNING connection_id`;
+    const provider = `custom:${connection.connection_id}`;
+    const entry = `endpoint:${connection.connection_id}`;
+    await db`INSERT INTO saved_provider_configs(server_id,provider) VALUES(${server},${provider})`;
+    const model = await registerCustomEndpoint({
+      scope: { kind: "server", ownerId: server, baseConfig: createServerConfig() },
+      label: "maple",
+      capability: "decision",
+      apiStyle: "system-one",
+      endpointUrl: "https://models.example.com/v1",
+      modelName: "maple-v1",
+      numCtx: 8192,
+    });
+    try {
+      expect(model?.provider).toBe(provider);
+      expect((await llmProviderRepo.loadSavedProviderConfig(server, provider))?.api_key).toBeNull();
+      await db`UPDATE saved_provider_configs SET api_key=pgp_sym_encrypt(${CUSTOM_ENDPOINT_PLACEHOLDER_KEY},${secret})
+        WHERE server_id=${server} AND provider=${provider}`;
+      expect(await verifyProviderOwnership(source, user, entry, CUSTOM_ENDPOINT_PLACEHOLDER_KEY)).toBe(false);
+      expect((await previewProviderCopy(source, target, user))?.find((c) => c.id === entry)?.reason).toBe("missing");
+      expect(await assignProviderOwner(source, user, { apply: true, all: true })).toMatchObject({ endpoints: 0 });
+    } finally {
+      await db`DELETE FROM decision_models WHERE provider=${provider}`;
+    }
+  });
+
+  it("lets the manager who restored one capability verify the remaining legacy token", async () => {
+    const connections = await db<
+      { connection_id: number }[]
+    >`INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
+      VALUES (${server},'alder','text','openai-compatible','https://models.example.com/v1',true),
+        (${server},'alder','embedding','openai-compatible','https://models.example.com/v1',true)
+      RETURNING connection_id`;
+    const entry = `endpoint:${connections[0].connection_id}`;
+    await db`INSERT INTO saved_provider_configs(server_id,provider,api_key)
+      SELECT server_id,'custom:'||connection_id,CASE WHEN capability='text' THEN pgp_sym_encrypt(${key},${secret}) END
+      FROM custom_endpoint_connections WHERE server_id=${server}`;
+    expect((await verifiableProviderIds(source, user)).has(entry)).toBe(false);
+    const [newKey] = await db`SELECT pgp_sym_encrypt(${key},${secret}) AS encrypted`;
+    expect(
+      await llmProviderRepo.updateServerCustomEndpointConnectionGroup({
+        serverId: server,
+        actorDiscId: user,
+        connectionIds: connections.map((c) => c.connection_id),
+        encryptedApiKey: newKey.encrypted,
+        keyVersion: 1,
+      }),
+    ).toBe(true);
+    expect((await verifiableProviderIds(source, other)).has(entry)).toBe(false);
+    expect((await verifiableProviderIds(source, user)).has(entry)).toBe(true);
+    expect(await verifyProviderOwnership(source, user, entry, key)).toBe(true);
+    expect((await verifiableProviderIds(source, user)).has(entry)).toBe(false);
+    expect((await previewProviderCopy(source, target, user))?.find((c) => c.id === entry)?.reason).toBeNull();
+  });
+
+  it("keeps activity shared within a copied endpoint and separate from the source", async () => {
+    await db`INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
+      SELECT ${server},'orchard',capability,'openai-compatible','https://models.example.com/v1',true
+      FROM unnest(ARRAY['text','embedding','image']) capability`;
+    await db`WITH token AS MATERIALIZED (SELECT pgp_sym_encrypt(${key},${secret}) AS ciphertext)
+      INSERT INTO saved_provider_configs(server_id,provider,api_key,credential_owner_user_id)
+      SELECT server_id,'custom:'||connection_id,ciphertext,${fixture.userId} FROM custom_endpoint_connections CROSS JOIN token
+      WHERE server_id=${server}`;
+    const selection = (await previewProviderCopy(source, target, user))?.filter((c) => c.kind === "endpoint") ?? [];
+    expect(selection).toHaveLength(1);
+    const validate = spyOn(remote, "validateRemoteUrl").mockResolvedValue({ valid: true });
+    try {
+      expect(await applyProviderCopy(source, target, user, selection)).toBe(true);
+    } finally {
+      validate.mockRestore();
+    }
+    const [copy] = await db`SELECT s.api_key FROM saved_provider_configs s JOIN custom_endpoint_connections c
+      ON s.provider='custom:'||c.connection_id WHERE c.server_id=${fixture.serverId} AND c.capability='text'`;
+    await db`UPDATE saved_provider_configs SET credential_created_at=NOW()-INTERVAL '91 days'
+      WHERE server_id IN (${server},${fixture.serverId}) AND provider LIKE 'custom:%'`;
+    await recordCredentialRequestAttempt(await loadCredentialActivityReferences(copy.api_key, db), db);
+    await clearInactiveApiKeys(90, db);
+    const active = await db<
+      { server_id: number }[]
+    >`SELECT server_id FROM saved_provider_configs WHERE server_id IN (${server},${fixture.serverId})
+      AND provider LIKE 'custom:%' AND api_key IS NOT NULL`;
+    expect(active.map((row) => row.server_id)).toEqual([fixture.serverId, fixture.serverId, fixture.serverId]);
+  });
+
   it("copies a custom connection with fresh model IDs and rejects a disallowed URL before writing", async () => {
     const [connection] =
       await db`INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)

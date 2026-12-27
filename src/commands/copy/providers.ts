@@ -53,6 +53,7 @@ async function managedSource(client: Client, id: string, user: string): Promise<
     const guild = await client.guilds.fetch({ guild: id, force: true, cache: false, withCounts: false });
     if (guild.ownerId === user) return guild;
     const member = await guild.members.fetch({ user, force: true, cache: false });
+    if (member.guild.ownerId !== guild.ownerId) return null;
     return member.permissions.has("ManageGuild") ? guild : null;
   } catch {
     return null;
