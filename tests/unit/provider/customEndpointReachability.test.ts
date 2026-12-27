@@ -1,8 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  normalizeCustomEndpointUrlForStorage,
-  validateCustomEndpointReachability,
-} from "@/utils/provider/customEndpointService";
+import { validateCustomEndpointReachability } from "@/utils/provider/customEndpointService";
 import { useEnvSandbox } from "../../helpers/env";
 
 const RUN_ENV_NAME = "RUN_ENV";
@@ -131,15 +128,6 @@ describe("custom endpoint reachability", () => {
       redirectingHost.stop(true);
       finalHost.stop(true);
     }
-  });
-
-  it("stores an Ollama root against its OpenAI-compatible API base", () => {
-    expect(normalizeCustomEndpointUrlForStorage("ollama-native", "http://localhost:11434/")).toBe(
-      "http://localhost:11434/v1",
-    );
-    expect(normalizeCustomEndpointUrlForStorage("ollama-native", "http://localhost:11434/v1")).toBe(
-      "http://localhost:11434/v1",
-    );
   });
 
   it("probes /v1/models first when a transcription URL already ends in /v1", async () => {

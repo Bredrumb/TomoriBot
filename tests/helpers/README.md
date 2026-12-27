@@ -9,7 +9,7 @@ Shared fixtures and assertion helpers. Reach for these before writing a local `m
 | `memberKeyMetadata.ts` | `createMemberKeyMetadata`: an OpenRouter management API key response |
 | `routeInteraction.ts` | `createRouteInteraction`: a button, select, or modal interaction for one route dispatch, recording acknowledgements, edits, and replies |
 | `fakeInteraction.ts` | `makeFakeInteraction`: a slash-command interaction for acknowledgement-timing tests |
-| `localeCases.ts` | `localizedCopy` and `localizedProse` for copy assertions; `RUNTIME_LOCALES` and `expectForEveryLocale` for locale sweeps |
+| `localeCases.ts` | `localizedCopy` and `localizedProse` for copy assertions, `localizedPage` for English page labels, `RUNTIME_LOCALES` and `expectForEveryLocale` for locale sweeps |
 | `panelLimits.ts` | `expectSafePanelPayload` and `collectTextDisplays` for Components V2 budget tests |
 | `configMcpPage.ts` | the real `/config` > Plugins > MCP Servers payload, the only surface that renders MCP components |
 | `guildMcp.ts` | `enableGuildMcp`: one enabled guild MCP with one tool behind the real routing code, with spies for connecting to it and calling it |

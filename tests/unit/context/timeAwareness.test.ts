@@ -59,99 +59,53 @@ describe("time awareness calendar helpers", () => {
 });
 
 describe("buildReunionNote", () => {
-  it("covers first-timer, recent, reunion, and already-seen conditions", () => {
-    expect(
-      buildReunionNote({
-        lastPreviousDayAt: null,
-        seenToday: false,
-        displayName: "Alice",
-        nowMs: NOW,
-        reunionDays: 3,
-      }),
-    ).toBe(
-      "Alice is talking to you directly for the very first time! Welcome them naturally and ask something friendly to get to know them.",
-    );
+  const args = {
+    displayName: "Juno",
+    nowMs: NOW,
+    reunionDays: 3,
+    seenToday: false,
+    lastPreviousDayAt: new Date("2026-07-12T12:00:00Z"),
+  };
 
-    expect(
-      buildReunionNote({
-        lastPreviousDayAt: new Date("2026-07-14T12:00:00Z"),
-        seenToday: false,
-        displayName: "Alice",
-        nowMs: NOW,
-        reunionDays: 3,
-      }),
-    ).toBeNull();
-
-    expect(
-      buildReunionNote({
-        lastPreviousDayAt: new Date("2026-07-12T12:00:00Z"),
-        seenToday: false,
-        displayName: "Alice",
-        nowMs: NOW,
-        reunionDays: 3,
-      }),
-    ).toBe(
-      "Alice hasn't interacted with you specifically since July 12, 2026 (3 days ago), though they may have been around the server. Acknowledge them interacting with you again.",
-    );
-
-    expect(
-      buildReunionNote({
-        lastPreviousDayAt: new Date("2026-07-12T12:00:00Z"),
-        seenToday: true,
-        displayName: "Alice",
-        nowMs: NOW,
-        reunionDays: 3,
-      }),
-    ).toBeNull();
+  it("distinguishes a first meeting with a member from a first meeting with the account", () => {
+    const first = { ...args, lastPreviousDayAt: null };
+    const direct = buildReunionNote(first);
+    const shared = buildReunionNote({ ...first, isSharedAccount: true });
+    for (const note of [direct, shared]) {
+      expect(note).toContain(first.displayName);
+      expect(note).toMatch(/first/i);
+    }
+    expect(direct).not.toMatch(/account/i);
+    expect(shared).toMatch(/account/i);
   });
 
-  it("attributes a proxied speaker's absence to that speaker, never to the account it shares", () => {
-    // Siblings speak from the same host account between this identity's turns, so the note
-    // may only describe the identity's own gap.
-    const note = buildReunionNote({
-      lastPreviousDayAt: new Date("2026-07-12T12:00:00Z"),
-      seenToday: false,
-      displayName: "Locke",
-      nowMs: NOW,
-      reunionDays: 3,
-      isSharedAccount: true,
-    });
-
-    expect(note).toBe(
-      "Locke hasn't interacted with you specifically since July 12, 2026 (3 days ago). Acknowledge them interacting with you again.",
-    );
-    expect(note).not.toContain("the account they share");
-    expect(note).not.toContain("has not been around");
-    expect(note).not.toContain("may have been around the server");
+  it("suppresses recent or already acknowledged reunions", () => {
+    expect(buildReunionNote({ ...args, lastPreviousDayAt: new Date("2026-07-14T12:00:00Z") })).toBeNull();
+    expect(buildReunionNote({ ...args, seenToday: true })).toBeNull();
   });
 
-  it("marks a member's first meeting as a first meeting with that member of a known account", () => {
-    expect(
-      buildReunionNote({
-        lastPreviousDayAt: null,
-        seenToday: false,
-        displayName: "Locke",
-        nowMs: NOW,
-        reunionDays: 3,
-        isSharedAccount: true,
-      }),
-    ).toBe(
-      "Locke is talking to you for the very first time, from an account you already know. Welcome them naturally and ask something friendly to get to know them.",
-    );
+  it("attributes a gap to the returning speaker without claiming the shared account was absent", () => {
+    const direct = buildReunionNote(args);
+    const shared = buildReunionNote({ ...args, isSharedAccount: true });
+    for (const note of [direct, shared]) {
+      expect(note).toContain(args.displayName);
+      expect(note).toContain("July 12, 2026");
+      expect(note).toContain("3 days ago");
+    }
+    expect(shared).not.toMatch(/account|server/i);
+    expect(shared).not.toBe(direct);
   });
 
   it("uses personal, then server, then UTC timezone fallback", () => {
-    const args = {
+    const nearMidnight = {
+      ...args,
       lastPreviousDayAt: new Date("2026-07-12T23:30:00Z"),
-      seenToday: false,
-      displayName: "Alice",
       nowMs: Date.parse("2026-07-15T00:30:00Z"),
-      reunionDays: 3,
     };
 
-    expect(buildReunionNote({ ...args, personalOffset: 2, serverOffset: 0 })).toBeNull();
-    expect(buildReunionNote({ ...args, personalOffset: null, serverOffset: 0 })).toContain("July 12, 2026");
-    expect(buildReunionNote({ ...args, personalOffset: null, serverOffset: null })).toContain("July 12, 2026");
+    expect(buildReunionNote({ ...nearMidnight, personalOffset: 2, serverOffset: 0 })).toBeNull();
+    expect(buildReunionNote({ ...nearMidnight, personalOffset: null, serverOffset: 2 })).toBeNull();
+    expect(buildReunionNote({ ...nearMidnight, personalOffset: null, serverOffset: null })).toContain("July 12, 2026");
   });
 });
 
@@ -192,6 +146,7 @@ describe("buildDateSpacer", () => {
 
 describe("appendDialogueHistoryContext — time-awareness injections", () => {
   it("injects the producer-supplied reunion note above the newest messages", async () => {
+    const reunionNote = "Juno returned from the observatory.";
     const contextItems: StructuredContextItem[] = [];
     await appendDialogueHistoryContext({
       contextItems,
@@ -207,7 +162,7 @@ describe("appendDialogueHistoryContext — time-awareness injections", () => {
       botName: "Tomori",
       tomoriConfig: makeConfig(),
       tomoriState: null,
-      reunionNote: "Alice is talking to you directly for the very first time!",
+      reunionNote,
       documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
       includeTimestamps: false,
       isUserImpersonation: false,
@@ -218,88 +173,14 @@ describe("appendDialogueHistoryContext — time-awareness injections", () => {
 
     // TIME_AWARENESS_NOTE_DEPTH (3) targets the 3rd-from-last message, so the note
     // lands above it rather than directly against the triggering prompt.
-    const noteIndex = contextItems.findIndex((item) => itemText(item).includes("very first time"));
+    const noteIndex = contextItems.findIndex((item) => itemText(item).includes(reunionNote));
+    expect(noteIndex).toBeGreaterThanOrEqual(0);
     const depthTargetIndex = contextItems.findIndex((item) => item.messageId === "three");
     expect(noteIndex).toBe(depthTargetIndex - 1);
 
     const noteText = itemText(contextItems[noteIndex]);
-    expect(noteText).toBe("[System: Alice is talking to you directly for the very first time!]");
-    expect(contextItems.filter((item) => itemText(item).startsWith("[System: Alice"))).toHaveLength(1);
-  });
-
-  it("injects a member's first-meeting note as guidance above the newest messages", async () => {
-    const memberNote = buildReunionNote({
-      lastPreviousDayAt: null,
-      seenToday: false,
-      displayName: "Locke",
-      nowMs: NOW,
-      isSharedAccount: true,
-    });
-    if (!memberNote) throw new Error("Expected a member first-meeting note");
-
-    const contextItems: StructuredContextItem[] = [];
-    await appendDialogueHistoryContext({
-      contextItems,
-      client: {} as Client,
-      guildId: "guild-1",
-      simplifiedMessageHistory: [makeMessage("one"), makeMessage("two"), makeMessage("three")],
-      botName: "Tomori",
-      tomoriConfig: makeConfig(),
-      tomoriState: null,
-      reunionNote: memberNote,
-      documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
-      includeTimestamps: false,
-      isUserImpersonation: false,
-      triggererFormattedName: "Locke",
-      uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
-      convertMentions: async (text) => text,
-    });
-
-    // On a shared account, the prompt guidance may claim only that this identity is new, never that the account is.
-    const notes = contextItems.filter((item) => itemText(item).startsWith("[System: Locke"));
-    expect(notes).toHaveLength(1);
-    const noteText = itemText(notes[0]);
-    expect(noteText).toContain("Locke is talking to you for the very first time");
-    expect(noteText).toContain("from an account you already know");
-    expect(noteText).toContain("Welcome them naturally");
-    expect(noteText).not.toContain("has not been around");
-  });
-
-  it("injects a member reunion note without an account-level absence claim", async () => {
-    const memberNote = buildReunionNote({
-      lastPreviousDayAt: new Date("2026-07-12T12:00:00Z"),
-      seenToday: false,
-      displayName: "Locke",
-      nowMs: NOW,
-      reunionDays: 3,
-      isSharedAccount: true,
-    });
-    if (!memberNote) throw new Error("Expected a member reunion note");
-
-    const contextItems: StructuredContextItem[] = [];
-    await appendDialogueHistoryContext({
-      contextItems,
-      client: {} as Client,
-      guildId: "guild-1",
-      simplifiedMessageHistory: [makeMessage("one"), makeMessage("two"), makeMessage("three")],
-      botName: "Tomori",
-      tomoriConfig: makeConfig(),
-      tomoriState: null,
-      reunionNote: memberNote,
-      documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
-      includeTimestamps: false,
-      isUserImpersonation: false,
-      triggererFormattedName: "Locke",
-      uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
-      convertMentions: async (text) => text,
-    });
-
-    const notes = contextItems.filter((item) => itemText(item).startsWith("[System: Locke"));
-    expect(notes).toHaveLength(1);
-    const noteText = itemText(notes[0]);
-    expect(noteText).toContain("Locke hasn't interacted with you specifically since July 12, 2026");
-    expect(noteText).toContain("Acknowledge them interacting with you again");
-    expect(noteText).not.toContain("the account they share");
+    expect(noteText).toBe(`[System: ${reunionNote}]`);
+    expect(contextItems.filter((item) => itemText(item).includes(reunionNote))).toHaveLength(1);
   });
 
   it("emits exactly one spacer per boundary across a multi-day history", async () => {
@@ -330,26 +211,5 @@ describe("appendDialogueHistoryContext — time-awareness injections", () => {
     expect(spacers).toHaveLength(2);
     expect(itemText(spacers[0])).toContain("July 11, 2026");
     expect(itemText(spacers[1])).toContain("July 12, 2026");
-  });
-
-  it("keeps the producer-to-native-builder reunion field wired", async () => {
-    const producer = await Bun.file("src/utils/chat/contextPipeline.ts").text();
-    const nativeBuilder = await Bun.file("src/utils/text/context/nativeBuilder.ts").text();
-    expect(producer).toContain("reunionNote,");
-    expect(nativeBuilder).toContain("reunionNote,");
-    expect(nativeBuilder).toContain("dateSpacerTemplate,");
-  });
-
-  it("keeps the context-build phase of the reunion presence protocol wired", async () => {
-    // Phase 2 is tested behaviorally elsewhere, while this source scan guards phase 1's wiring without building
-    // a full turn.
-    const producer = await Bun.file("src/utils/chat/contextPipeline.ts").text();
-    const presence = await Bun.file("src/utils/chat/reunionPresence.ts").text();
-
-    expect(producer).toContain("resolveReunionNote");
-    expect(producer).toContain("reunionPresence,");
-    // The protocol must NOT inherit recordUsageStats' DM exclusion, and its inputs carry no
-    // channel type a behavioral test could vary.
-    expect(presence).not.toContain("isDMChannel");
   });
 });

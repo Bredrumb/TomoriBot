@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { AudioPlayerStatus, type AudioResource, createAudioResource, StreamType } from "@discordjs/voice";
-import OpusScript from "opusscript";
+import { Application, createEncoder, type OpusEncoderHandle } from "libopus-wasm";
 import { Events, SnowflakeUtil, type Guild, type GuildMember, type VoiceChannel } from "discord.js";
 import { presetLiveVoiceName } from "@/db/seed/catalog/personas/liveVoices";
 import { CooldownType, PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
@@ -189,7 +189,6 @@ async function transcriptAfterLull(spoken: LiveUtterance, signal: AbortSignal) {
 }
 
 class LivePlayback {
-  private encoder = new OpusScript(24_000, 1, OpusScript.Application.VOIP);
   private stream?: Readable;
   private resource?: AudioResource;
   private tail = Buffer.alloc(0);
@@ -201,6 +200,7 @@ class LivePlayback {
 
   constructor(
     private session: VoiceSession,
+    private encoder: OpusEncoderHandle,
     canPlay: () => boolean,
   ) {
     const connection = session.connection;
@@ -253,9 +253,7 @@ class LivePlayback {
     let offset = 0;
     while (offset + LIVE_FRAME_BYTES <= pcm.length) {
       if (stream.readableLength >= MAX_QUEUED_OUTPUT_FRAMES) throw new Error("Live playback queue full");
-      const packet = Buffer.from(
-        this.encoder.encode(pcm.subarray(offset, offset + LIVE_FRAME_BYTES), LIVE_FRAME_SAMPLES),
-      );
+      const packet = Buffer.from(this.encoder.encode(pcm.subarray(offset, offset + LIVE_FRAME_BYTES)));
       if (reply || !owner.turn.dispatched) this.frameOwners.set(packet, owner);
       stream.push(packet);
       if (reply) reply.queuedFrames = Math.max(reply.queuedFrames, stream.readableLength);
@@ -291,7 +289,6 @@ class LivePlayback {
   close() {
     this.interrupt();
     this.restoreDispatch?.();
-    this.encoder.delete();
   }
 }
 
@@ -653,7 +650,17 @@ export async function joinGeminiLiveRoom(
   } catch (error) {
     return [error instanceof GeminiLiveSetupError ? error.issue : "live_failed"];
   }
+  const codecs = new DisposableStack();
   try {
+    const decoder = codecs.use(await createVoiceOpusDecoder());
+    const encoder = codecs.use(
+      await createEncoder({
+        sampleRate: 24_000,
+        channels: 1,
+        frameSize: LIVE_FRAME_SAMPLES,
+        application: Application.Voip,
+      }),
+    );
     const latest = await check(requestedPersonaId);
     if (latest.issues.length) return latest.issues;
     const privacy = await checkVoiceJoinPrivacy(room, member.id);
@@ -683,8 +690,7 @@ export async function joinGeminiLiveRoom(
       members: privacy.levels,
     });
     session = call;
-    const decoder = createVoiceOpusDecoder();
-    playback = new LivePlayback(call, () => {
+    playback = new LivePlayback(call, encoder, () => {
       if (live.tools.audienceAllowed()) return true;
       stop();
       return false;
@@ -905,8 +911,8 @@ export async function joinGeminiLiveRoom(
         clearTimeout(pause);
         for (const pending of replies) settleReply(pending, false);
         settleUtterance(utterance, false);
-        decoder.close();
         playback?.close();
+        codecs.dispose();
         live.close();
         if (report) void report.postReport();
       },
@@ -926,6 +932,7 @@ export async function joinGeminiLiveRoom(
   } finally {
     if (!listening) {
       stop();
+      codecs.dispose();
       live.close();
     }
   }

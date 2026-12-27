@@ -61,7 +61,7 @@ import * as rateLimiter from "@/utils/security/rateLimiter";
 import * as safeDownloadModule from "@/utils/security/safeDownload";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -436,9 +436,10 @@ describe("memories panel route catalog", () => {
     ],
   ];
 
-  it.each(WIRE_CONTRACT_V1)("decodes the pinned wire string %s to its exact route", (customId, expectedRoute) => {
-    const parsed = requireRoute(customId);
-    expect(parseMemoriesPanelRoute(parsed)).toEqual(expectedRoute);
+  it.each(WIRE_CONTRACT_V1)("preserves the %s wire format within Discord's limit", (customId, expectedRoute) => {
+    expect(parseMemoriesPanelRoute(requireRoute(customId))).toEqual(expectedRoute);
+    expect(buildMemoriesRouteId(expectedRoute)).toBe(customId);
+    expect(customId.length).toBeLessThanOrEqual(100);
   });
 
   const ABSENT_OPTIONAL_FIELDS: ReadonlyArray<readonly [string, string, string]> = [
@@ -458,17 +459,6 @@ describe("memories panel route catalog", () => {
     const catalogActions = listMemoriesPanelActions().sort();
     const wireActions: string[] = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
     expect(wireActions).toEqual(catalogActions);
-  });
-
-  it.each(WIRE_CONTRACT_V1)("round-trips the %s wire string through the builder", (customId, expectedRoute) => {
-    const encoded = buildMemoriesRouteId(expectedRoute);
-    expect(encoded).toBe(customId);
-    const parsed = requireRoute(encoded);
-    expect(parseMemoriesPanelRoute(parsed)).toEqual(expectedRoute);
-  });
-
-  it.each(WIRE_CONTRACT_V1)("keeps the %s custom ID within Discord's 100 character limit", (customId) => {
-    expect(customId.length).toBeLessThanOrEqual(100);
   });
 
   const REJECTED_ROUTE_ENVELOPES: ReadonlyArray<readonly [string, ParsedInteractionRoute]> = [
@@ -1265,8 +1255,9 @@ describe("memories permissions and scoping", () => {
       JSON.stringify(component).includes(":persona-select:"),
     );
     const personaHeadingIndex = components.findIndex((component) =>
-      JSON.stringify(component).includes("Server Memories"),
+      JSON.stringify(component).includes(localizedCopy("en-US", "commands.memories.memories_title")),
     );
+    expect(personaSelectorIndex).toBeGreaterThanOrEqual(0);
     expect(personaSelectorIndex).toBeLessThan(personaHeadingIndex);
   });
 
@@ -1290,9 +1281,10 @@ describe("memories permissions and scoping", () => {
 
     const smallButtons = collectButtons(smallPayload.components);
     const rangeButtons = smallButtons.filter(
-      (button) => button.label === "← Previous" || button.label?.startsWith("Page ") || button.label === "Next →",
+      (button) =>
+        button.customId?.startsWith("memories:v1:range:") || button.customId?.startsWith("pagination-indicator-"),
     );
-    expect(rangeButtons.map((button) => button.label)).toEqual(["← Previous", "Page 1 of 2", "Next →"]);
+    expect(rangeButtons[1]?.label).toBe(localizedPage(1, 2));
     expect(rangeButtons.map((button) => button.disabled)).toEqual([true, true, false]);
 
     const largeMemories = Array.from({ length: 150 }, (_, i) =>
@@ -1312,7 +1304,7 @@ describe("memories permissions and scoping", () => {
 
     const largeButtons = collectButtons(largePayload.components);
     expect(largeButtons.some((b) => b.customId?.includes(":range-open:"))).toBe(false);
-    expect(largeButtons.some((b) => b.label === "Page 1 of 7")).toBe(true);
+    expect(largeButtons.some((b) => b.label === localizedPage(1, 7))).toBe(true);
 
     const largeDocumentPayload = buildMemoriesPanelPayload({
       locale: "en-US",
@@ -1335,15 +1327,16 @@ describe("memories permissions and scoping", () => {
       page: { kind: "documents" },
     });
     const documentButtons = collectButtons(largeDocumentPayload.components);
-    expect(documentButtons.some((button) => button.label === "Page 1 of 7")).toBe(true);
+    expect(documentButtons.some((button) => button.label === localizedPage(1, 7))).toBe(true);
     const documentComponents = (JSON.parse(JSON.stringify(largeDocumentPayload)).components[0].components ??
       []) as unknown[];
     const documentPersonaSelectorIndex = documentComponents.findIndex((component) =>
       JSON.stringify(component).includes(":document-persona-select:"),
     );
     const documentsHeadingIndex = documentComponents.findIndex((component) =>
-      JSON.stringify(component).includes("### [Documents]"),
+      JSON.stringify(component).includes(localizedCopy("en-US", "commands.memories.documents_title")),
     );
+    expect(documentPersonaSelectorIndex).toBeGreaterThanOrEqual(0);
     expect(documentPersonaSelectorIndex).toBeLessThan(documentsHeadingIndex);
 
     const documentSecondPagePayload = buildMemoriesPanelPayload({
@@ -1367,7 +1360,7 @@ describe("memories permissions and scoping", () => {
       page: { kind: "documents", rangeIndex: 1 },
     });
     expect(collectButtons(documentSecondPagePayload.components)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ label: "Page 2 of 7", disabled: true })]),
+      expect.arrayContaining([expect.objectContaining({ label: localizedPage(2, 7), disabled: true })]),
     );
   });
 
@@ -1386,74 +1379,37 @@ describe("memories permissions and scoping", () => {
       channel_scope_pending: false,
       isHistory: false,
     }));
-    const isPaginationButton = (button: { label?: string }) =>
-      button.label === "← Previous" || button.label === "Next →" || button.label?.startsWith("Page ") === true;
-
-    const staleMemoriesPayload = buildMemoriesPanelPayload({
-      locale: "en-US",
-      category: "memories",
-      selectedLineageId: 100,
-      personas,
-      memories,
-      canManage: true,
-      readStatus: "stale",
-      page: { kind: "main" },
-    });
-    const staleMemoryButtons = collectButtons(staleMemoriesPayload.components).filter(isPaginationButton);
-    expect(staleMemoryButtons).toHaveLength(6);
-    expect(staleMemoryButtons.every((button) => button.disabled === true)).toBe(true);
-
-    const freshMemoriesPayload = buildMemoriesPanelPayload({
-      locale: "en-US",
-      category: "memories",
-      selectedLineageId: 100,
-      personas,
-      memories,
-      canManage: true,
-      readStatus: "fresh",
-      page: { kind: "main" },
-    });
-    const freshMemoryNextButtons = collectButtons(freshMemoriesPayload.components).filter(
-      (button) => button.label === "Next →",
-    );
-    expect(freshMemoryNextButtons).toHaveLength(2);
-    expect(freshMemoryNextButtons.every((button) => button.disabled === false)).toBe(true);
-
-    const staleDocumentsPayload = buildMemoriesPanelPayload({
-      locale: "en-US",
-      category: "documents",
-      selectedLineageId: 100,
-      selectedDocumentPersonaId: 1,
-      personas,
-      memories: [],
-      documents,
-      canManage: true,
-      memteachingEnabled: true,
-      readStatus: "stale",
-      page: { kind: "documents" },
-    });
-    const staleDocumentButtons = collectButtons(staleDocumentsPayload.components).filter(isPaginationButton);
-    expect(staleDocumentButtons).toHaveLength(6);
-    expect(staleDocumentButtons.every((button) => button.disabled === true)).toBe(true);
-
-    const freshDocumentsPayload = buildMemoriesPanelPayload({
-      locale: "en-US",
-      category: "documents",
-      selectedLineageId: 100,
-      selectedDocumentPersonaId: 1,
-      personas,
-      memories: [],
-      documents,
-      canManage: true,
-      memteachingEnabled: true,
-      readStatus: "fresh",
-      page: { kind: "documents" },
-    });
-    const freshDocumentNextButtons = collectButtons(freshDocumentsPayload.components).filter(
-      (button) => button.label === "Next →",
-    );
-    expect(freshDocumentNextButtons).toHaveLength(2);
-    expect(freshDocumentNextButtons.every((button) => button.disabled === false)).toBe(true);
+    for (const readStatus of ["stale", "fresh"] as const) {
+      for (const category of ["memories", "documents"] as const) {
+        const payload = buildMemoriesPanelPayload({
+          locale: "en-US",
+          category,
+          selectedLineageId: 100,
+          selectedDocumentPersonaId: 1,
+          personas,
+          memories: category === "memories" ? memories : [],
+          documents: category === "documents" ? documents : undefined,
+          canManage: true,
+          memteachingEnabled: true,
+          readStatus,
+          page: { kind: category === "documents" ? "documents" : "main" },
+        });
+        const buttons = collectButtons(payload.components);
+        const routes =
+          category === "memories"
+            ? ["persona-page:en-US:100", "range:en-US:100"]
+            : ["document-persona-page:en-US:1", "document-range:en-US:1"];
+        for (const route of routes) {
+          const pageButtons = buttons.filter(({ customId }) => customId?.startsWith(`memories:v1:${route}:`));
+          expect(
+            pageButtons.map(({ disabled }) => disabled),
+            route,
+          ).toEqual([true, readStatus === "stale"]);
+        }
+        const indicators = buttons.filter(({ customId }) => customId?.startsWith("pagination-indicator-"));
+        expect(indicators.map(({ disabled }) => disabled)).toEqual([true, true]);
+      }
+    }
   });
 
   it("clamps a stale memory page after deletion instead of rendering an empty slice", () => {
@@ -1471,7 +1427,7 @@ describe("memories permissions and scoping", () => {
     });
     const serialized = JSON.stringify(payload);
 
-    expect(serialized).toContain("Page 2 of 2");
+    expect(serialized).toContain(localizedPage(2, 2));
     expect(serialized).toContain("Memory 25");
     expect(serialized).not.toContain(localizer("en-US", "commands.memories.no_memories"));
   });
@@ -1515,7 +1471,7 @@ describe("memories permissions and scoping", () => {
 
     expect(deferred).toBe(true);
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("Page 2 of 2");
+    expect(serialized).toContain(localizedPage(2, 2));
     expect(serialized).toContain("Memory 48");
     const memorySelect = collectSelects(payload).find((select) => select.customId?.includes(":select:"));
     expect(memorySelect?.options?.some((option) => option.label === "Memory 49")).toBe(false);
@@ -1569,7 +1525,7 @@ describe("memories permissions and scoping", () => {
 
     expect(deferred).toBe(true);
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("Page 2 of 2");
+    expect(serialized).toContain(localizedPage(2, 2));
     expect(serialized).toContain("Document 48");
     const documentSelect = collectSelects(payload).find((select) => select.customId?.includes(":document-select:"));
     expect(documentSelect?.options?.some((option) => option.label === "Document 49")).toBe(false);
@@ -1613,19 +1569,19 @@ describe("memories permissions and scoping", () => {
     const scenarios = [
       {
         customId: "memories:v1:range:en-US:1770:1",
-        expected: ["Memory 25", "Page 2 of 3"],
+        expected: ["Memory 25", localizedPage(2, 3)],
       },
       {
         customId: "memories:v1:document-range:en-US:0:1",
-        expected: ["Document 25", "Page 2 of 3"],
+        expected: ["Document 25", localizedPage(2, 3)],
       },
       {
         customId: "memories:v1:persona-page:en-US:1770:1",
-        expected: ["Persona 26", "Page 2 of 2"],
+        expected: ["Persona 26", localizedPage(2, 2)],
       },
       {
         customId: "memories:v1:document-persona-page:en-US:1:1",
-        expected: ["Persona 26", "Page 2 of 2"],
+        expected: ["Persona 26", localizedPage(2, 2)],
       },
     ];
 
@@ -2164,14 +2120,13 @@ describe("memories permissions and scoping", () => {
     // The unselected lineage carries a real count from the repository, never a fabricated 1.
     const managerOptions = collectSelects(managerReply).flatMap((select) => select.options ?? []);
     const unselected = managerOptions.find((option) => option.value === "1880");
-    expect(unselected?.description).toContain("4");
-    expect(unselected?.description).not.toContain("1 ");
+    expect(unselected?.description).toBe(
+      localizedCopy("en-US", "commands.memories.persona_memory_count", { count: 4 }),
+    );
 
-    const managerTexts = collectTextDisplays(managerReply);
-    expect(managerTexts.some((text) => text.includes("only the memories you taught"))).toBe(false);
-
-    const memberTexts = collectTextDisplays(memberReply);
-    expect(memberTexts.some((text) => text.includes("only the memories you taught"))).toBe(true);
+    const notice = localizedProse("en-US", "commands.memories.owner_scope_notice");
+    expect(collectTextDisplays(managerReply).some((text) => notice.test(text))).toBe(false);
+    expect(collectTextDisplays(memberReply).some((text) => notice.test(text))).toBe(true);
   });
 
   it("answers a refused modal branch by repainting the panel, never by a separate reply", async () => {

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
   AttachmentBuilder,
+  ButtonStyle,
   ComponentType,
   MessageFlags,
   type Client,
@@ -307,15 +308,21 @@ describe("durable stats dashboard interaction route", () => {
         personaId: 42,
       },
       [tab("overview"), tab("people")],
-      0,
+      1,
       true,
       "attachment://stats_persona_icon.png",
       iconFile,
     );
     const body = (payload.components[0] as ContainerComponentData<ComponentInContainerData>).components;
 
-    expect((body[0] as { type: number }).type).toBe(ComponentType.ActionRow);
-    expect((body[1] as { type: number }).type).toBe(ComponentType.Separator);
+    expect(body[0]).toMatchObject({
+      type: ComponentType.ActionRow,
+      components: [
+        { style: ButtonStyle.Secondary, disabled: false },
+        { style: ButtonStyle.Primary, disabled: true },
+      ],
+    });
+    expect(body[1]).toMatchObject({ type: ComponentType.Separator });
     expect(payload.files).toEqual([iconFile]);
     expect(JSON.stringify(payload)).toContain("stats:v1:tab:en-US:persona");
   });

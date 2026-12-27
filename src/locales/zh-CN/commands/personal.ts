@@ -1,6 +1,43 @@
 export default {
   personal: {
     description: `管理你的个人设置`,
+    export: {
+      description: "导出你的账号拥有的配置或记忆。",
+      config: {
+        description: "把你的个人配置导出成可迁移的文件。",
+      },
+      memories: {
+        description: "把你的账号拥有的记忆导出成可迁移的文件。",
+        scope_description: "要导出你的哪些记忆。",
+        persona_description: "要导出哪个人格的记忆。只在「选中的人格」范围下使用。",
+        global_option: "全局",
+        persona_option: "选中的人格",
+        all_option: "所有人格",
+      },
+    },
+    import: {
+      description: "导入你的账号拥有的配置或记忆。",
+      config: {
+        description: "导入一个个人配置文件。",
+        file_description: "由 TomoriBot 导出的个人配置文件。",
+      },
+      memories: {
+        description: "导入一个个人记忆文件。",
+        file_description: "由 TomoriBot 导出的个人记忆文件。",
+      },
+    },
+    reset: {
+      description: "个人配置指令。",
+      config: {
+        description: "把你的个人配置重置为数据库默认值。",
+        confirm_title: "重置个人配置",
+        confirm_description:
+          "> 这会把个人设置恢复成数据库默认值。\n\n**受影响的区块：**\n> • 个人资料：昵称、外观、性别、人称代词\n> • 隐私：隐私级别、跨服务器选择加入\n> • 高级：回复模式、扮演、个人聚焦\n> • 模型：0 项设置（所有提供方设置都会保留）\n\n**不受影响：**\n> 提供方：{personal_providers}\n> 记忆：{personal_memories}\n> 定时任务：{scheduled_task_remove}\n已保存的提供方配置、自定义端点和其他个人数据都原样保留。",
+        confirm_button: "重置配置",
+        success_title: "个人配置已重置",
+        success_description: "个人配置和频道个人聚焦已重置为数据库默认值。",
+      },
+    },
     language: {
       description: `选择 TomoriBot 与你对话时使用的语言。`,
       language_description: `TomoriBot 在所有服务器和私信中与你对话时使用的语言。`,

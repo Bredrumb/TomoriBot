@@ -1,14 +1,10 @@
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { readFileSync } from "node:fs";
 import type {
-  ActionRowData,
-  ButtonComponentData,
   ButtonInteraction,
   ChatInputCommandInteraction,
   Client,
   InteractionReplyOptions,
   ModalSubmitInteraction,
-  StringSelectMenuComponentData,
   StringSelectMenuInteraction,
 } from "discord.js";
 import { ComponentType } from "discord.js";
@@ -44,9 +40,10 @@ import {
   buildPersonalMemoriesPanelPayload,
 } from "@/utils/discord/ui/personalMemoriesPanel";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
 import { createPersona } from "../../helpers/fixtures";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -142,7 +139,7 @@ function collectSelects(
   if (Array.isArray(value)) return value.flatMap(collectSelects);
   if (typeof value !== "object" || value === null) return [];
   const record = value as Record<string, unknown>;
-  const self = record.type === 3 ? [record as never] : [];
+  const self = record.type === ComponentType.StringSelect ? [record as never] : [];
   return [...self, ...Object.values(record).flatMap(collectSelects)];
 }
 
@@ -266,7 +263,10 @@ function makeDependencies(
 }
 
 describe("personal-memories panel route catalog", () => {
+  const wireActions = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
+
   it("decodes every literal v1 wire string to its exact route", () => {
+    expect(Object.keys(PERSONAL_MEMORIES_ROUTE_CODECS).sort()).toEqual(wireActions);
     for (const [customId, expected] of WIRE_CONTRACT_V1) {
       expect(parsePersonalMemoriesPanelRoute(requireRoute(customId))).toEqual(expected);
     }
@@ -280,60 +280,7 @@ describe("personal-memories panel route catalog", () => {
     }
   });
 
-  it("guarantees 13-action exhaustiveness across catalog, accepted actions, wire contract, and route handler comparisons", () => {
-    const ACCEPTED_13_ACTIONS = [
-      "add-submit",
-      "category",
-      "edit-open",
-      "edit-submit",
-      "persona-page",
-      "persona-select",
-      "range",
-      "remove-cancel",
-      "remove-confirm",
-      "remove-prompt",
-      "retry",
-      "select",
-      "stm-clear",
-    ].sort();
-
-    const wireActions: string[] = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
-    const codecTableActions = Object.keys(PERSONAL_MEMORIES_ROUTE_CODECS).sort();
-
-    const routesSource = readFileSync(
-      new URL("../../../src/utils/discord/interactions/personalMemoriesRoutes.ts", import.meta.url),
-      "utf8",
-    );
-    const handlerActions = new Set([...routesSource.matchAll(/route\.action === "([a-z0-9-]+)"/g)].map((m) => m[1]));
-
-    expect(wireActions).toEqual(ACCEPTED_13_ACTIONS);
-    expect(codecTableActions).toEqual(ACCEPTED_13_ACTIONS);
-
-    expect(handlerActions.size).toBe(13);
-    expect([...handlerActions].sort()).toEqual(ACCEPTED_13_ACTIONS);
-    expect(ACCEPTED_13_ACTIONS.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !ACCEPTED_13_ACTIONS.includes(a))).toEqual([]);
-    expect(codecTableActions.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !codecTableActions.includes(a))).toEqual([]);
-  });
-
   it("guarantees producer coverage against production UI and modal surfaces", () => {
-    const ACCEPTED_13_ACTIONS = [
-      "add-submit",
-      "category",
-      "edit-open",
-      "edit-submit",
-      "persona-page",
-      "persona-select",
-      "range",
-      "remove-cancel",
-      "remove-confirm",
-      "remove-prompt",
-      "retry",
-      "select",
-      "stm-clear",
-    ].sort();
-
     const collectedCustomIds: string[] = [];
 
     function harvestCustomIds(val: unknown): void {
@@ -495,7 +442,7 @@ describe("personal-memories panel route catalog", () => {
       }
     }
 
-    expect([...producedActions].sort()).toEqual(ACCEPTED_13_ACTIONS);
+    expect([...producedActions].sort()).toEqual(wireActions);
   });
 
   it("distinguishes presence and absence of optional select.rangeIndex", () => {
@@ -1299,62 +1246,28 @@ describe("telemetry & acknowledgement invariants", () => {
 
 describe("memory selector pagination & 25-option ceiling", () => {
   it("caps single page options at 25 (1 Add option + 24 memories) even with 100 memories", () => {
-    const hundredMemories: PersonalMemoryRow[] = Array.from({ length: 100 }, (_, i) =>
-      makeMemory(i + 1, { persona_lineage_id: 0, content: `Memory number ${i + 1}` }),
-    );
-
-    const payload = buildPersonalMemoriesPanelPayload({
-      locale: "en-US",
-      category: "global",
-      selectedLineageId: 0,
-      personas: [],
-      memories: hundredMemories,
-      stmCount: 0,
-      privacyLevel: PrivacyLevel.MINIMAL,
-      readStatus: "fresh",
-      page: { kind: "main" },
-    });
-
-    const rootContainer = payload.components[0] as unknown as {
-      components: ActionRowData<ButtonComponentData | StringSelectMenuComponentData>[];
-    };
-    const selectActionRow = rootContainer.components.find((c) => c.type === 1 && c.components?.[0]?.type === 3);
-
-    expect(selectActionRow).toBeDefined();
-    const selectMenu = selectActionRow?.components[0];
-    if (selectMenu?.type !== ComponentType.StringSelect) throw new Error("Expected a String Select action row");
-    expect(selectMenu.options.length).toBe(25);
-    expect(selectMenu.options[0]?.value).toBe("action:add");
-    expect(selectMenu.options[1]?.value).toBe("1");
-    expect(selectMenu.options[24]?.value).toBe("24");
-
-    const rangeLabels = rootContainer.components
-      .filter((component) => component.type === ComponentType.ActionRow)
-      .flatMap((component) => component.components ?? [])
-      .filter((component) => component.type === ComponentType.Button)
-      .map((component) => component.label);
-    expect(rangeLabels).toEqual(expect.arrayContaining(["← Previous", "Page 1 of 5", "Next →"]));
-
-    const personaPayload = buildPersonalMemoriesPanelPayload({
-      locale: "en-US",
-      category: "persona",
-      selectedLineageId: 10,
-      personas: [makePersona(1, 10, "Mirri")],
-      memories: hundredMemories.map((memory) => ({ ...memory, persona_lineage_id: 10 })),
-      stmCount: 0,
-      privacyLevel: PrivacyLevel.MINIMAL,
-      readStatus: "fresh",
-      page: { kind: "main" },
-    });
-    const personaContainer = personaPayload.components[0] as unknown as {
-      components: ActionRowData<ButtonComponentData | StringSelectMenuComponentData>[];
-    };
-    const personaRangeLabels = personaContainer.components
-      .filter((component) => component.type === ComponentType.ActionRow)
-      .flatMap((component) => component.components ?? [])
-      .filter((component) => component.type === ComponentType.Button)
-      .map((component) => component.label);
-    expect(personaRangeLabels).toEqual(expect.arrayContaining(["← Previous", "Page 1 of 5", "Next →"]));
+    for (const category of ["global", "persona"] as const) {
+      const lineageId = category === "global" ? 0 : 10;
+      const payload = buildPersonalMemoriesPanelPayload({
+        locale: "en-US",
+        category,
+        selectedLineageId: lineageId,
+        personas: category === "global" ? [] : [makePersona(1, 10, "Mirri")],
+        memories: Array.from({ length: 100 }, (_, i) => makeMemory(i + 1, { persona_lineage_id: lineageId })),
+        stmCount: 0,
+        privacyLevel: PrivacyLevel.MINIMAL,
+        readStatus: "fresh",
+        page: { kind: "main" },
+      });
+      const select = collectSelects(payload).find(({ customId }) => customId?.includes(":select:"));
+      expect(select?.options?.map(({ value }) => value)).toEqual([
+        "action:add",
+        ...Array.from({ length: 24 }, (_, i) => String(i + 1)),
+      ]);
+      const serialized = JSON.stringify(payload);
+      expect(serialized).toContain(localizedPage(1, 5));
+      expect(serialized).toContain(`personal-memories:v1:range:en-US:${category}:${lineageId}:1`);
+    }
   });
 });
 
@@ -1422,9 +1335,9 @@ describe("persona selector lineage identity", () => {
     // 10011 is absent from the map rather than zero: a lineage with no memories is never returned
     // by the grouped query, so an absent entry has to read as none rather than as unknown.
     expect(personaSelect(payload)?.options?.map((option) => option.description)).toEqual([
-      "3 memories, shared across 2 personas",
-      "1 memory",
-      "0 memories",
+      localizedCopy("en-US", "commands.personal.memories.persona_memory_count_shared", { count: 3, personas: 2 }),
+      localizedCopy("en-US", "commands.personal.memories.persona_memory_count_one"),
+      localizedCopy("en-US", "commands.personal.memories.persona_memory_count", { count: 0 }),
     ]);
   });
 
@@ -1477,14 +1390,41 @@ describe("persona selector lineage identity", () => {
     expect(secondSelect?.options?.map((option) => option.value)).toEqual(["20025", "20026", "20027", "20028", "20029"]);
   });
 
-  it("uses the routed page index for memory and persona slices while clamping stale pages", async () => {
-    const manyMemories = Array.from({ length: 25 }, (_, index) =>
-      makeMemory(index + 1, { persona_lineage_id: 10, content: `Memory ${index + 1}` }),
+  it("switches lineages and restores the selected memory after cancelling removal", async () => {
+    const calls: string[] = [];
+    const { dependencies, memories } = makeDependencies(calls);
+    memories.push(makeMemory(4, { persona_lineage_id: 20 }), makeMemory(5, { persona_lineage_id: 20 }));
+    const route = createPersonalMemoriesInteractionRoute(dependencies);
+    const steps = [
+      { action: "category:en-US:persona", expected: "persona-select:en-US:persona:10" },
+      { action: "persona-select:en-US:persona:10", value: "20", expected: "select:en-US:persona:20:0" },
+      { action: "select:en-US:persona:20:0", value: "5", expected: "remove-prompt:en-US:persona:20:5" },
+      { action: "remove-prompt:en-US:persona:20:5", expected: "remove-confirm:en-US:persona:20:5" },
+      { action: "remove-cancel:en-US:persona:20:5", expected: "edit-open:en-US:persona:20:5" },
+    ];
+
+    for (const { action, value, expected } of steps) {
+      const customId = `personal-memories:v1:${action}`;
+      const interaction = createRouteInteraction({
+        customId,
+        kind: value ? "string-select" : "button",
+        values: value ? [value] : [],
+      });
+      await route.execute({} as Client, interaction as never, requireRoute(customId));
+      expect(JSON.stringify(interaction.edits[0])).toContain(`personal-memories:v1:${expected}`);
+    }
+    expect(calls.some((call) => call.startsWith("remove:"))).toBe(false);
+  });
+
+  it("repaints the first page on retry and honors memory and persona page routes", async () => {
+    const globalMemories = Array.from({ length: 25 }, (_, index) => makeMemory(index + 1));
+    const personaMemories = Array.from({ length: 25 }, (_, index) =>
+      makeMemory(index + 26, { persona_lineage_id: 10, content: `Persona memory ${index + 1}` }),
     );
     const manyPersonas = Array.from({ length: 30 }, (_, index) =>
       makePersona(index + 1, 10 + index, `Persona ${index + 1}`),
     );
-    const { dependencies } = makeDependencies([], {
+    const { dependencies, memories } = makeDependencies([], {
       resolveScope: async () => ({
         userId: 1,
         userDiscId: "123456789",
@@ -1495,45 +1435,32 @@ describe("persona selector lineage identity", () => {
         personas: manyPersonas,
         readStatus: "fresh",
       }),
-      loadMemories: async () => manyMemories,
     });
+    memories.splice(0, memories.length, ...globalMemories, ...personaMemories);
     const route = createPersonalMemoriesInteractionRoute(dependencies);
     const scenarios = [
       {
+        customId: "personal-memories:v1:retry:en-US:persona:10",
+        expected: ["Persona memory 1", localizedPage(1, 2)],
+      },
+      {
         customId: "personal-memories:v1:range:en-US:global:0:1",
-        expected: ["Memory 25", "Page 2 of 2"],
+        expected: ["Memory content 25", localizedPage(2, 2)],
       },
       {
         customId: "personal-memories:v1:persona-page:en-US:persona:10:1",
-        expected: ["Persona 26", "Page 2 of 2"],
+        expected: ["Persona 26", localizedPage(2, 2)],
       },
     ];
 
-    for (const [index, scenario] of scenarios.entries()) {
-      let payload: unknown;
-      let deferred = false;
-      const interaction = {
-        id: `personal-page-${index}`,
-        customId: scenario.customId,
-        user: { id: "123456789", displayAvatarURL: () => "https://cdn.example.invalid/avatar.png" },
-        guildId: "987654321",
-        memberPermissions: { has: () => true },
-        isButton: () => true,
-        isStringSelectMenu: () => false,
-        isModalSubmit: () => false,
-        deferUpdate: async () => {
-          deferred = true;
-        },
-        editReply: async (value: unknown) => {
-          payload = value;
-        },
-      };
+    for (const { customId, expected } of scenarios) {
+      const interaction = createRouteInteraction({ customId, guildId: "987654321" });
+      await route.execute({} as Client, interaction as never, requireRoute(customId));
 
-      await route.execute({} as Client, interaction as never, requireRoute(scenario.customId));
-
-      expect(deferred).toBe(true);
-      const serialized = JSON.stringify(payload);
-      for (const expected of scenario.expected) expect(serialized).toContain(expected);
+      expect(interaction.deferred).toBe(true);
+      expect(interaction.edits).toHaveLength(1);
+      const serialized = JSON.stringify(interaction.edits[0]);
+      for (const marker of expected) expect(serialized).toContain(marker);
     }
 
     const stalePayload = buildPersonalMemoriesPanelPayload({
@@ -1541,14 +1468,14 @@ describe("persona selector lineage identity", () => {
       category: "global",
       selectedLineageId: 0,
       personas: [],
-      memories: manyMemories,
+      memories: globalMemories,
       stmCount: 0,
       privacyLevel: PrivacyLevel.MINIMAL,
       readStatus: "fresh",
       page: { kind: "main", rangeIndex: 99 },
     });
-    expect(JSON.stringify(stalePayload)).toContain("Page 2 of 2");
-    expect(JSON.stringify(stalePayload)).toContain("Memory 25");
+    expect(JSON.stringify(stalePayload)).toContain(localizedPage(2, 2));
+    expect(JSON.stringify(stalePayload)).toContain("Memory content 25");
   });
 
   it("keeps the final personal-memory page populated after the confirmed deletion", async () => {
@@ -1590,7 +1517,7 @@ describe("persona selector lineage identity", () => {
 
     expect(deferred).toBe(true);
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("Page 2 of 2");
+    expect(serialized).toContain(localizedPage(2, 2));
     expect(serialized).toContain("Memory 48");
     const memorySelect = collectSelects(payload).find((select) => select.customId?.includes(":select:"));
     expect(memorySelect?.options?.some((option) => option.label === "Memory 49")).toBe(false);

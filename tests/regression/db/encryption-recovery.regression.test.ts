@@ -149,7 +149,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Encrypted credential recovery", () => {
     await testSql`DELETE FROM discord_managed_webhooks WHERE webhook_disc_id = '_recovery_webhook'`;
     await testSql`DELETE FROM servers WHERE server_id = ${serverId}`;
     await testSql`DELETE FROM users WHERE user_id = ${userId}`;
-    keyManager.initialize();
     if (directory) rmSync(directory, { recursive: true, force: true });
   });
 

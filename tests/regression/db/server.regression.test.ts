@@ -61,25 +61,23 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server — regression", () => {
     expect(result).toBe(false);
   });
 
-  it("isBlacklisted returns true after inserting a blacklist entry", async () => {
+  it("blacklist membership and member IDs reflect insertion and removal", async () => {
     await testSql`
       INSERT INTO personalization_blacklist (server_id, user_disc_id)
       VALUES (${refs.serverId}, ${FIXTURE_IDS.userDiscId})
       ON CONFLICT DO NOTHING
     `;
 
-    const result = await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, FIXTURE_IDS.userDiscId);
-    expect(result).toBe(true);
-  });
+    expect(await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, FIXTURE_IDS.userDiscId)).toBe(true);
+    expect(await userRepository.getBlacklistedMemberIds(refs.serverId)).toContain(FIXTURE_IDS.userDiscId);
 
-  it("isBlacklisted returns false after removing the blacklist entry", async () => {
     await testSql`
       DELETE FROM personalization_blacklist
       WHERE server_id = ${refs.serverId} AND user_disc_id = ${FIXTURE_IDS.userDiscId}
     `;
 
-    const result = await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, FIXTURE_IDS.userDiscId);
-    expect(result).toBe(false);
+    expect(await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, FIXTURE_IDS.userDiscId)).toBe(false);
+    expect(await userRepository.getBlacklistedMemberIds(refs.serverId)).not.toContain(FIXTURE_IDS.userDiscId);
   });
 
   // Runs sqlSetupServer's alter-rename UPDATE directly because setup() requires a Guild and seeded preset.

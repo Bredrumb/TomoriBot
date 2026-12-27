@@ -177,7 +177,7 @@ export default {
       review_messages: `以前のメッセージがフィルターに引っかかった可能性がある場合は、\`/refresh\`でこのチャンネルの会話コンテキストをリセットしてください。`,
       nsfw_jailbreaks: `年齢制限付きのコマンドを使える場合は、\`/nsfw jailbreaks\`でサーバーのプロンプト設定を確認してください。デフォルトでは\`サーバー管理\`権限が必要です。`,
       switch_filtered_model: `\`/config\` > モデル > モデルの切り替え で別のモデルを試すか、サーバー管理者に切り替えを依頼してください。`,
-      review_memories: `メモリーと設定を確認してください（\`/export personal memories\`、\`/export memories\`、\`/export config\`）。`,
+      review_memories: `メモリーと設定を確認してください（\`/personal export memories\`、\`/export memories\`、\`/export config\`）。`,
       use_personal_providers: `[個人プロバイダー](https://docs.tomoribot.app/ja/features/knowledge/personalization/#your-own-providers)を \`/personal providers\` で設定すると、このサーバーのクォータを消費せずにリクエストできます。`,
     },
     google: {
@@ -319,9 +319,9 @@ export default {
 \`\`\``,
       server_memory_footer: `サーバー管理者は\`/memories\`でこの記憶を管理できます。`,
       personal_memory_footer_manage: `個人記憶は\`/personal memories\`で管理できます。`,
-      personal_memory_footer_personalization_disabled: `この記憶は保存されましたが、現在このサーバーではパーソナライズ機能が無効になっているため、すぐには効果がありません。全文は\`/export personal memories\`で確認できます。\`/personal config\`でオプトアウトできます。`,
+      personal_memory_footer_personalization_disabled: `この記憶は保存されましたが、現在このサーバーではパーソナライズ機能が無効になっているため、すぐには効果がありません。全文は\`/personal export memories\`で確認できます。\`/personal config\`でオプトアウトできます。`,
       personal_memory_footer_user_blacklisted:
-        "この記憶は保存されましたが、対象のユーザーはこのサーバーでブラックリストに登録されているため、ここでは無視され、効果はありません。全文は`/export personal memories`で確認できます。`/personal config`でオプトアウトできます。",
+        "この記憶は保存されましたが、対象のユーザーはこのサーバーでブラックリストに登録されているため、ここでは無視され、効果はありません。全文は`/personal export memories`で確認できます。`/personal config`でオプトアウトできます。",
       expand_memory_button: `全文を表示`,
       expand_memory_title: `記憶の全文`,
     },

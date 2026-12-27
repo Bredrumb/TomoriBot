@@ -82,6 +82,7 @@ import {
   CooldownType,
   customEndpointSchema,
   embeddingModelSchema,
+  type LlmRow,
   personalMemorySchema,
   reminderSchema,
   type ReminderRow,
@@ -96,6 +97,7 @@ import {
 import * as chat from "@/events/messageCreate/tomoriChat";
 import * as access from "@/utils/chat/admissionGuards";
 import * as generation from "@/utils/chat/generationTurn";
+import * as channelContextNoteCache from "@/utils/cache/channelContextNoteCache";
 import * as channelPromptCache from "@/utils/cache/channelPromptCache";
 import * as planner from "@/utils/chat/turnPlanner";
 import { isChannelProcessingLocked } from "@/utils/chat/channelQueue";
@@ -137,7 +139,7 @@ import {
   userRepository,
 } from "@/utils/db/repositories";
 import * as ragAvailability from "@/utils/db/ragAvailability";
-import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
+import { clearChannelLlmCache, setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import { memoryGuard } from "@/utils/security/rateLimiter";
@@ -821,6 +823,7 @@ afterEach(() => {
   stopVoiceSession("111111111111111119");
   Object.defineProperty(globalThis, "WebSocket", { value: NativeWebSocket });
   clearTomoriStateCache();
+  clearChannelLlmCache();
   mock.restore();
 });
 
@@ -855,10 +858,12 @@ function voiceRoomClock(delays = [300_000]) {
   };
 }
 
+const [microphoneFrame] = await encodeVoicePcmToOpusFrames(new Int16Array(960 * 2));
+
 function voiceSegmentAudio(frameCount = 20) {
   const lastPacketAt = performance.now();
   return {
-    frames: encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * frameCount)),
+    frames: Array.from({ length: frameCount }, () => Buffer.from(microphoneFrame)),
     durationMs: frameCount * 20,
     firstPacketAt: lastPacketAt - (frameCount - 1) * 20,
     lastPacketAt,
@@ -924,7 +929,7 @@ test.each([
   });
   emitMicrophonePackets(session, speaker.id, [...first, ...tail]);
   await waitForStt(() => uploads.length === 1);
-  expect(uploads[0]).toEqual(opusFramesToSttWav(first));
+  expect(uploads[0]).toEqual(await opusFramesToSttWav(first));
   if (resumes) {
     emitMicrophonePackets(session, speaker.id, [...frames.slice(12), ...tail]);
   }
@@ -935,8 +940,8 @@ test.each([
   await waitForStt(() => replies.length > 0);
   expect(replies).toEqual([resumes ? "Where is the garden?" : "Is this the garden?"]);
   const expected = resumes
-    ? [opusFramesToSttWav(first), opusFramesToSttWav([...first, ...tail, ...frames.slice(12)])]
-    : [opusFramesToSttWav(first)];
+    ? [await opusFramesToSttWav(first), await opusFramesToSttWav([...first, ...tail, ...frames.slice(12)])]
+    : [await opusFramesToSttWav(first)];
   expect(uploads).toEqual(expected);
   await session.room.diagnostics?.postReport();
   const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
@@ -1084,7 +1089,7 @@ test("a stream close and a final timeout fall back with complete audio and disab
   emitMicrophonePackets(session, speaker.id, clip.slice(8));
   session.connection.receiver.speaking.emit("end", speaker.id);
   await waitForStt(() => uploads.length === 1);
-  expect(uploads[0]).toEqual(opusFramesToSttWav(clip));
+  expect(uploads[0]).toEqual(await opusFramesToSttWav(clip));
 
   emitMicrophonePackets(session, speaker.id, clip);
   session.connection.receiver.speaking.emit("end", speaker.id);
@@ -1092,7 +1097,7 @@ test("a stream close and a final timeout fall back with complete audio and disab
   sockets[2].receive({ type: "input_audio_buffer.committed", item_id: "item_slow" });
   await waitForStt(() => uploads.length === 2);
   expect(sockets[2].closed).toBe(true);
-  expect(uploads[1]).toEqual(opusFramesToSttWav(clip));
+  expect(uploads[1]).toEqual(await opusFramesToSttWav(clip));
   sockets[2].complete("item_slow", "Were you expecting me?");
 
   emitMicrophonePackets(session, speaker.id, clip);
@@ -3641,7 +3646,9 @@ test.each([
   if (source === "server") f.quota.mockResolvedValueOnce({ allowed: true, reservation });
   if (input === "typed") await f.say(f.speaker.user, "Can you hear me?");
   else {
-    const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+    const speech = await encodeVoicePcmToOpusFrames(
+      Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+    );
     emitMicrophonePackets(session, f.speaker.id, speech);
     await waitForStt(() => !!getRecordedDbError(guildId));
   }
@@ -3781,7 +3788,9 @@ test("Live executes admitted tools as the selected Alter and correlates results 
   await waitForStt(() => responses.some((response) => response.id === "after_cancel" && !!response.response.error));
   const session = getVoiceSession(guildId);
   if (!session) throw new Error("Live session missing");
-  const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+  const speech = await encodeVoicePcmToOpusFrames(
+    Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+  );
   emitMicrophonePackets(session, f.speaker.id, speech);
   await waitForStt(() => microphoneCommitted);
   request("lookup", "web_search", { query: "lantern" });
@@ -3891,7 +3900,9 @@ test.each([
   });
   const session = getVoiceSession(guildId);
   if (!session) throw new Error("Live session missing");
-  const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+  const speech = await encodeVoicePcmToOpusFrames(
+    Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+  );
   const reply = (text: string, frames: number, done: boolean) => {
     receive({ serverContent: { outputTranscription: { text } } });
     const data = Buffer.alloc(frames * 960).toString("base64");
@@ -4163,7 +4174,7 @@ test.each([
     await waitForStt(() => confirmation.mock.calls.length > 0);
     const session = getVoiceSession(guildId);
     if (!session) throw new Error("Live session missing");
-    const speech = encodeVoicePcmToOpusFrames(
+    const speech = await encodeVoicePcmToOpusFrames(
       Int16Array.from({ length: 960 * 2 * 12 }, (_, i) => 8_000 * Math.sin(i / 40)),
     );
     emitMicrophonePackets(session, fixture.speaker.id, speech);
@@ -4746,6 +4757,85 @@ test("removing the selected Alter disconnects an idle call", async () => {
   expect(getVoiceSession(guildId)).toBeUndefined();
 });
 
+async function voiceModelFixture(...models: LlmRow[]) {
+  const persona = createPersona({ speech_voice_design_prompt: "A gentle voice" });
+  const fixture = await voiceJoinFixture({ persona });
+  const server = await fixture.textCredentials(persona.server_id, "text");
+  fixture.textCredentials.mockImplementation(async (_serverId, _capability, options) => ({
+    ...server,
+    modelId: options?.textModel?.llm_id,
+  }));
+  const catalog = [persona.llm, ...models];
+  spyOn(llmModelRepo, "loadById").mockImplementation(async (id) => catalog.find((row) => row.llm_id === id) ?? null);
+  spyOn(llmModelRepo, "loadByProviderAndCodename").mockImplementation(
+    async (provider, name) => catalog.find((row) => row.llm_provider === provider && row.llm_codename === name) ?? null,
+  );
+  return fixture;
+}
+
+test("joining and moving a call warm up the model for each destination voice channel", async () => {
+  const lounge = createLlmRow({ llm_id: 21, llm_codename: "lounge-model" });
+  const studio = createLlmRow({ llm_id: 22, llm_codename: "studio-model" });
+  const fixture = await voiceModelFixture(lounge, studio);
+  const { room, destination, persona, stream } = fixture;
+  setChannelLlmCache(persona.server_id, room.id, lounge);
+  setChannelLlmCache(persona.server_id, destination.id, studio);
+
+  await fixture.run();
+  const session = getVoiceSession(guildId);
+  expect(session?.channelId).toBe(room.id);
+  expect(stream.mock.calls[0][3].model).toBe(lounge.llm_codename);
+  await fixture.control(join, fixture.speaker, destination);
+  expect(session?.channelId).toBe(destination.id);
+  expect(stream.mock.calls.at(-1)?.[3].model).toBe(studio.llm_codename);
+});
+
+test("voice turns prefer personal, server voice, persona, channel and server default models in order", async () => {
+  const channelModel = createLlmRow({ llm_id: 21, llm_codename: "lounge-model" });
+  const personaModel = createLlmRow({ llm_id: 22, llm_codename: "persona-model" });
+  const voiceModel = createLlmRow({ llm_id: 23, llm_codename: "voice-model" });
+  const personalModel = createLlmRow({ llm_id: 24, llm_codename: "personal-model" });
+  const { room, persona } = await voiceModelFixture(channelModel, personaModel, voiceModel, personalModel);
+  if (!persona.persona_id) throw new Error("Missing fixture persona");
+  const options = {
+    persona: { ...persona, persona_id: persona.persona_id },
+    channel: room,
+    userId: 1,
+    needsTranscription: false,
+  };
+  expect((await resolveVoiceTurnRoutes(options)).text.state?.llm).toEqual(persona.llm);
+  setChannelLlmCache(persona.server_id, room.id, channelModel);
+  expect((await resolveVoiceTurnRoutes(options)).text.state?.llm).toEqual(channelModel);
+
+  const withPersona = { ...options, persona: { ...options.persona, persona_llm: personaModel } };
+  expect((await resolveVoiceTurnRoutes(withPersona)).text.state?.llm).toEqual(personaModel);
+  const withVoice = {
+    ...options,
+    persona: { ...withPersona.persona, config: { ...persona.config, voice_llm_id: voiceModel.llm_id } },
+  };
+  const fromVoice = await resolveVoiceTurnRoutes(withVoice);
+  expect(fromVoice.text.state?.llm).toEqual(voiceModel);
+
+  spyOn(credentials, "resolvePersonalCapabilityCredentials").mockResolvedValue({
+    provider: personalModel.llm_provider,
+    modelId: personalModel.llm_id,
+    source: "personal",
+    apiKey: "personal-fixture-key",
+    keyVersion: 1,
+    savedConfig: userSavedProviderConfigSchema.parse({
+      ...fromVoice.text.credentials?.savedConfig,
+      user_id: options.userId,
+      api_key: Buffer.from("personal-fixture-key"),
+      assigned_capabilities: ["text"],
+      enabled_capabilities: ["text"],
+      llm_id: personalModel.llm_id,
+    }),
+  });
+  const personal = await resolveVoiceTurnRoutes(withVoice);
+  expect(personal.text.state?.llm).toEqual(personalModel);
+  expect(personal.text.credentials?.source).toBe("personal");
+});
+
 test("route preparation shares the speaker policy and picks up a policy change on the next turn", async () => {
   const { room, persona } = await voiceJoinFixture();
   if (!persona.persona_id) throw new Error("Missing fixture persona");
@@ -4786,6 +4876,14 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     speech_voice_design_prompt: "A gentle voice",
     config: { api_key: Buffer.from("fixture-key"), web_search_enabled: true, thinking_level: "high" },
   });
+  let channelPrompt = { mode: "append" as const, prompt: "Use nautical terms in the lounge." };
+  let channelNote = { note: "The harbor is closed.", depth: 0 };
+  spyOn(channelPromptCache, "getCachedChannelPrompt").mockImplementation(async (server, channel) =>
+    server === persona.server_id && channel === roomId ? channelPrompt : null,
+  );
+  spyOn(channelContextNoteCache, "getCachedChannelContextNote").mockImplementation(async (server, channel) =>
+    server === persona.server_id && channel === roomId ? channelNote : null,
+  );
   const fixture = await joinFromTextChannel({
     persona,
     mode,
@@ -4800,6 +4898,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
   expect(fixture.stream.mock.calls[0][2].config.thinking_level).toBe("none");
   expect(greeting).toContain(sampleIn);
   expect(greeting).toContain(sampleOut);
+  expect(greeting).toContain(channelPrompt.prompt);
+  expect(greeting).toContain(channelNote.note);
   expect(clipRequest.mock.calls[0][0].userPrompt).toContain(sampleOut);
   const schema = clipRequest.mock.calls[0]?.[1];
   expect(schema).toHaveProperty("properties.en");
@@ -4896,6 +4996,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     accumulatedText: "The match starts at noon.",
   });
 
+  channelPrompt = { mode: "append", prompt: "Answer like a scorekeeper." };
+  channelNote = { note: "The match is outdoors.", depth: 0 };
   await fixture.say(speaker.user, "Can you look up when the match starts?");
   await waitForVoiceTurn(session);
   expect(generate).toHaveBeenCalledTimes(1);
@@ -4926,6 +5028,8 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
   expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_SHORT_TERM_MEMORY);
   expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_USER_STATUS);
   expect(tags).toContain(ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT);
+  expect(promptText(prompt.contextItems)).toContain(channelPrompt.prompt);
+  expect(promptText(prompt.contextItems)).toContain(channelNote.note);
   expect(promptText(prompt.contextItems)).toContain(memory.content);
   expect(promptText(prompt.contextItems)).not.toContain(sampleIn);
   expect(promptText(prompt.contextItems)).not.toContain(sampleOut);
@@ -9136,7 +9240,7 @@ test.each(["commit", "continue", "peer"] as const)("queued spoken text waits for
     receiver.speaking.emit("start", userId);
     const stream = receiver.subscriptions.get(userId);
     if (!stream) throw new Error("Missing speaker subscription");
-    for (const frame of encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 20))) stream.push(frame);
+    for (const frame of voiceSegmentAudio().frames) stream.push(frame);
     await Bun.sleep(0);
     receiver.speaking.emit("end", userId);
     expect(await queued.promise).toBeDefined();
@@ -9676,7 +9780,7 @@ test("the player delivers each Opus packet through a gap between synthesized cla
   const { session } = await joinFromTextChannel();
   const sent = spyOn(session.connection, "prepareAudioPacket");
   const pcm = Int16Array.from({ length: 960 * 2 * 8 }, (_, i) => Math.round(8000 * Math.sin(i / 40)));
-  const frames = encodeVoicePcmToOpusFrames(pcm);
+  const frames = await encodeVoicePcmToOpusFrames(pcm);
   async function* delayedFrames() {
     yield* frames.slice(0, 4);
     await Bun.sleep(800);
@@ -9695,8 +9799,8 @@ test("a tool wait clip takes precedence over a staged reply packet", async () =>
     encodeVoicePcmToOpusFrames(
       Int16Array.from({ length: 960 * 2 * 6 }, (_, index) => Math.round(8000 * Math.sin(index / period))),
     );
-  const replyFrames = audio(40);
-  const waitFrames = audio(30);
+  const replyFrames = await audio(40);
+  const waitFrames = await audio(30);
   const playback = createSpokenReplyPlayback(
     async () => ({ frames: replyFrames, audible: { start: 0, end: replyFrames.length } }),
     2000,
@@ -9733,7 +9837,7 @@ test("a tool wait clip takes precedence over a staged reply packet", async () =>
 test("speech that starts after the first Opus packet is staged can still hold it", async () => {
   const { session } = await joinFromTextChannel();
   const pcm = Int16Array.from({ length: 960 * 2 * 8 }, (_, i) => Math.round(8000 * Math.sin(i / 40)));
-  const frames = encodeVoicePcmToOpusFrames(pcm);
+  const frames = await encodeVoicePcmToOpusFrames(pcm);
   const playback = createSpokenReplyPlayback(async () => ({ frames, audible: { start: 0, end: frames.length } }), 2000);
   playback.push("First take the map.", true);
   playback.end();

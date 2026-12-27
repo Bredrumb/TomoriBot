@@ -1588,6 +1588,7 @@ const coerceIntNumber = z.preprocess((value) => {
 }, z.number().int());
 
 const apiKeyRotationConfigSchema = z.object({
+  credential_owner_user_id: z.number().int().positive().nullable().optional(),
   credential_activity_epoch: z.uuid().optional(),
   credential_created_at: z.date().optional(),
   credential_last_attempt_at: z.date().nullable().optional(),
@@ -1857,6 +1858,7 @@ export type SetupFeature = (typeof SETUP_FEATURES)[number];
 
 export const setupConfigSchema = z
   .object({
+    actorDiscId: z.string().optional(),
     serverId: z.string(),
     presetId: z.number(),
     humanizer: z.number().default(1),
@@ -1903,6 +1905,7 @@ export type GuildMcpServerRow = z.infer<typeof guildMcpServerSchema>;
 export type GuildMcpFailureReason = NonNullable<GuildMcpServerRow["failure_reason"]>;
 
 export const savedProviderConfigSchema = z.object({
+  credential_owner_user_id: z.number().int().positive().nullable().optional(),
   credential_created_at: z.date().optional(),
   credential_last_attempt_at: z.date().nullable().optional(),
   saved_config_id: z.number().optional(),

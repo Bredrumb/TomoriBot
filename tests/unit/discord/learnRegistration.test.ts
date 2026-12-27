@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { ApplicationCommandOptionType } from "discord.js";
+import { ApplicationCommandOptionType, PermissionFlagsBits } from "discord.js";
 import { loadCommandData } from "@/utils/discord/commandLoader";
 import { initializeLocalizer } from "@/utils/text/localizer";
 
@@ -18,14 +18,14 @@ beforeAll(async () => {
 }, 30000);
 
 describe("/learn registration", () => {
-  it("registers /learn as an unrestricted root with exactly one history subcommand", async () => {
+  it("defaults /learn history to Manage Server and keeps it available in DMs", async () => {
     const { registrationData, executionMap } = await loadCommandData();
 
     const learnCommand = registrationData.find((cmd) => cmd.name === "learn") as unknown as RegistrationPayload;
     expect(learnCommand).toBeDefined();
 
     expect(learnCommand.contexts).toBeUndefined();
-    expect(learnCommand.default_member_permissions).toBeUndefined();
+    expect(learnCommand.default_member_permissions).toBe(String(PermissionFlagsBits.ManageGuild));
 
     const learnOptions = learnCommand.options ?? [];
     expect(learnOptions.length).toBe(1);

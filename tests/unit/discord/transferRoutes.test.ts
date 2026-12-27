@@ -247,18 +247,20 @@ const activeSpies: Array<{ mockRestore(): void }> = [];
 beforeAll(async () => initializeLocalizer());
 
 describe("transfer interaction routes", () => {
-  it("dispatches transfer v2 through the registered namespace stale-version branch", async () => {
+  it("points stale transfer panels to both personal and workspace imports", async () => {
     const interaction = makeInteraction({
-      customId: "transfer:v2:cancel:en-US:nonce-1234",
+      customId: "transfer:v0:cancel:en-US:nonce-1234",
       kind: "button",
+      guildId: "guild-1",
     });
     const replySpy = spyOn(interaction, "reply");
 
     await expect(dispatchGlobalInteraction({} as Client, interaction)).resolves.toBe(true);
     expect(replySpy).toHaveBeenCalledTimes(1);
-    expect(collectTextDisplays(replySpy.mock.calls[0]?.[0]).join("\n")).toMatch(
-      localizedProse("en-US", "general.errors.outdated_panel", { command: "/import" }),
-    );
+    const notice = collectTextDisplays(replySpy.mock.calls[0]?.[0]).join("\n");
+    expect(notice).toContain("/personal import");
+    expect(notice).toContain("/import");
+    expect(notice).toMatch(localizedProse("en-US", "commands.transfer.outdated_panel"));
   });
 
   it("refuses an unauthorized workspace interaction and preserves the snapshot", async () => {

@@ -25,6 +25,7 @@ import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
 import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
+import { localizedProse } from "../../helpers/localeCases";
 import { createLlmRow } from "../../helpers/fixtures";
 
 beforeAll(async () => initializeLocalizer());
@@ -720,13 +721,14 @@ describe("Plugins and Channel Rules panels", () => {
     const serialized = JSON.stringify(payload);
     const capabilityDots = (serialized.match(/🟢/gu)?.length ?? 0) + (serialized.match(/🔴/gu)?.length ?? 0);
     expect(capabilityDots).toBe(15);
-    expect(serialized).toContain("perm-tool-use-set");
-    expect(serialized.indexOf("Controls whether I may call tools at all.")).toBeLessThan(
-      serialized.indexOf("perm-tool-use-set"),
+    const description = serialized.search(
+      localizedProse("en-US", "commands.config.panel.plugins_tool_use_description"),
     );
-    expect(serialized.indexOf("perm-tool-use-set")).toBeLessThan(
-      serialized.indexOf("I may use tools when the conversation calls for them."),
-    );
+    const control = serialized.indexOf("perm-tool-use-set");
+    const effect = serialized.search(localizedProse("en-US", "commands.config.panel.plugins_tool_use_on"));
+    expect(description).toBeGreaterThanOrEqual(0);
+    expect(control).toBeGreaterThan(description);
+    expect(effect).toBeGreaterThan(control);
     const toolOffState = makeState({ tool_use_enabled: false });
     const toolOffSerialized = JSON.stringify(
       buildConfigPanelPayload({

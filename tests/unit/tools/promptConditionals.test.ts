@@ -340,8 +340,8 @@ describe("prompt macro resolver condition integration", () => {
 
     const expanded = await resolver.expand(DEFAULT_SYSTEM_PROMPT);
 
-    expect(expanded).toContain("respond short and concisely");
-    expect(expanded).not.toContain("memory");
+    expect(expanded.trim()).toBe(DEFAULT_SYSTEM_PROMPT.split("{{if")[0].trim());
+    expect(expanded).toContain("{bot}");
     expect(expanded).not.toContain("docs.tomoribot.app");
     expect(expanded).not.toContain("review_capabilities");
     expect(expanded).not.toContain("{{if");
@@ -412,12 +412,14 @@ describe("prompt macro resolver condition integration", () => {
     expect(bundled).toContain("`review_capabilities`");
     expect(bundled).toContain("`fetch_url`");
     expect(bundled).toContain("https://docs.tomoribot.app/llms.txt");
-    expect(bundled.indexOf("`manage_long_term_memory` with action `create`")).toBeLessThan(
-      bundled.indexOf("`review_capabilities`"),
-    );
-    expect(bundled).toContain("warrants it.\n\n");
+    const paragraphs = bundled.trim().split("\n\n");
+    expect(paragraphs[0]).toContain("{bot}");
+    const memory = paragraphs.findIndex((text) => text.includes("`manage_long_term_memory` with action `create`"));
+    expect(memory).toBeGreaterThan(0);
+    expect(paragraphs.findIndex((text) => text.includes("`review_capabilities`"))).toBeGreaterThan(memory);
     expect(guild).toContain("`read_webpage`");
-    expect(guild).not.toContain("currently available URL fetch tool");
+    expect(guild).not.toContain("`fetch_url`");
+    expect(guild).not.toContain(UNAVAILABLE_TOOL_TEXT);
   });
 
   it("renders the image generation preset without the tag-based blocks when only generate_image is available", async () => {

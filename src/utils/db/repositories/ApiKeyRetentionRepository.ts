@@ -132,6 +132,7 @@ export async function clearInactiveApiKeys(days: number, client: SQL = sql): Pro
         let successor:
           | {
               rotation_key_id: number;
+              credential_owner_user_id: number | null;
               api_key: Buffer;
               key_version: number | null;
               credential_created_at: Date;
@@ -140,7 +141,7 @@ export async function clearInactiveApiKeys(days: number, client: SQL = sql): Pro
           | undefined;
         if (owner.table === "saved_provider_configs") {
           [successor] = await tx`
-            SELECT rotation_key_id, api_key, key_version, credential_created_at, credential_last_attempt_at
+            SELECT rotation_key_id, api_key, key_version, credential_owner_user_id, credential_created_at, credential_last_attempt_at
             FROM api_key_rotation
             WHERE server_id = ${candidate.server_id} AND provider = ${candidate.provider}
               AND NOT is_main_key_pointer AND is_enabled AND api_key IS NOT NULL
@@ -166,6 +167,7 @@ export async function clearInactiveApiKeys(days: number, client: SQL = sql): Pro
             `
             : await tx`
               UPDATE ${tx(owner.table)} SET api_key = ${successor?.api_key ?? null},
+                ${owner.table === "saved_provider_configs" ? tx`credential_owner_user_id = ${successor?.credential_owner_user_id ?? null},` : tx``}
                 key_version = COALESCE(${successor ? (successor.key_version ?? 1) : null}, key_version)
               WHERE ${tx(owner.id)} = ${candidate.id} AND ${tx(activityGenerationColumn(owner.table))}::text = ${candidate.epoch}
                 AND COALESCE(credential_last_attempt_at, credential_created_at) <= clock_timestamp() - make_interval(days => ${days})
@@ -186,7 +188,7 @@ export async function clearInactiveApiKeys(days: number, client: SQL = sql): Pro
             await tx`UPDATE saved_provider_configs SET credential_created_at = ${successor.credential_created_at},
               credential_last_attempt_at = ${successor.credential_last_attempt_at}
               WHERE saved_config_id = ${candidate.id}`;
-            await tx`UPDATE api_key_rotation SET api_key = NULL, is_main_key_pointer = true
+            await tx`UPDATE api_key_rotation SET api_key = NULL, credential_owner_user_id = NULL, is_main_key_pointer = true
               WHERE rotation_key_id = ${successor.rotation_key_id}`;
           }
         }

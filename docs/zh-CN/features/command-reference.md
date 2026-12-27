@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**47**。可执行的斜杠指令：**99**。
+顶层指令组：**48**。可执行的斜杠指令：**100**。
 
 ## `/booru`
 
@@ -70,6 +70,14 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/contribute github` | 获取 GitHub 仓库链接，了解如何为 TomoriBot 做贡献。 |
 
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| 指令 | 摘要 |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
+
 ## `/donate`
 
 支持 TomoriBot 的开发和托管开销。
@@ -86,8 +94,6 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/export config` | 把这个服务器的配置导出成可迁移的文件。 |
 | `/export memories` | 把记忆导出成可迁移的文件。 |
-| `/export personal config` | 把你的个人配置导出成可迁移的文件。 |
-| `/export personal memories` | 把你的账号拥有的记忆导出成可迁移的文件。 |
 
 ## `/expressions`
 
@@ -135,8 +141,6 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/import config` | 导入一个服务器配置文件。 |
 | `/import memories` | 导入一个服务器记忆文件。 |
-| `/import personal config` | 导入一个个人配置文件。 |
-| `/import personal memories` | 导入一个个人记忆文件。 |
 
 ## `/kill`
 
@@ -252,11 +256,16 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | 指令 | 摘要 |
 |---|---|
 | `/personal config` | 管理你的个人偏好、隐私、模型和资料。 |
+| `/personal export config` | 把你的个人配置导出成可迁移的文件。 |
+| `/personal export memories` | 把你的账号拥有的记忆导出成可迁移的文件。 |
+| `/personal import config` | 导入一个个人配置文件。 |
+| `/personal import memories` | 导入一个个人记忆文件。 |
 | `/personal language` | 选择 TomoriBot 与你对话时使用的语言。 |
 | `/personal memories` | 管理你的个人长期记忆和短期对话上下文。 |
 | `/personal message-proxy` | 为你的账号选择支持的消息代理服务。 |
 | `/personal nuke` | 抹除你在所有服务器的个人数据和私信配置（人格、记忆、文档、提示词和密钥）。 |
 | `/personal providers` | 管理你的个人提供方凭据、端点和模型目录。 |
+| `/personal reset config` | 把你的个人配置重置为数据库默认值。 |
 
 ## `/ping`
 
@@ -306,12 +315,11 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 
 ## `/reset`
 
-把服务器或个人配置重置为默认值。
+把服务器配置重置为默认值。
 
 | 指令 | 摘要 |
 |---|---|
 | `/reset config` | 把这个服务器的配置重置为数据库默认值。 |
-| `/reset personal config` | 把你的个人配置重置为数据库默认值。 |
 
 ## `/respond`
 

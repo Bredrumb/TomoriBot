@@ -1501,6 +1501,7 @@ $$ LANGUAGE plpgsql;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS opt_api_keys (
+  credential_owner_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
   credential_activity_epoch UUID NOT NULL DEFAULT gen_random_uuid(),
   credential_created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   credential_last_attempt_at TIMESTAMPTZ,
@@ -1613,6 +1614,7 @@ CREATE INDEX IF NOT EXISTS idx_opt_api_keys_version ON opt_api_keys(key_version)
 
 -- Runtime telemetry lives in api_key_rotation_runtime_state, so this table holds only config and secrets.
 CREATE TABLE IF NOT EXISTS api_key_rotation (
+  credential_owner_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
   credential_activity_epoch UUID NOT NULL DEFAULT gen_random_uuid(),
   credential_created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   credential_last_attempt_at TIMESTAMPTZ,
@@ -2097,6 +2099,7 @@ CREATE TABLE IF NOT EXISTS mcp_oauth_clients (
 );
 
 CREATE TABLE IF NOT EXISTS saved_provider_configs (
+  credential_owner_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
   credential_created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   credential_last_attempt_at TIMESTAMPTZ,
   saved_config_id SERIAL PRIMARY KEY,
@@ -2124,6 +2127,16 @@ CREATE TABLE IF NOT EXISTS saved_provider_configs (
 
 CREATE INDEX IF NOT EXISTS idx_saved_provider_configs_server
   ON saved_provider_configs(server_id);
+
+CREATE OR REPLACE FUNCTION is_usable_endpoint_token(ciphertext BYTEA, encryption_key TEXT, placeholder TEXT)
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE STRICT AS $$
+BEGIN
+  RETURN pgp_sym_decrypt(ciphertext, encryption_key) NOT IN ('', placeholder);
+EXCEPTION
+  WHEN external_routine_invocation_exception OR data_exception THEN
+    RETURN FALSE;
+END;
+$$;
 
 SELECT add_column_if_not_exists('saved_provider_configs', 'vision_llm_id', 'INTEGER', 'NULL');
 
@@ -4062,6 +4075,9 @@ SELECT add_column_if_not_exists('opt_api_keys', 'credential_last_attempt_at', 'T
 SELECT add_column_if_not_exists('server_model_configs', 'credential_activity_epoch', 'UUID NOT NULL', 'gen_random_uuid()');
 SELECT add_column_if_not_exists('server_model_configs', 'credential_created_at', 'TIMESTAMPTZ NOT NULL', 'NOW()');
 SELECT add_column_if_not_exists('server_model_configs', 'credential_last_attempt_at', 'TIMESTAMPTZ', 'NULL');
+SELECT add_column_if_not_exists('saved_provider_configs', 'credential_owner_user_id', 'INT REFERENCES users(user_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('api_key_rotation', 'credential_owner_user_id', 'INT REFERENCES users(user_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('opt_api_keys', 'credential_owner_user_id', 'INT REFERENCES users(user_id) ON DELETE SET NULL');
 CREATE OR REPLACE FUNCTION track_api_key_replacement() RETURNS TRIGGER AS $$
 BEGIN
   IF NEW.api_key IS DISTINCT FROM OLD.api_key

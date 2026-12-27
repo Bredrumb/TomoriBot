@@ -13,7 +13,7 @@ providers and personas, persistent memory, tools and self-hosting.
   only for a second real caller. Skip fallbacks, shims and options for unreachable states.
 - Before deleting apparently unused production code, check for dynamic callers and run
   `git grep <symbol> release -- src tests` to find callers on `release`.
-- Before adding an unrequested CI job, environment variable, test suite or abstraction, state what
+- Before adding an unrequested CI job, environment variable, test or abstraction, state what
   the smaller option loses. If you can't name a concrete loss, skip the addition. Verify adjacent
   issues in source and report them separately.
 - Classify each review finding before acting. Accept now, defer with a concrete trigger, decline
@@ -90,10 +90,12 @@ If your tool doesn't list a skill, read `.agents/skills/<name>/SKILL.md` directl
 
 ## Before finishing
 
-- Test behavior and contracts. Add a regression test for each bug fix. Use the factories in
-  `tests/helpers/` with values production can produce. Assert localized copy by key and other prose
-  by structure or behavior. Skip dedicated test suites and CI jobs for `servers/`, installers and
-  devtools.
+- Before adding a test, name the behavior or contract at risk and check existing coverage. If
+  current checks miss a bug, add or extend the smallest case that fails before the fix.
+  For wording-only edits, including persona dialogue, run existing checks. Add a test only if
+  the exact wording is required. Assert localized copy by key and other prose by structure or behavior.
+- Use the factories in `tests/helpers/` with values production can produce. Skip dedicated test
+  suites and CI jobs for `servers/`, installers and devtools.
 - Run `bun run test [files]` for relevant tests. Bare `bun test` skips `tests/regression/db/`
   because only the wrapper provisions the disposable database. A skip is not a pass.
 - Run `bun run check` and `bun run lint`, plus `bun run check-locales` for localization or command

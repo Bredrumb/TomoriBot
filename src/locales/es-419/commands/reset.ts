@@ -1,6 +1,6 @@
 export default {
   reset: {
-    description: "Restablece la configuración del servidor o personal a los valores predeterminados.",
+    description: "Restablece la configuración del servidor a los valores predeterminados.",
     config: {
       description: "Restablece la configuración de este servidor a los valores predeterminados de la base de datos.",
       confirm_title: "Restablecer configuración del servidor",
@@ -15,19 +15,6 @@ export default {
       success_title: "Configuración restablecida",
       success_description:
         "La configuración del servidor se restableció a los valores predeterminados de la base de datos.",
-    },
-    personal: {
-      description: "Comandos de configuración personal.",
-      config: {
-        description: "Restablece tu configuración personal a los valores predeterminados de la base de datos.",
-        confirm_title: "Restablecer configuración personal",
-        confirm_description:
-          "> Esto restaura la configuración personal a los valores predeterminados de la base de datos.\n\n**Secciones afectadas:**\n> • Perfil: apodo, apariencia, género, pronombres\n> • Privacidad: nivel de privacidad, participación entre servidores\n> • Avanzado: modo de respuesta, suplantación, spotlights\n> • Modelos: 0 configuraciones (toda la configuración de proveedores se conserva)\n\n**No se modifica:**\n> Proveedores: {personal_providers}\n> Memorias: {personal_memories}\n> Tareas programadas: {scheduled_task_remove}\nLas configuraciones de proveedor guardadas, los endpoints personalizados y otros datos personales se mantienen intactos.",
-        confirm_button: "Restablecer configuración",
-        success_title: "Configuración personal restablecida",
-        success_description:
-          "La configuración personal y los spotlights de canal se restablecieron a los valores predeterminados de la base de datos.",
-      },
     },
   },
 };

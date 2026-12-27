@@ -13,7 +13,7 @@ TomoriBot gom nhóm các chỉ dẫn và bộ nhớ ở phía trên cuộc trò 
 | Phía trên cuộc trò chuyện | Hồ sơ người tham gia, bí danh, bộ nhớ cá nhân, lời nhắc và nhiệm vụ của persona; bộ nhớ ngắn hạn cũ hơn trong cùng kênh ở vị trí mặc định; định nghĩa công cụ văn bản khi cần. | `/personal memories`, `/memories` và `/config` |
 | Ví dụ và hội thoại | Hội thoại mẫu, tiếp theo là các tin nhắn gần đây từ kênh này. | `/config` > `Persona` > `Danh tính & Tính cách`; `Hành vi` > `Hành vi chung` |
 | Ngay phía trên bốn lượt người nói mới nhất | Bộ nhớ ngắn hạn mới hoặc bộ nhớ mang nội dung từ các kênh khác, các mục lorebook kích hoạt theo từ khóa hoặc tỷ lệ phần trăm, tài liệu truy xuất, thông tin hiện diện của người tham gia và thời gian hiện tại cùng dòng thông tin kênh. | `/memories` và `/config` |
-| Giữa các tin nhắn gần đây | Ghi chú ngữ cảnh ở độ sâu bạn đã chọn, cùng lời nhắc về công cụ và nhận thức thời gian. | `/config` > `Hành vi` > `Hành vi chung`; `Persona` > `Nâng cao`; `Kênh` > `Ghi đè kênh` |
+| Giữa các tin nhắn gần đây | Ghi chú ngữ cảnh ở độ sâu bạn đã chọn, cùng lời nhắc về công cụ và nhận thức thời gian. | `/config` > `Hành vi` > `Hành vi chung`; `Persona` > `Nâng cao`; `Kênh` > `Tùy chỉnh kênh` |
 
 Một lượt người nói (speaker turn) nhóm các tin nhắn liên tiếp từ một người hoặc một persona. Bốn lượt người nói có thể chứa nhiều tin nhắn. Trong một cuộc trò chuyện ngắn, TomoriBot sẽ đếm lùi sang các hội thoại mẫu liền kề nếu có. Bộ nhớ ngắn hạn có thể nằm gần tin nhắn mới nhất hơn nếu bạn cấu hình độ sâu nông hơn. Các khối tùy chọn khi để trống sẽ không tốn token.
 

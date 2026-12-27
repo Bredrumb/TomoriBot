@@ -83,7 +83,7 @@ import {
   type ParsedInteractionRoute,
 } from "@/utils/discord/interactions/routeRegistry";
 import { dispatchGlobalInteraction } from "@/utils/discord/interactions/router";
-import { getRegisterableLocales, initializeLocalizer, localizer } from "@/utils/text/localizer";
+import { getRegisterableLocales, initializeLocalizer } from "@/utils/text/localizer";
 import { loadCommandData } from "@/utils/discord/commandLoader";
 import type { UserPersonaNamingPreference } from "@/types/personaNaming";
 import { localizedProse, localizedCopy, expectForEveryLocale, RUNTIME_LOCALES } from "../../helpers/localeCases";
@@ -2283,10 +2283,10 @@ describe("Models panel rendering", () => {
       "transcription",
     ]);
     expect(routingControls.map((component) => component.placeholder)).toEqual([
-      "Text: Claude 3.5 Sonnet (OpenRouter)",
-      "Vision: Using Server Default",
-      "Embedding: text-embedding-3 (OpenRouter)",
-      "Video: Using Server Default",
+      `${localizedCopy("en-US", "commands.personal.config.routing_text")}: Claude 3.5 Sonnet (OpenRouter)`,
+      `${localizedCopy("en-US", "commands.personal.config.routing_vision")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
+      `${localizedCopy("en-US", "commands.personal.config.routing_embedding")}: text-embedding-3 (OpenRouter)`,
+      `${localizedCopy("en-US", "commands.personal.config.routing_video")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
       `${localizedCopy("en-US", "commands.config.panel.capability_tts_design")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
       `${localizedCopy("en-US", "commands.config.panel.capability_tts_clone")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
       `${localizedCopy("en-US", "commands.config.panel.capability_stt")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
@@ -2304,7 +2304,7 @@ describe("Models panel rendering", () => {
     // rows only while it sits between the last select and the Quick-Toggle button.
     const payloadJson = JSON.stringify(payload);
     const lastSelectAt = payloadJson.indexOf(":model-provider-select:en-US:video");
-    const hintAt = payloadJson.indexOf("to add more model choices");
+    const hintAt = payloadJson.search(localizedProse("en-US", "commands.personal.config.manage_providers_hint"));
     const quickToggleAt = payloadJson.indexOf(":quick-toggle-open:");
     expect(lastSelectAt).toBeGreaterThan(-1);
     expect(hintAt).toBeGreaterThan(lastSelectAt);
@@ -2700,7 +2700,7 @@ describe("Models panel rendering", () => {
       localizedCopy("en-US", "commands.personal.config.fallbacks_provider_select_placeholder"),
     );
 
-    expect(payloadJson).toContain("> I try the primary model first");
+    expect(payloadJson).toMatch(localizedProse("en-US", "commands.personal.config.randomizer_effect_off"));
   });
 });
 
@@ -2780,7 +2780,13 @@ describe("Model assignment writes on modal submit", () => {
     expect(telemetry).toContain("personal-config.personal.model.set");
     const json = JSON.stringify(interaction.edits.at(-1));
     expect(json).not.toContain("model-act-confirm");
-    expect(json).toContain("Text now routes to OpenRouter using Claude 3 Opus");
+    expect(json).toMatch(
+      localizedProse("en-US", "commands.personal.config.model_updated_detail", {
+        capability: localizedCopy("en-US", "commands.personal.config.routing_text"),
+        provider: "OpenRouter",
+        model: "Claude 3 Opus",
+      }),
+    );
   });
 
   it("writes immediately without confirmation when capability is already an active override", async () => {
@@ -2828,7 +2834,13 @@ describe("Model assignment writes on modal submit", () => {
     expect(telemetry).toContain("personal-config.personal.model.set");
     const json = JSON.stringify(interaction.edits.at(-1));
     expect(json).not.toContain("model-act-confirm");
-    expect(json).toContain("Text now routes to OpenRouter using Claude 3 Opus");
+    expect(json).toMatch(
+      localizedProse("en-US", "commands.personal.config.model_updated_detail", {
+        capability: localizedCopy("en-US", "commands.personal.config.routing_text"),
+        provider: "OpenRouter",
+        model: "Claude 3 Opus",
+      }),
+    );
   });
 
   it("fails closed on modal submit when the chosen model is no longer available", async () => {
@@ -3001,18 +3013,29 @@ describe("Range pagination workflow", () => {
       "page!25!openrouter",
     ]);
     expect(textSelect?.options?.map((option) => option.label)).toEqual([
-      "Using Server Default",
-      "OpenRouter (page 1)",
-      "OpenRouter (page 2)",
+      localizedCopy("en-US", "commands.personal.config.override_status_server_default"),
+      localizedCopy("en-US", "commands.personal.config.provider_page_label", { provider: "OpenRouter", page: 1 }),
+      localizedCopy("en-US", "commands.personal.config.provider_page_label", { provider: "OpenRouter", page: 2 }),
     ]);
 
     // The first page must be selectable directly; a prev/next row would disable the page it sits on.
 
     // Expanding rewrites a closed selector, so the repaint has to say what changed.
-    expect(textSelect?.placeholder).toBe("Text: choose a page of OpenRouter models");
+    expect(textSelect?.placeholder).toBe(
+      localizedCopy("en-US", "commands.personal.config.provider_page_placeholder", {
+        capability: localizedCopy("en-US", "commands.personal.config.routing_text"),
+        provider: "OpenRouter",
+      }),
+    );
     const rendered = JSON.stringify(repaintedPayload);
     expect(rendered).toContain(localizedCopy("en-US", "commands.personal.config.provider_paged_heading"));
-    expect(rendered).toContain("OpenRouter has 30 models for Text");
+    expect(rendered).toMatch(
+      localizedProse("en-US", "commands.personal.config.provider_paged_detail", {
+        capability: localizedCopy("en-US", "commands.personal.config.routing_text"),
+        provider: "OpenRouter",
+        count: 30,
+      }),
+    );
   });
 
   it("carries the expanded provider in the navigation option when the entry list overflows", async () => {
@@ -3213,14 +3236,21 @@ describe("Range pagination workflow", () => {
         "page!24!openrouter",
       ]);
       expect(providerSelect?.options?.map((option) => option.label)).toEqual([
-        "OpenRouter (page 1)",
-        "OpenRouter (page 2)",
+        localizedCopy("en-US", "commands.personal.config.provider_page_label", { provider: "OpenRouter", page: 1 }),
+        localizedCopy("en-US", "commands.personal.config.provider_page_label", { provider: "OpenRouter", page: 2 }),
       ]);
       expect(providerSelect?.options?.every((option) => option.default !== true)).toBe(true);
-      expect(providerSelect?.placeholder).toBe("Choose a page of OpenRouter models");
+      expect(providerSelect?.placeholder).toBe(
+        localizedCopy("en-US", "commands.personal.config.fallbacks_page_placeholder", { provider: "OpenRouter" }),
+      );
       const rendered = JSON.stringify(repaintedPayload);
       expect(rendered).toContain(localizedCopy("en-US", "commands.personal.config.fallbacks_paged_heading"));
-      expect(rendered).toContain("OpenRouter has 30 fallback options");
+      expect(rendered).toMatch(
+        localizedProse("en-US", "commands.personal.config.fallbacks_paged_detail", {
+          provider: "OpenRouter",
+          count: 30,
+        }),
+      );
     } finally {
       loadSpy.mockRestore();
       eligibleSpy.mockRestore();
@@ -4385,15 +4415,6 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
     for (const group of removalGroups) expect(group.component?.type).toBe(22);
   });
 
-  it("resolves every composed Response Modes locale key to real text", () => {
-    // check-locales only sees literal dot-notation keys, so this verifies dynamically composed
-    // `mode_` keys exist instead of rendering raw locale keys.
-    for (const mode of ["off", "follow", "on"] as const) {
-      const key = `commands.personal.config.mode_${mode}`;
-      expect(localizer("en-US", key)).not.toBe(key);
-    }
-  });
-
   it("renders Deliberate Trigger Mode and Tool Mode as state-control rows with effective behavior below buttons", () => {
     type ResponseModeChoice = "off" | "follow" | "on";
     const modes: ResponseModeChoice[] = ["off", "follow", "on"];
@@ -4437,7 +4458,7 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
             const dtmHeadingDisplay = container.components[dtmRowIndex - 1] as TextDisplayComponentData;
             expect(dtmHeadingDisplay.type).toBe(ComponentType.TextDisplay);
             expect(dtmHeadingDisplay.content).toContain(
-              "**[Deliberate Trigger Mode](https://docs.tomoribot.app/en/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)**",
+              `**[${localizedCopy("en-US", "commands.personal.config.dtm_section_title")}](https://docs.tomoribot.app/en/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)**`,
             );
             expect(dtmHeadingDisplay.content.replaceAll("\n", " ")).toContain(
               localizedCopy("en-US", "commands.personal.config.dtm_description"),
@@ -4447,35 +4468,13 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
             const dtmEffectDisplay = container.components[dtmRowIndex + 1] as TextDisplayComponentData;
             expect(dtmEffectDisplay.type).toBe(ComponentType.TextDisplay);
 
-            if (!isGuild) {
-              expect(dtmEffectDisplay.content).toBe("> Deliberate Trigger Mode does not apply in direct messages");
-            } else {
-              const isDtmActive = dtmMode === "on" || (dtmMode === "follow" && serverFlag);
-              expect(dtmEffectDisplay.content).toBe(
-                isDtmActive
-                  ? "> Only an @mention, a reply, or /respond reaches me"
-                  : "> You can trigger me by saying my name",
-              );
-            }
-
-            const dtmRow = container.components[dtmRowIndex] as ActionRowData<InteractionButtonComponentData>;
-            expect(dtmRow.components).toHaveLength(3);
-            const [dtmOff, dtmFollow, dtmOn] = dtmRow.components;
-
-            expect(dtmOff.customId).toBe("personal-config:v2:trigger-mode-set:en-US:off");
-            expect(dtmOff.label).toBe("Off");
-            expect(dtmOff.style).toBe(dtmMode === "off" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(dtmOff.disabled).toBe(dtmMode === "off");
-
-            expect(dtmFollow.customId).toBe("personal-config:v2:trigger-mode-set:en-US:follow");
-            expect(dtmFollow.label).toBe(localizedCopy("en-US", "commands.personal.config.mode_follow"));
-            expect(dtmFollow.style).toBe(dtmMode === "follow" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(dtmFollow.disabled).toBe(dtmMode === "follow");
-
-            expect(dtmOn.customId).toBe("personal-config:v2:trigger-mode-set:en-US:on");
-            expect(dtmOn.label).toBe("On");
-            expect(dtmOn.style).toBe(dtmMode === "on" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(dtmOn.disabled).toBe(dtmMode === "on");
+            const isDtmActive = dtmMode === "on" || (dtmMode === "follow" && serverFlag);
+            const dtmEffectKey = !isGuild
+              ? "commands.personal.config.dtm_effect_dm"
+              : isDtmActive
+                ? "commands.personal.config.dtm_effect_active"
+                : "commands.personal.config.dtm_effect_inactive";
+            expect(dtmEffectDisplay.content).toBe(formatPanelProse(`> ${localizedCopy("en-US", dtmEffectKey)}`));
 
             const toolRowIndex = container.components.findIndex(
               (c) =>
@@ -4490,7 +4489,7 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
             const toolHeadingDisplay = container.components[toolRowIndex - 1] as TextDisplayComponentData;
             expect(toolHeadingDisplay.type).toBe(ComponentType.TextDisplay);
             expect(toolHeadingDisplay.content).toContain(
-              "**[Deliberate Tool Mode](https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/#deliberate-tool-mode)** (EXPERIMENTAL)",
+              `**[${localizedCopy("en-US", "commands.personal.config.tool_mode_section_title")}](https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/#deliberate-tool-mode)** (EXPERIMENTAL)`,
             );
             expect(toolHeadingDisplay.content.replaceAll("\n", " ")).toContain(
               localizedCopy("en-US", "commands.personal.config.tool_mode_description"),
@@ -4501,35 +4500,29 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
             expect(toolEffectDisplay.type).toBe(ComponentType.TextDisplay);
 
             const isToolActive = toolMode === "on" || (toolMode === "follow" && isGuild && serverFlag);
-            expect(toolEffectDisplay.content).toBe(
-              isToolActive
-                ? "> My tools are only offered when the conversation calls for them"
-                : "> All my tools are always available",
-            );
+            const toolEffectKey = isToolActive
+              ? "commands.personal.config.tool_mode_effect_active"
+              : "commands.personal.config.tool_mode_effect_inactive";
+            expect(toolEffectDisplay.content).toBe(formatPanelProse(`> ${localizedCopy("en-US", toolEffectKey)}`));
 
-            const toolRow = container.components[toolRowIndex] as ActionRowData<InteractionButtonComponentData>;
-            expect(toolRow.components).toHaveLength(3);
-            const [toolOff, toolFollow, toolOn] = toolRow.components;
-
-            expect(toolOff.customId).toBe("personal-config:v2:tool-mode-set:en-US:off");
-            expect(toolOff.label).toBe("Off");
-            expect(toolOff.style).toBe(toolMode === "off" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(toolOff.disabled).toBe(toolMode === "off");
-
-            expect(toolFollow.customId).toBe("personal-config:v2:tool-mode-set:en-US:follow");
-            expect(toolFollow.label).toBe(localizedCopy("en-US", "commands.personal.config.mode_follow"));
-            expect(toolFollow.style).toBe(toolMode === "follow" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(toolFollow.disabled).toBe(toolMode === "follow");
-
-            expect(toolOn.customId).toBe("personal-config:v2:tool-mode-set:en-US:on");
-            expect(toolOn.label).toBe("On");
-            expect(toolOn.style).toBe(toolMode === "on" ? ButtonStyle.Secondary : ButtonStyle.Secondary);
-            expect(toolOn.disabled).toBe(toolMode === "on");
+            for (const [index, action, selected] of [
+              [dtmRowIndex, "trigger-mode-set", dtmMode],
+              [toolRowIndex, "tool-mode-set", toolMode],
+            ] as const) {
+              expect(container.components[index]).toMatchObject({
+                components: modes.map((mode) => ({
+                  customId: `personal-config:v2:${action}:en-US:${mode}`,
+                  label: localizedCopy("en-US", `commands.personal.config.mode_${mode}`),
+                  style: ButtonStyle.Secondary,
+                  disabled: mode === selected,
+                })),
+              });
+            }
 
             const serialized = JSON.stringify(payload);
-            expect(serialized).not.toContain("(Off)");
-            expect(serialized).not.toContain("(On)");
-            expect(serialized).not.toContain("(Follow Server");
+            for (const mode of modes) {
+              expect(serialized).not.toContain(`(${localizedCopy("en-US", `commands.personal.config.mode_${mode}`)})`);
+            }
           }
         }
       }
@@ -4569,24 +4562,15 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
     );
 
     expect(rows).toHaveLength(2);
-    const [dtmRow, toolRow] = rows;
-
-    for (const btn of dtmRow.components) {
-      expect(btn.disabled).toBe(true);
+    for (const row of rows) {
+      expect(row.components).toHaveLength(3);
+      for (const button of row.components) {
+        expect(button).toMatchObject({ disabled: true, style: ButtonStyle.Secondary });
+      }
     }
-    expect(dtmRow.components[0].style).toBe(ButtonStyle.Secondary);
-    expect(dtmRow.components[1].style).toBe(ButtonStyle.Secondary);
-    expect(dtmRow.components[2].style).toBe(ButtonStyle.Secondary);
-
-    for (const btn of toolRow.components) {
-      expect(btn.disabled).toBe(true);
-    }
-    expect(toolRow.components[0].style).toBe(ButtonStyle.Secondary);
-    expect(toolRow.components[1].style).toBe(ButtonStyle.Secondary);
-    expect(toolRow.components[2].style).toBe(ButtonStyle.Secondary);
   });
 
-  it("renders Profile General and Persona with section descriptions and precise fallback wording (never bare Inherited)", () => {
+  it("shows profile sections and distinguishes general defaults from persona overrides", () => {
     const generalPayload = buildPersonalConfigPanelPayload({
       locale: "en-US",
       category: "profile",
@@ -4599,13 +4583,18 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
       stmCount: 0,
       readStatus: "fresh",
     });
-    const generalJson = JSON.stringify(generalPayload);
-    expect(generalJson).toContain("**Interface**\\nHow I talk to you and what time I think you are in");
-    expect(generalJson).toContain("**Naming**\\nWhat I call you, across every server");
-    expect(generalJson).toContain("**About You**\\nHow I refer to you when I talk about you");
-    expect(generalJson).toContain("> Prefix: Persona default (unset)");
-    expect(generalJson).toContain("> Suffix: Persona default (unset)");
-    expect(generalJson).not.toContain("Inherited");
+    const generalDisplays = collectTextDisplays(generalPayload);
+    for (const section of ["interface", "naming", "about"]) {
+      const title = localizedCopy("en-US", `commands.personal.config.${section}_section`);
+      const description = localizedProse("en-US", `commands.personal.config.${section}_description`);
+      const display = generalDisplays.find((text) => text.startsWith(`**${title}**\n`));
+      expect(display).toMatch(description);
+    }
+    const generalDefault = localizedCopy("en-US", "commands.personal.config.general_naming_inherited");
+    for (const field of ["prefix", "suffix"]) {
+      const label = localizedCopy("en-US", `commands.personal.config.${field}_label`);
+      expect(generalDisplays.join("\n")).toContain(`> ${label}: ${generalDefault}`);
+    }
 
     const personaPayload = buildPersonalConfigPanelPayload({
       locale: "en-US",
@@ -4623,12 +4612,16 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
     });
     const personaJson = JSON.stringify(personaPayload);
     expect(personaJson).toContain("https://cdn.example.invalid/persona.png");
-    expect(personaJson).toContain("> Nickname override: Global profile or persona default");
-    expect(personaJson).toContain("> Prefix override: Global profile or persona default");
-    expect(personaJson).toContain("> Suffix override: Global profile or persona default");
-    expect(personaJson).not.toContain("Inherited");
+    const personaDefault = localizedCopy("en-US", "commands.personal.config.persona_naming_inherited");
+    const personaLines = collectTextDisplays(personaPayload).flatMap((text) => text.split("\n"));
+    for (const field of ["nickname", "prefix", "suffix"]) {
+      const label = localizedCopy("en-US", `commands.personal.config.${field}_label`);
+      const line = personaLines.find((text) => text.startsWith(`> ${label}`));
+      expect(line).toContain(personaDefault);
+    }
 
-    const personaComponents = (JSON.parse(personaJson).components[0].components ?? []) as unknown[];
+    const personaComponents = (personaPayload.components[0] as ContainerComponentData<ComponentInContainerData>)
+      .components;
     const pageSelectorIndex = personaComponents.findIndex((component) =>
       JSON.stringify(component).includes("personal-config:v2:page:"),
     );
@@ -4636,8 +4629,9 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
       JSON.stringify(component).includes("personal-config:v2:persona-select:"),
     );
     const personaHeadingIndex = personaComponents.findIndex((component) =>
-      JSON.stringify(component).includes("Persona Naming"),
+      JSON.stringify(component).includes(localizedCopy("en-US", "commands.personal.config.persona_naming_title")),
     );
+    expect(pageSelectorIndex).toBeGreaterThanOrEqual(0);
     expect(pageSelectorIndex).toBeLessThan(personaSelectorIndex);
     expect(personaSelectorIndex).toBeLessThan(personaHeadingIndex);
   });
@@ -4656,12 +4650,14 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
       readStatus: "fresh",
     });
     const privacyJson = JSON.stringify(privacyPayload);
-    expect(privacyJson).toContain("**Your Data**");
-    expect(privacyJson).toContain("**Cross-Server [STM](");
-    expect(privacyJson).toContain("-# `/personal memories` always persist across servers, but not STM");
+    expect(privacyJson).toContain(`**${localizedCopy("en-US", "commands.personal.config.your_data_section")}**`);
+    expect(privacyJson).toContain(
+      `**${localizedCopy("en-US", "commands.personal.config.crossserver_section_title")}**`,
+    );
+    expect(privacyJson).toContain(`-# ${localizedCopy("en-US", "commands.personal.config.crossserver_stm_footer")}`);
     expect(privacyJson).toContain("personal-config:v2:crossserver-set:en-US:off");
     expect(privacyJson).toContain("personal-config:v2:crossserver-set:en-US:on");
-    expect(privacyJson).toContain("> I cannot remember recent conversations with you");
+    expect(privacyJson).toMatch(localizedProse("en-US", "commands.personal.config.crossserver_stm_off"));
   });
 
   it("keeps Server Default actionable when a capability has no eligible providers", () => {
@@ -4729,7 +4725,9 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
     const visionControl = components.find((component) => component.customId?.endsWith(":vision"));
     expect(visionControl?.disabled).toBe(false);
     expect(visionControl?.options?.map((option) => option.value)).toEqual(["__server_default__"]);
-    expect(visionControl?.placeholder).toBe("Vision: Using Server Default");
+    expect(visionControl?.placeholder).toBe(
+      `${localizedCopy("en-US", "commands.personal.config.routing_vision")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
+    );
   });
 
   it("handles spotlight removal and records telemetry on success", async () => {
@@ -6438,7 +6436,9 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
     expect(capturedPayload).not.toBeNull();
     const renderedText = JSON.stringify(capturedPayload);
     expect(renderedText).toContain(localizedCopy("en-US", "commands.personal.config.parameters_updated_heading"));
-    expect(renderedText).toContain("Updated sampler parameters for Google Gemini");
+    expect(renderedText).toMatch(
+      localizedProse("en-US", "commands.personal.config.parameters_updated_detail", { provider: "Google Gemini" }),
+    );
   });
 
   it("proves post-defer trigger mode write repaints with refreshed scope and records telemetry", async () => {
@@ -6514,9 +6514,13 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
     expect(capturedPayload).not.toBeNull();
     const renderedText = JSON.stringify(capturedPayload);
     expect(renderedText).toContain(localizedCopy("en-US", "commands.personal.config.trigger_mode_updated_heading"));
-    expect(renderedText).toContain("Your deliberate trigger mode preference has been set to On.");
-    expect(renderedText).toContain("> Only an @mention, a reply, or /respond reaches me");
-    expect(renderedText).not.toContain("> You can trigger me by saying my name");
+    expect(renderedText).toMatch(
+      localizedProse("en-US", "commands.personal.config.trigger_mode_updated_detail", {
+        mode: localizedCopy("en-US", "commands.personal.config.mode_on"),
+      }),
+    );
+    expect(renderedText).toMatch(localizedProse("en-US", "commands.personal.config.dtm_effect_active"));
+    expect(renderedText).not.toMatch(localizedProse("en-US", "commands.personal.config.dtm_effect_inactive"));
   });
 
   it("proves post-defer spotlight write repaints with refreshed scope and records telemetry", async () => {
@@ -6614,371 +6618,103 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
     expect(capturedPayload).not.toBeNull();
     const renderedText = JSON.stringify(capturedPayload);
     expect(renderedText).toContain(localizedCopy("en-US", "commands.personal.config.spotlight_saved_heading"));
-    expect(renderedText).toContain("Your personal spotlight has been saved for <#123456789012345678>.");
+    expect(renderedText).toMatch(
+      localizedProse("en-US", "commands.personal.config.spotlight_saved_detail", { channel: "123456789012345678" }),
+    );
   });
 
-  describe("Model Randomizer and Cross-Server STM state controls", () => {
-    describe("Cross-Server STM state control rendering and custom IDs", () => {
-      it("renders Off as disabled Secondary and On as enabled Secondary when cross-server STM is off", () => {
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "privacy",
-          page: "controls",
-          user: makeUser({ shortterm_cache_crossserver_opt_in: false }),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
+  describe("Personal state controls", () => {
+    function expectToggle(
+      payload: PersonalConfigPanelPayload,
+      action: "crossserver-set" | "randomizer-set" | "server-fallback-set",
+      disabled: { off: boolean; on: boolean },
+    ): void {
+      const container = payload.components.find(
+        (component): component is ContainerComponentData<ComponentInContainerData> =>
+          component.type === ComponentType.Container,
+      );
+      const row = container?.components.find(
+        (r): r is ActionRowData<InteractionButtonComponentData> =>
+          r.type === ComponentType.ActionRow &&
+          "components" in r &&
+          r.components.some((b) => "customId" in b && b.customId?.includes(`:${action}:`)),
+      );
+      if (!row) throw new Error(`Missing ${action} controls`);
+      expect(row.components).toHaveLength(2);
+      for (const [index, mode] of (["off", "on"] as const).entries()) {
+        const button = row.components[index];
+        expect(button).toMatchObject({
+          label: localizedCopy("en-US", `commands.personal.config.mode_${mode}`),
+          style: ButtonStyle.Secondary,
+          disabled: disabled[mode],
         });
+        const state = { locale: "en-US", enabled: mode === "on" };
+        const expected: PersonalConfigPanelRoute =
+          action === "randomizer-set" ? { ...state, action, provider: "openrouter" } : { ...state, action };
+        expect(parsePersonalConfigPanelRoute(requireRoute(button.customId))).toEqual(expected);
+      }
+    }
 
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("crossserver-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(offButton).toBeDefined();
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(true);
-
-        expect(onButton).toBeDefined();
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(false);
-
-        // Custom IDs decode to their OWN target booleans (not the negation of current state)
-        const offRoute = parsePersonalConfigPanelRoute(requireRoute(offButton?.customId ?? ""));
-        expect(offRoute).toEqual({ action: "crossserver-set", locale: "en-US", enabled: false });
-
-        const onRoute = parsePersonalConfigPanelRoute(requireRoute(onButton?.customId ?? ""));
-        expect(onRoute).toEqual({ action: "crossserver-set", locale: "en-US", enabled: true });
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain("> I cannot remember recent conversations with you");
+    it.each([false, true])("shows cross-server memory controls for opt-in %s", (enabled) => {
+      const payload = buildPersonalConfigPanelPayload({
+        locale: "en-US",
+        category: "privacy",
+        page: "controls",
+        user: makeUser({ shortterm_cache_crossserver_opt_in: enabled }),
+        resolvedNickname: "Tester",
+        personas: [],
+        guildId: "guild-123",
+        memoryCount: 0,
+        stmCount: 0,
+        readStatus: "fresh",
       });
-
-      it("renders Off as enabled Secondary and On as disabled Secondary when cross-server STM is on", () => {
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "privacy",
-          page: "controls",
-          user: makeUser({ shortterm_cache_crossserver_opt_in: true }),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
-        });
-
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("crossserver-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(offButton).toBeDefined();
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(false);
-
-        expect(onButton).toBeDefined();
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(true);
-
-        const offRoute = parsePersonalConfigPanelRoute(requireRoute(offButton?.customId ?? ""));
-        expect(offRoute).toEqual({ action: "crossserver-set", locale: "en-US", enabled: false });
-
-        const onRoute = parsePersonalConfigPanelRoute(requireRoute(onButton?.customId ?? ""));
-        expect(onRoute).toEqual({ action: "crossserver-set", locale: "en-US", enabled: true });
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain("> I can carry recent conversation memory with you");
-      });
+      expectToggle(payload, "crossserver-set", { off: !enabled, on: enabled });
+      const key = enabled
+        ? "commands.personal.config.crossserver_stm_on"
+        : "commands.personal.config.crossserver_stm_off";
+      expect(collectTextDisplays(payload).join("\n")).toMatch(localizedProse("en-US", key));
     });
 
-    describe("Model Randomizer state control rendering and custom IDs", () => {
-      it("renders Off as disabled Secondary and On as enabled Secondary when randomizer is off and canEnableRandomizer is true", () => {
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "models",
-          page: "fallbacks",
-          user: makeUser(),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
-          modelDisplayInfo: makeModelDisplayInfo({
-            fallbacksProviders: ["openrouter"],
-            fallbacksProvider: "openrouter",
-            fallbackSlots: [{ slot: 1, modelName: "Claude 3 Haiku" }],
-            randomizerEnabled: false,
-            canEnableRandomizer: true,
-          }),
-        });
-
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("randomizer-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(offButton).toBeDefined();
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(true);
-
-        expect(onButton).toBeDefined();
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(false);
-
-        const offRoute = parsePersonalConfigPanelRoute(requireRoute(offButton?.customId ?? ""));
-        expect(offRoute).toEqual({
-          action: "randomizer-set",
-          locale: "en-US",
-          provider: "openrouter",
-          enabled: false,
-        });
-
-        const onRoute = parsePersonalConfigPanelRoute(requireRoute(onButton?.customId ?? ""));
-        expect(onRoute).toEqual({
-          action: "randomizer-set",
-          locale: "en-US",
-          provider: "openrouter",
-          enabled: true,
-        });
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain("> I try the primary model first");
-        expect(payloadJson).not.toContain(
-          localizedCopy("en-US", "commands.personal.config.randomizer_requires_fallback_detail"),
-        );
+    it.each([
+      { saved: false, hasFallback: true, disabled: { off: true, on: false }, effective: "off" },
+      { saved: true, hasFallback: true, disabled: { off: false, on: true }, effective: "on" },
+      { saved: false, hasFallback: false, disabled: { off: true, on: true }, effective: "off" },
+      { saved: true, hasFallback: false, disabled: { off: false, on: true }, effective: "off" },
+    ])("shows the stored randomizer controls and effective state for %o", ({
+      saved,
+      hasFallback,
+      disabled,
+      effective,
+    }) => {
+      const payload = buildPersonalConfigPanelPayload({
+        locale: "en-US",
+        category: "models",
+        page: "fallbacks",
+        user: makeUser(),
+        resolvedNickname: "Tester",
+        personas: [],
+        guildId: "guild-123",
+        memoryCount: 0,
+        stmCount: 0,
+        readStatus: "fresh",
+        modelDisplayInfo: makeModelDisplayInfo({
+          fallbacksProviders: ["openrouter"],
+          fallbacksProvider: "openrouter",
+          fallbackSlots: hasFallback ? [{ slot: 1, modelName: "Claude 3 Haiku" }] : [],
+          randomizerEnabled: saved,
+          canEnableRandomizer: hasFallback,
+        }),
       });
-
-      it("renders Off as enabled Secondary and On as disabled Secondary when randomizer is on and canEnableRandomizer is true", () => {
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "models",
-          page: "fallbacks",
-          user: makeUser(),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
-          modelDisplayInfo: makeModelDisplayInfo({
-            fallbacksProviders: ["openrouter"],
-            fallbacksProvider: "openrouter",
-            fallbackSlots: [{ slot: 1, modelName: "Claude 3 Haiku" }],
-            randomizerEnabled: true,
-            canEnableRandomizer: true,
-          }),
-        });
-
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("randomizer-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(offButton).toBeDefined();
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(false);
-
-        expect(onButton).toBeDefined();
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(true);
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain("> I pick a random model from my primary and fallbacks first");
-      });
-
-      it("renders On as unavailable (disabled Secondary), Off as disabled Secondary, and explains precondition in prose when canEnableRandomizer is false", () => {
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "models",
-          page: "fallbacks",
-          user: makeUser(),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
-          modelDisplayInfo: makeModelDisplayInfo({
-            fallbacksProviders: ["openrouter"],
-            fallbacksProvider: "openrouter",
-            fallbackSlots: [],
-            randomizerEnabled: false,
-            canEnableRandomizer: false,
-          }),
-        });
-
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("randomizer-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(offButton).toBeDefined();
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(true);
-
-        expect(onButton).toBeDefined();
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(true);
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain(
-          JSON.stringify(
-            formatPanelProse("-# Model Randomizer requires at least one configured fallback model."),
-          ).slice(1, -1),
-        );
-        expect(payloadJson).toContain("> I try the primary model first");
-      });
-
-      it("keeps On selected from the stored flag when every fallback was cleared, while the behavior sentence reports the effective Off", () => {
-        // Clearing all fallback slots leaves model_randomizer_enabled true, so the button tracks
-        // stored state (ready to resume) while the quote tracks effective Off.
-        const payload = buildPersonalConfigPanelPayload({
-          locale: "en-US",
-          category: "models",
-          page: "fallbacks",
-          user: makeUser(),
-          resolvedNickname: "Tester",
-          personas: [],
-          guildId: "guild-123",
-          memoryCount: 0,
-          stmCount: 0,
-          readStatus: "fresh",
-          modelDisplayInfo: makeModelDisplayInfo({
-            fallbacksProviders: ["openrouter"],
-            fallbacksProvider: "openrouter",
-            fallbackSlots: [],
-            randomizerEnabled: true,
-            canEnableRandomizer: false,
-          }),
-        });
-
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("randomizer-set"),
-            ),
-        );
-
-        expect(buttonRow).toBeDefined();
-        const offButton = buttonRow?.components.find((b) => b.label === "Off");
-        const onButton = buttonRow?.components.find((b) => b.label === "On");
-
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(true);
-
-        // Off stays reachable so the user can clear the stored flag without adding a fallback first.
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(false);
-
-        const payloadJson = JSON.stringify(payload);
-        expect(payloadJson).toContain("> I try the primary model first");
-        expect(payloadJson).not.toContain("> I pick a random model from my primary and fallbacks first");
-        expect(payloadJson).toContain(
-          JSON.stringify(
-            formatPanelProse("-# Model Randomizer requires at least one configured fallback model."),
-          ).slice(1, -1),
-        );
-      });
+      expectToggle(payload, "randomizer-set", disabled);
+      const text = collectTextDisplays(payload).join("\n");
+      expect(text).toMatch(localizedProse("en-US", `commands.personal.config.randomizer_effect_${effective}`));
+      const opposite = effective === "on" ? "off" : "on";
+      expect(text).not.toMatch(localizedProse("en-US", `commands.personal.config.randomizer_effect_${opposite}`));
+      const requirement = localizedProse("en-US", "commands.personal.config.randomizer_requires_fallback_detail");
+      expect(requirement.test(text)).toBe(!hasFallback);
     });
 
     describe("Server Model Fallback state control rendering and custom IDs", () => {
-      function findServerFallbackRow(
-        payload: PersonalConfigPanelPayload,
-      ): ActionRowData<InteractionButtonComponentData> {
-        const container = payload.components.find(
-          (component): component is ContainerComponentData<ComponentInContainerData> =>
-            component.type === ComponentType.Container,
-        );
-        if (!container) throw new Error("Expected the panel container");
-        const buttonRow = container.components.find(
-          (r): r is ActionRowData<InteractionButtonComponentData> =>
-            r.type === ComponentType.ActionRow &&
-            "components" in r &&
-            r.components.some(
-              (b) => "customId" in b && typeof b.customId === "string" && b.customId.includes("server-fallback-set"),
-            ),
-        );
-        if (!buttonRow) throw new Error("Server Model Fallback control row is missing from the page");
-        return buttonRow;
-      }
-
       it("renders the section with On selected and the enabled behavior line for a default account", () => {
         const payload = buildPersonalConfigPanelPayload({
           locale: "en-US",
@@ -6993,20 +6729,7 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
           readStatus: "fresh",
         });
 
-        const buttonRow = findServerFallbackRow(payload);
-        const offButton = buttonRow.components.find((b) => b.label === "Off");
-        const onButton = buttonRow.components.find((b) => b.label === "On");
-
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(true);
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(false);
-
-        expect(parsePersonalConfigPanelRoute(requireRoute(offButton?.customId ?? ""))).toEqual({
-          action: "server-fallback-set",
-          locale: "en-US",
-          enabled: false,
-        });
+        expectToggle(payload, "server-fallback-set", { off: false, on: true });
 
         const payloadJson = JSON.stringify(payload);
         expect(payloadJson).toContain(localizedCopy("en-US", "commands.personal.config.server_fallback_section_title"));
@@ -7030,14 +6753,7 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
           readStatus: "fresh",
         });
 
-        const buttonRow = findServerFallbackRow(payload);
-        const offButton = buttonRow.components.find((b) => b.label === "Off");
-        const onButton = buttonRow.components.find((b) => b.label === "On");
-
-        expect(offButton?.style).toBe(ButtonStyle.Secondary);
-        expect(offButton?.disabled).toBe(true);
-        expect(onButton?.style).toBe(ButtonStyle.Secondary);
-        expect(onButton?.disabled).toBe(false);
+        expectToggle(payload, "server-fallback-set", { off: true, on: false });
 
         const payloadJson = JSON.stringify(payload);
         expect(payloadJson).toContain(localizedCopy("en-US", "commands.personal.config.server_fallback_effect_off"));
@@ -7060,7 +6776,7 @@ describe("Pre-defer dispatch, fall-throughs, and acknowledgement timing", () => 
           modelDisplayInfo: makeModelDisplayInfo(),
         });
 
-        expect(findServerFallbackRow(payload)).toBeDefined();
+        expectToggle(payload, "server-fallback-set", { off: false, on: true });
         expect(JSON.stringify(payload)).toContain(
           JSON.stringify(
             formatPanelProse(localizedCopy("en-US", "commands.personal.config.no_text_providers_fallbacks")),

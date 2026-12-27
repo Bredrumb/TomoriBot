@@ -129,8 +129,8 @@ export const imageModelRepo = {
     });
   },
 
-  async setPurpose(scope: OpenRouterModelScope, model: ImageModelRef, purpose: string): Promise<void> {
-    await savePreferences(sql, scope, [model], purpose);
+  async setPurpose(scope: OpenRouterModelScope, model: ImageModelRef, purpose: string, db: SQL = sql): Promise<void> {
+    await savePreferences(db, scope, [model], purpose);
   },
 
   async enableDefault(scope: OpenRouterModelScope, model: ImageModelRef): Promise<void> {

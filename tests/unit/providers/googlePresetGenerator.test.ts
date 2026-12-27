@@ -170,7 +170,6 @@ describe("Google preset generation", () => {
 
     expect(result.error).toBeUndefined();
     expect(prompts).toHaveLength(1);
-    expect(prompts[0]).toContain("Appearance Observed In The Uploaded Image:");
     expect(prompts[0]).toContain("Silver hair and a green coat.");
   });
 

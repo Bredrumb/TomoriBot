@@ -736,6 +736,6 @@ export function createClauseSynthesizer(synthesize: (text: string, signal?: Abor
       return null;
     });
     if (!pcm) return null;
-    return { frames: encodeVoicePcmToOpusFrames(pcm), audible: voicePcmAudibleRange(pcm) };
+    return { frames: await encodeVoicePcmToOpusFrames(pcm), audible: voicePcmAudibleRange(pcm) };
   };
 }

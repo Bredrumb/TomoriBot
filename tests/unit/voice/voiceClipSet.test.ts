@@ -15,14 +15,14 @@ test("clips keep up to three plain-text entries per language", () => {
   expect(clips.filter(({ language }) => language === "ja").map(({ text }) => text)).toEqual(["うん", "へえ", "ええ"]);
 });
 
-test("clip audio trims silent frames and drops audio over 400 ms after trimming", () => {
+test("clip audio trims silent frames and drops audio over 400 ms after trimming", async () => {
   const samplesPerFrame = VOICE_FRAME_BYTES / Int16Array.BYTES_PER_ELEMENT;
   const pcm = new Int16Array(25 * samplesPerFrame);
-  expect(encodeVoiceClip("backchannel", pcm)).toHaveLength(0);
+  expect(await encodeVoiceClip("backchannel", pcm)).toHaveLength(0);
   pcm.fill(3_000, 2 * samplesPerFrame, 22 * samplesPerFrame);
-  expect(encodeVoiceClip("backchannel", pcm)).toHaveLength(20);
+  expect(await encodeVoiceClip("backchannel", pcm)).toHaveLength(20);
   pcm[22 * samplesPerFrame] = 3_000;
-  expect(encodeVoiceClip("backchannel", pcm)).toHaveLength(0);
+  expect(await encodeVoiceClip("backchannel", pcm)).toHaveLength(0);
 });
 
 test("wait text is bounded per available tool and language", () => {
@@ -83,11 +83,11 @@ test("an MCP plays the wait line of the built-in tool it replaces", () => {
   expect(resolveVoiceWaitCue("roll_dice", undefined)).toBeUndefined();
 });
 
-test("wait audio keeps up to 1,500 ms after trimming", () => {
+test("wait audio keeps up to 1,500 ms after trimming", async () => {
   const samplesPerFrame = VOICE_FRAME_BYTES / Int16Array.BYTES_PER_ELEMENT;
   const pcm = new Int16Array(80 * samplesPerFrame);
   pcm.fill(3_000, 3 * samplesPerFrame, 78 * samplesPerFrame);
-  expect(encodeVoiceClip("wait", pcm)).toHaveLength(75);
+  expect(await encodeVoiceClip("wait", pcm)).toHaveLength(75);
   pcm[78 * samplesPerFrame] = 3_000;
-  expect(encodeVoiceClip("wait", pcm)).toHaveLength(0);
+  expect(await encodeVoiceClip("wait", pcm)).toHaveLength(0);
 });

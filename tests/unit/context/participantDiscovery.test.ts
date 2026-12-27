@@ -196,43 +196,6 @@ describe("participant discovery plan", () => {
         .map((item) => item.source),
     ).toEqual(["real_mention", "unique_text_alias"]);
   });
-
-  it("produces equivalent live and snapshot plans from equivalent sanitized sources", async () => {
-    const personas = [persona(1, "Tomori", ["tomori"]), persona(2, "Ren", ["ren"])];
-    const referencePlan = buildParticipantDiscoveryPlan({ candidates: [] });
-    const input = {
-      participantIds: ["100", "999"],
-      clientUserId: "999",
-      activePersonaId: 1,
-      activePersonaIsAlter: false,
-      syntheticUsers: new Map<string, { displayName: string; type: "persona" | "webhook" }>(),
-      matrixUsers: new Map([["@mika:example.org", "Mika Matrix"]]),
-    };
-    const normalize = (plan: Awaited<ReturnType<typeof composeParticipantDiscoveryPlan>>["plan"]) => ({
-      seeds: plan.seeds.map((seed) => ({
-        key: serializeParticipantKey(seed.key),
-        reasons: [...seed.reasons],
-        aliases: seed.aliases.map((alias) => [alias.source, alias.normalized]),
-        firstSeenOrder: seed.firstSeenOrder,
-      })),
-      evidence: plan.evidence.map((item) => [serializeParticipantKey(item.key), item.source, item.firstSeenOrder]),
-    });
-
-    const livePlan = (await composeParticipantDiscoveryPlan({ visibleInput: input, personas, referencePlan })).plan;
-    const snapshotPlan = (
-      await composeParticipantDiscoveryPlan({
-        visibleInput: {
-          ...input,
-          participantIds: [...input.participantIds],
-          syntheticUsers: new Map(input.syntheticUsers),
-          matrixUsers: new Map(input.matrixUsers),
-        },
-        personas: [...personas],
-        referencePlan,
-      })
-    ).plan;
-    expect(normalize(snapshotPlan)).toEqual(normalize(livePlan));
-  });
 });
 
 describe("participant candidate sources", () => {
@@ -471,27 +434,26 @@ describe("participant candidate sources", () => {
     const ids = ["cached", "fetched"];
     const memberPacket = (t: "GUILD_MEMBER_REMOVE" | "GUILD_MEMBER_UPDATE", id: string) =>
       ({ t, d: { guild_id: guildId, user: { id } } }) as unknown as GatewayDispatchPayload;
-    const dayLater = Date.now() + 24 * 60 * 60 * 1000 + 1;
-    const clock = spyOn(Date, "now");
-    try {
-      await directory?.resolveMembers(ids);
-      cache.clear();
-      const swept = await directory?.resolveMembers(ids);
-      expect(gatewayBatches).toEqual([["fetched"]]);
-      expect(swept?.get("cached")).toMatchObject({ discordId: "cached", displayName: "Cached" });
-      expect(ids.every((id) => directory?.isKnownMember(id))).toBe(true);
+    const now = Date.now();
+    const expiresAt = now + 24 * 60 * 60 * 1000;
+    using clock = spyOn(Date, "now").mockReturnValue(now);
 
-      await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_REMOVE", "cached"));
-      await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_UPDATE", "fetched"));
-      await directory?.resolveMembers(ids);
-      expect(gatewayBatches).toEqual([["fetched"], ids]);
+    await directory?.resolveMembers(ids);
+    cache.clear();
+    const swept = await directory?.resolveMembers(ids);
+    expect(gatewayBatches).toEqual([["fetched"]]);
+    expect(swept?.get("cached")).toMatchObject({ discordId: "cached", displayName: "Cached" });
 
-      clock.mockReturnValue(dayLater);
-      await directory?.resolveMembers(ids);
-      expect(gatewayBatches).toEqual([["fetched"], ids, ids]);
-    } finally {
-      clock.mockRestore();
-    }
+    await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_REMOVE", "cached"));
+    await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_UPDATE", "fetched"));
+    await directory?.resolveMembers(ids);
+    expect(gatewayBatches).toEqual([["fetched"], ids]);
+
+    clock.mockReturnValue(expiresAt - 1);
+    expect(ids.every((id) => directory?.isKnownMember(id))).toBe(true);
+    clock.mockReturnValue(expiresAt);
+    await directory?.resolveMembers(ids);
+    expect(gatewayBatches).toEqual([["fetched"], ids, ids]);
   });
 
   it("forgets a guild's remembered members and absences when the bot loses the guild", async () => {

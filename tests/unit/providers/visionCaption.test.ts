@@ -28,6 +28,13 @@ describe("vision api model name resolution", () => {
     expect(resolveVisionApiModelName("zaicoding", "glm-4.6v", "ignored-by-zai")).toBe("glm-4.6v");
   });
 
+  test("sends deprecated DeepSeek Flash codenames as deepseek-flash", () => {
+    expect(resolveVisionApiModelName("deepseek", "deepseek-v4-flash-vision")).toBe("deepseek-flash");
+    expect(resolveVisionApiModelName("deepseek", "deepseek-v4-flash-vision-exp")).toBe("deepseek-flash");
+    expect(resolveVisionApiModelName("deepseek", "deepseek-v4-flash")).toBe("deepseek-flash");
+    expect(resolveVisionApiModelName("deepseek", "deepseek-v4-pro")).toBe("deepseek-v4-pro");
+  });
+
   test("prefers the endpoint's own model name for a custom provider", () => {
     expect(resolveVisionApiModelName("custom:s17:koboldcpp", "local-codename", "upstream-model")).toBe(
       "upstream-model",

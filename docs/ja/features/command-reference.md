@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBotに現在登録されているすべてのスラッシュコマンドです。Discordへの登録に使われるものと同じコマンド定義と日本語の説明文から生成しています（未翻訳の説明は英語で表示されます）。
 
-トップレベルのコマンドグループ：**47**。実行できるスラッシュコマンド：**99**。
+トップレベルのコマンドグループ：**48**。実行できるスラッシュコマンド：**100**。
 
 ## `/booru`
 
@@ -70,6 +70,14 @@ TomoriBotのソースコードと貢献方法を確認します。
 |---|---|
 | `/contribute github` | GitHubリポジトリのリンクを取得し、TomoriBotへの貢献方法を学びます。 |
 
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| コマンド | 概要 |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
+
 ## `/donate`
 
 TomoriBotの開発とホスティング費用を支援します。
@@ -86,8 +94,6 @@ TomoriBotの開発とホスティング費用を支援します。
 |---|---|
 | `/export config` | このサーバーの設定をファイルとしてエクスポートします。 |
 | `/export memories` | 記憶をファイルとしてエクスポートします。 |
-| `/export personal config` | 個人設定をファイルとしてエクスポートします。 |
-| `/export personal memories` | 自分のアカウントが所有する記憶をファイルとしてエクスポートします。 |
 
 ## `/expressions`
 
@@ -135,8 +141,6 @@ AI 画像・動画・ボイスメッセージを生成します。
 |---|---|
 | `/import config` | サーバー設定ファイルをインポートします。 |
 | `/import memories` | サーバーの記憶ファイルをインポートします。 |
-| `/import personal config` | 個人設定ファイルをインポートします。 |
-| `/import personal memories` | 個人の記憶ファイルをインポートします。 |
 
 ## `/kill`
 
@@ -252,11 +256,16 @@ Discordチャンネルを双方向リレーでMatrixルームにリンクしま�
 | コマンド | 概要 |
 |---|---|
 | `/personal config` | 個人の設定、プライバシー、モデル、プロフィールを管理します。 |
+| `/personal export config` | 個人設定をファイルとしてエクスポートします。 |
+| `/personal export memories` | 自分のアカウントが所有する記憶をファイルとしてエクスポートします。 |
+| `/personal import config` | 個人設定ファイルをインポートします。 |
+| `/personal import memories` | 個人の記憶ファイルをインポートします。 |
 | `/personal language` | TomoriBotがあなたに話しかける言語を選びます。 |
 | `/personal memories` | 個人の長期記憶や短期間の会話コンテキストを管理します。 |
 | `/personal message-proxy` | あなたのアカウントで使用する対応メッセージプロキシサービスを選択します。 |
 | `/personal nuke` | 全サーバーの個人データとDMの設定（ペルソナ、記憶、ドキュメント、プロンプト、キー）を消去します。 |
 | `/personal providers` | 個人のプロバイダー認証情報、エンドポイント、モデルカタログを管理します。 |
+| `/personal reset config` | 個人設定をデータベースの既定値に戻します。 |
 
 ## `/ping`
 
@@ -306,12 +315,11 @@ Discordチャンネルを双方向リレーでMatrixルームにリンクしま�
 
 ## `/reset`
 
-サーバーまたは個人設定を既定値に戻します。
+サーバー設定を既定値に戻します。
 
 | コマンド | 概要 |
 |---|---|
 | `/reset config` | このサーバーの設定をデータベースの既定値に戻します。 |
-| `/reset personal config` | 個人設定をデータベースの既定値に戻します。 |
 
 ## `/respond`
 

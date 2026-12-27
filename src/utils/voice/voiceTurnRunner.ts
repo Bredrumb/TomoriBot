@@ -1076,7 +1076,7 @@ export function attachVoiceTurnRunner(
         const result = await transcribeVoiceBatch(
           prepared,
           target,
-          opusFramesToSttWav(frames.slice(0, speechEnd)),
+          await opusFramesToSttWav(frames.slice(0, speechEnd)),
           { canSend: capture.access.canSend, signal },
           diagnostics && attempts,
           diagnostics?.recordModel,
@@ -1659,7 +1659,7 @@ function streamSegmentAudio(frames: Buffer[], opening: OpenStream, access: Segme
       }
       access.signal.addEventListener("abort", segment.cancel, { once: true });
       try {
-        const decoder = createVoiceOpusDecoder();
+        using decoder = await createVoiceOpusDecoder();
         const decode = (count: number) => {
           const pcm = downsampleVoicePcm(decoder.decode(frames.slice(sentFrames, sentFrames + count)), sampleRate);
           sentFrames += count;
@@ -1686,17 +1686,13 @@ function streamSegmentAudio(frames: Buffer[], opening: OpenStream, access: Segme
             writing = false;
           }
         };
-        try {
-          void flush();
-          return (await segment.final) ?? null;
-        } finally {
-          flush = undefined;
-          decoder.close();
-        }
+        void flush();
+        return (await segment.final) ?? null;
       } catch {
         segment.cancel();
         return null;
       } finally {
+        flush = undefined;
         access.signal.removeEventListener("abort", segment.cancel);
       }
     })
@@ -1750,7 +1746,7 @@ async function transcribeVoiceSegment(
     if (streamed === null)
       timing?.stt.push({ provider: speechProviderDisplaySource(target), route: "stream", fallback: true });
     if (!(await canSend())) return;
-    wav ??= opusFramesToSttWav(segment.frames);
+    wav ??= await opusFramesToSttWav(segment.frames);
     result = await transcribeVoiceBatch(prepared, target, wav, access, timing?.stt, recordModel);
     if (!result.failureReason || result.failureReason === "empty_transcript") return result;
   }

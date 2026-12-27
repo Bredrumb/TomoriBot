@@ -79,7 +79,12 @@ export const decryptApiKey = async (
   }
 };
 
-export const storeOptApiKey = async (serverId: number, serviceName: string, apiKey: string): Promise<boolean> => {
+export const storeOptApiKey = async (
+  serverId: number,
+  serviceName: string,
+  apiKey: string,
+  actorDiscId?: string,
+): Promise<boolean> => {
   if (!apiKey || !serviceName || !serverId) {
     log.warn("Missing required parameters for optional API key storage");
     return false;
@@ -94,11 +99,12 @@ export const storeOptApiKey = async (serverId: number, serviceName: string, apiK
     const { encrypted, version } = await encryptApiKey(apiKey);
 
     await sql`
-			INSERT INTO opt_api_keys (server_id, service_name, api_key, key_version)
-			VALUES (${serverId}, ${serviceName}, ${encrypted}, ${version})
+			INSERT INTO opt_api_keys (server_id, service_name, api_key, key_version, credential_owner_user_id)
+			VALUES (${serverId}, ${serviceName}, ${encrypted}, ${version}, (SELECT user_id FROM users WHERE user_disc_id = ${actorDiscId ?? null}))
 			ON CONFLICT (server_id, service_name)
 			DO UPDATE SET
 				api_key = EXCLUDED.api_key,
+        credential_owner_user_id = EXCLUDED.credential_owner_user_id,
 				key_version = EXCLUDED.key_version,
 				updated_at = CURRENT_TIMESTAMP
 		`;

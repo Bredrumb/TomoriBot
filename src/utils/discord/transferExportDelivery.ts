@@ -11,12 +11,15 @@ export interface TransferExportReceipts {
 export function transferExportReplyReceipts(
   typeLabel: string,
   reply: (options: StandardEmbedOptions) => Promise<void>,
+  serverConfig = false,
 ): TransferExportReceipts {
   return {
     delivered: () =>
       reply({
         titleKey: "commands.data.export.success_title",
-        descriptionKey: "commands.data.export.success_description",
+        descriptionKey: serverConfig
+          ? "commands.data.export.server_config_success"
+          : "commands.data.export.success_description",
         descriptionVars: { type: typeLabel },
         color: ColorCode.SUCCESS,
         flags: MessageFlags.Ephemeral,
@@ -24,7 +27,9 @@ export function transferExportReplyReceipts(
     attachedInstead: (attachment) =>
       reply({
         titleKey: "commands.data.export.dm_failed_title",
-        descriptionKey: "commands.data.export.dm_failed_attached_description",
+        descriptionKey: serverConfig
+          ? "commands.data.export.server_config_attached"
+          : "commands.data.export.dm_failed_attached_description",
         descriptionVars: { type: typeLabel },
         color: ColorCode.WARN,
         flags: MessageFlags.Ephemeral,

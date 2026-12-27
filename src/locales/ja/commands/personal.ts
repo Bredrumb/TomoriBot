@@ -1,6 +1,43 @@
 export default {
   personal: {
     description: `あなたの個人設定を管理します`,
+    export: {
+      description: `自分のアカウントが所有する設定または記憶をエクスポートします。`,
+      config: {
+        description: `個人設定をファイルとしてエクスポートします。`,
+      },
+      memories: {
+        description: `自分のアカウントが所有する記憶をファイルとしてエクスポートします。`,
+        scope_description: `エクスポートする自分の記憶の範囲。`,
+        persona_description: `記憶をエクスポートするペルソナ。「選択したペルソナ」の範囲でのみ使用されます。`,
+        global_option: `グローバル`,
+        persona_option: `選択したペルソナ`,
+        all_option: `すべてのペルソナ`,
+      },
+    },
+    import: {
+      description: `自分のアカウントが所有する設定または記憶をインポートします。`,
+      config: {
+        description: `個人設定ファイルをインポートします。`,
+        file_description: `TomoriBotがエクスポートした個人設定ファイル。`,
+      },
+      memories: {
+        description: `個人の記憶ファイルをインポートします。`,
+        file_description: `TomoriBotがエクスポートした個人記憶ファイル。`,
+      },
+    },
+    reset: {
+      description: "個人設定を管理します。",
+      config: {
+        description: "個人設定をデータベースの既定値に戻します。",
+        confirm_title: "個人設定をリセット",
+        confirm_description:
+          "> 個人設定をデータベースの既定値に戻します。\n\n> 対象項目:\n> • プロフィール: ニックネーム、外見、性別、代名詞\n> • プライバシー: プライバシーレベル、サーバー間共有の同意\n> • 詳細設定: 応答モード、なりすまし、スポットライト\n> • モデル: 0項目（すべてのプロバイダー設定を保持）\n\n変更されない項目:\n> プロバイダー: {personal_providers}\n> メモリー: {personal_memories}\n> スケジュールタスク: {scheduled_task_remove}\n保存済みのプロバイダー設定、カスタムエンドポイント、その他の個人データはそのまま保持されます。",
+        confirm_button: "設定をリセット",
+        success_title: "個人設定をリセットしました",
+        success_description: "個人設定とチャンネルのスポットライトをデータベースの既定値に戻しました。",
+      },
+    },
     language: {
       description: `TomoriBotがあなたに話しかける言語を選びます。`,
       language_description: `すべてのサーバーとDMで、TomoriBotがあなたに話しかける言語。`,

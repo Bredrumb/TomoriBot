@@ -679,8 +679,8 @@ describe("transfer panel Components V2 limits", () => {
         `**${localizedCopy("en-US", "commands.transfer.memory_preview_description", { ownership: localizedCopy("en-US", "commands.transfer.server_memories_label") })}**`,
         localizedCopy("en-US", "commands.transfer.memory_preview_exclusions"),
         localizedCopy("en-US", "commands.transfer.memory_preview_groups_heading"),
-        "> • Bucket 0: 1 memory",
-        "> • Bucket 1: 1 memory",
+        `> • Bucket 0: ${localizedCopy("en-US", "commands.transfer.memory_bucket_count_one")}`,
+        `> • Bucket 1: ${localizedCopy("en-US", "commands.transfer.memory_bucket_count_one")}`,
       ].join("\n"),
     );
 
@@ -699,11 +699,11 @@ describe("transfer panel Components V2 limits", () => {
     ).join("\n");
     expect(mappingBlock).toBe(
       [
-        "### Map Memory Buckets",
-        "**Strategy: Replace**",
-        "Bucket mappings",
+        `### ${localizedCopy("en-US", "commands.transfer.memory_mapping_title")}`,
+        `**${localizedCopy("en-US", "commands.transfer.memory_mapping_strategy", { strategy: localizedCopy("en-US", "commands.transfer.memory_replace_label") })}**`,
+        localizedCopy("en-US", "commands.transfer.memory_mapping_summary_heading"),
         `> • Bucket 0 -> ${firstDestination.label}`,
-        "> • Bucket 1 -> (skipped)",
+        `> • Bucket 1 -> ${localizedCopy("en-US", "commands.transfer.memory_mapping_skipped")}`,
       ].join("\n"),
     );
 
@@ -718,13 +718,13 @@ describe("transfer panel Components V2 limits", () => {
     ).join("\n");
     expect(confirmationBlock).toBe(
       [
-        "### Confirm Replace",
-        "**Replace clears each selected destination scope first.**",
-        "This cannot be undone.",
-        "Destination scopes to clear",
+        `### ${localizedCopy("en-US", "commands.transfer.memory_replace_confirmation_title")}`,
+        `**${localizedCopy("en-US", "commands.transfer.memory_replace_confirmation_description")}**`,
+        localizedCopy("en-US", "commands.transfer.memory_replace_confirmation_irreversible"),
+        localizedCopy("en-US", "commands.transfer.memory_cleared_destinations_heading"),
         `> • ${firstDestination.label}`,
-        "Buckets that will be skipped",
-        "> • Memories from Bucket 1 will not be imported.",
+        localizedCopy("en-US", "commands.transfer.memory_skipped_buckets_heading"),
+        `> • ${localizedCopy("en-US", "commands.transfer.memory_skip_confirmation_line", { bucket: "Bucket 1" })}`,
       ].join("\n"),
     );
 
@@ -739,7 +739,7 @@ describe("transfer panel Components V2 limits", () => {
       }),
     ).join("\n");
     expect(emptySkippedBlock).toContain(
-      `Buckets that will be skipped\n> ${localizer("en-US", "commands.transfer.memory_skipped_buckets_none")}`,
+      `${localizedCopy("en-US", "commands.transfer.memory_skipped_buckets_heading")}\n> ${localizedCopy("en-US", "commands.transfer.memory_skipped_buckets_none")}`,
     );
   });
 
@@ -778,8 +778,10 @@ describe("transfer panel Components V2 limits", () => {
       }),
     ).join("\n");
 
-    expect(previewBlock).toContain("> • Bucket 0: 1 memory");
-    expect(previewBlock).not.toContain("1 memories");
+    expect(previewBlock).toContain(
+      `> • Bucket 0: ${localizedCopy("en-US", "commands.transfer.memory_bucket_count_one")}`,
+    );
+    expect(previewBlock).not.toContain(localizedCopy("en-US", "commands.transfer.memory_bucket_count", { count: 1 }));
   });
 
   it("throws instead of emitting a zero-option memory select", () => {
@@ -877,8 +879,12 @@ describe("transfer panel Components V2 limits", () => {
     });
     const mappingText = collectTextDisplays(payload).join("\n");
     expect(mappingText).toContain("Bucket 0 -> Persona 0");
-    expect(mappingText).toContain("Bucket 25 -> (skipped)");
-    expect(mappingText).toContain("Strategy: Replace");
+    expect(mappingText).toContain(`Bucket 25 -> ${localizedCopy("en-US", "commands.transfer.memory_mapping_skipped")}`);
+    expect(mappingText).toContain(
+      localizedCopy("en-US", "commands.transfer.memory_mapping_strategy", {
+        strategy: localizedCopy("en-US", "commands.transfer.memory_replace_label"),
+      }),
+    );
 
     const preview = buildMemoryTransferPreviewPayload({
       locale: "en-US",

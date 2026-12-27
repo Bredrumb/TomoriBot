@@ -937,9 +937,11 @@ class ServerRepository implements IRepository<ServerExportShape> {
               endpoint_url = EXCLUDED.endpoint_url,
               requires_auth = custom_endpoint_connections.requires_auth OR EXCLUDED.requires_auth,
               updated_at = CURRENT_TIMESTAMP
+            WHERE custom_endpoint_connections.endpoint_url = EXCLUDED.endpoint_url
             RETURNING connection_id
           `;
 
+          if (!connRow) throw new Error("The saved endpoint address changed during setup");
           const connectionId = connRow.connection_id;
           customProviderName = buildCustomProviderName(connectionId);
           const modelCode = resolvedAccess.textModel.modelCode.trim();
@@ -1141,7 +1143,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
         if (resolvedAccess?.mode === "catalog" && finalLlmId && finalApiKey) {
           await tx`
             INSERT INTO saved_provider_configs (
-              server_id, provider, api_key, key_version,
+              server_id, provider, api_key, key_version, credential_owner_user_id,
               llm_id, diffusion_model_id, embedding_model_id,
               nai_diffusion_model_id, video_model_id, vision_llm_id,
               nai_preset_name, thinking_level, fallback_model_refs,
@@ -1151,6 +1153,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
               llm_logit_biases, llm_disabled_params
             ) VALUES (
               ${server.server_id}, ${resolvedAccess.provider}, ${finalApiKey}, ${finalKeyVersion},
+              (SELECT user_id FROM users WHERE user_disc_id = ${validConfig.actorDiscId ?? null}),
               ${finalLlmId}, ${finalDiffusionId}, ${finalEmbeddingId},
               NULL, NULL, ${finalVisionId},
               NULL, 'auto', '[]'::jsonb,
@@ -1164,7 +1167,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
         } else if (resolvedAccess?.mode === "custom-endpoint" && customProviderName && customLlmId && customApiKey) {
           await tx`
             INSERT INTO saved_provider_configs (
-              server_id, provider, api_key, key_version,
+              server_id, provider, api_key, key_version, credential_owner_user_id,
               llm_id, diffusion_model_id, embedding_model_id,
               nai_diffusion_model_id, video_model_id, vision_llm_id,
               nai_preset_name, thinking_level, fallback_model_refs,
@@ -1174,6 +1177,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
               llm_logit_biases, llm_disabled_params
             ) VALUES (
               ${server.server_id}, ${customProviderName}, ${customApiKey}, ${customKeyVersion},
+              (SELECT user_id FROM users WHERE user_disc_id = ${validConfig.actorDiscId ?? null}),
               ${customLlmId}, NULL, NULL,
               NULL, NULL, NULL,
               NULL, 'auto', '[]'::jsonb,

@@ -35,7 +35,14 @@ export type ProvidersPanelRoute =
   | { action: "edit-endpoint-open"; locale: string; connectionId: number }
   | { action: "edit-endpoint-submit"; locale: string; connectionId: number; nonce: string }
   | {
-      action: "remove-prompt" | "remove-cancel" | "remove-confirm";
+      action: "verify-submit";
+      locale: string;
+      entryKind: "provider" | "endpoint" | "brave";
+      entryKey: string;
+      nonce: string;
+    }
+  | {
+      action: "verify-open" | "remove-prompt" | "remove-cancel" | "remove-confirm";
       locale: string;
       entryKind: "provider" | "endpoint" | "brave";
       entryKey: string;
@@ -215,6 +222,8 @@ export const PROVIDERS_ROUTE_CODECS: ProvidersRouteCodecs = {
     wireToken: "range-page",
     fields: [rangeIndexField],
   },
+  "verify-open": { wireToken: "verify-open", fields: [removalEntryKindField, removalEntryKeyField] },
+  "verify-submit": { wireToken: "verify-submit", fields: [removalEntryKindField, removalEntryKeyField, nonceField] },
   "remove-cancel": {
     wireToken: "remove-cancel",
     fields: [removalEntryKindField, removalEntryKeyField],

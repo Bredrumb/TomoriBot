@@ -178,7 +178,7 @@ export default {
       review_messages: `Si crees que los mensajes anteriores activaron el filtro, usa \`/refresh\` para restablecer el contexto de la conversación en este canal.`,
       nsfw_jailbreaks: `Si tienes acceso a los comandos con restricción de edad, revisa la configuración de los prompts del servidor con \`/nsfw jailbreaks\`. De forma predeterminada, necesitas el permiso Gestionar servidor.`,
       switch_filtered_model: `Prueba otro modelo en \`/config\` > Modelos > Cambiar modelos o pídele a un administrador del servidor que lo cambie.`,
-      review_memories: `Verifica tus memorias y configuración (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
+      review_memories: `Verifica tus memorias y configuración (\`/personal export memories\`, \`/export memories\`, \`/export config\`).`,
     },
     google: {
       "400_default_message": `Hubo un error en el formato de tu solicitud`,
@@ -319,9 +319,9 @@ Olvidado:
 \`\`\``,
       server_memory_footer: `Los administradores del servidor pueden gestionar esta memoria usando \`/memories\`.`,
       personal_memory_footer_manage: `Puedes gestionar tus memorias personales usando \`/personal memories\`.`,
-      personal_memory_footer_personalization_disabled: `Esta memoria se guardó, pero las funciones de personalización están actualmente desactivadas en este servidor, por lo que no tendrá un efecto inmediato aquí. Usa \`/export personal memories\` para verla. Puedes optar por no participar con \`/personal config\`.`,
+      personal_memory_footer_personalization_disabled: `Esta memoria se guardó, pero las funciones de personalización están actualmente desactivadas en este servidor, por lo que no tendrá un efecto inmediato aquí. Usa \`/personal export memories\` para verla. Puedes optar por no participar con \`/personal config\`.`,
       personal_memory_footer_user_blacklisted:
-        "Esta memoria se guardó, pero el usuario en cuestión está en la lista negra de este servidor, así que lo ignoro aquí y no tendrá efecto. Usa `/export personal memories` para verla. Puedes optar por no participar con `/personal config`.",
+        "Esta memoria se guardó, pero el usuario en cuestión está en la lista negra de este servidor, así que lo ignoro aquí y no tendrá efecto. Usa `/personal export memories` para verla. Puedes optar por no participar con `/personal config`.",
       expand_memory_button: `Mostrar memoria completa`,
       expand_memory_title: `Contenido completo de la memoria`,
     },

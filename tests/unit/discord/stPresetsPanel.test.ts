@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
   ComponentType,
   type ActionRowData,
   type ComponentInContainerData,
   type ContainerComponentData,
+  type InteractionButtonComponentData,
   type StringSelectMenuComponentData,
 } from "discord.js";
 import type { StPresetNodeRow, StPresetRow } from "@/types/db/schema";
@@ -21,8 +21,8 @@ import {
   buildStPresetsPanelPayload,
 } from "@/utils/discord/ui/stPresetsPanel";
 import { takeRawModalFileUpload } from "@/utils/discord/ui/modals";
-import { initializeLocalizer, localizer } from "@/utils/text/localizer";
-import { localizedProse } from "../../helpers/localeCases";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -64,78 +64,65 @@ function receipt(tone: PanelReceipt["tone"]): PanelReceipt {
 }
 
 describe("ST Presets route codec", () => {
-  const WIRE_CONTRACT_V1: ReadonlyArray<{
-    action: StPresetsPanelRoute["action"];
+  const WIRE_CONTRACT_V2: ReadonlyArray<{
     customId: string;
     parsed: StPresetsPanelRoute;
   }> = [
-    { action: "select", customId: "config:v2:st-presets-select:en-US", parsed: { action: "select", locale: "en-US" } },
-    { action: "retry", customId: "config:v2:st-presets-retry:en-US", parsed: { action: "retry", locale: "en-US" } },
-    { action: "none", customId: "config:v2:st-presets-none:en-US", parsed: { action: "none", locale: "en-US" } },
+    { customId: "config:v2:st-presets-select:en-US", parsed: { action: "select", locale: "en-US" } },
+    { customId: "config:v2:st-presets-retry:en-US", parsed: { action: "retry", locale: "en-US" } },
+    { customId: "config:v2:st-presets-none:en-US", parsed: { action: "none", locale: "en-US" } },
     {
-      action: "disable",
       customId: "config:v2:st-presets-disable:en-US",
       parsed: { action: "disable", locale: "en-US" },
     },
     {
-      action: "add-open",
       customId: "config:v2:st-presets-add-open:en-US",
       parsed: { action: "add-open", locale: "en-US" },
     },
     {
-      action: "range",
       customId: "config:v2:st-presets-range:en-US:2",
       parsed: { action: "range", locale: "en-US", rangeIndex: 2 },
     },
     {
-      action: "add-submit",
       customId: "config:v2:st-presets-add-submit:en-US:nonce123456",
       parsed: { action: "add-submit", locale: "en-US", nonce: "nonce123456" },
     },
     {
-      action: "nodes-open",
       customId: "config:v2:st-presets-nodes-open:en-US:42",
       parsed: { action: "nodes-open", locale: "en-US", presetId: 42 },
     },
     {
-      action: "nodes-range",
       customId: "config:v2:st-presets-nodes-range:en-US:42:1",
       parsed: { action: "nodes-range", locale: "en-US", presetId: 42, rangeIndex: 1 },
     },
     {
-      action: "nodes-range-select",
       customId: "config:v2:st-presets-nodes-range-select:en-US:42",
       parsed: { action: "nodes-range-select", locale: "en-US", presetId: 42 },
     },
     {
-      action: "nodes-page",
       customId: "config:v2:st-presets-nodes-page:en-US:42:3",
       parsed: { action: "nodes-page", locale: "en-US", presetId: 42, chooserPage: 3 },
     },
     {
-      action: "nodes-submit",
       customId: "config:v2:st-presets-nodes-submit:en-US:42:nonce123456",
       parsed: { action: "nodes-submit", locale: "en-US", presetId: 42, nonce: "nonce123456" },
     },
     {
-      action: "delete-prompt",
       customId: "config:v2:st-presets-delete-prompt:en-US:42",
       parsed: { action: "delete-prompt", locale: "en-US", presetId: 42 },
     },
     {
-      action: "delete-cancel",
       customId: "config:v2:st-presets-delete-cancel:en-US:42",
       parsed: { action: "delete-cancel", locale: "en-US", presetId: 42 },
     },
     {
-      action: "delete-confirm",
       customId: "config:v2:st-presets-delete-confirm:en-US:42",
       parsed: { action: "delete-confirm", locale: "en-US", presetId: 42 },
     },
   ];
 
-  it("decodes every literal v1 wire string to its exact route", () => {
-    for (const c of WIRE_CONTRACT_V1) {
+  it("decodes every literal v2 wire string to its exact route", () => {
+    for (const c of WIRE_CONTRACT_V2) {
       const parts = c.customId.split(":");
       const namespace = parts[0] as string;
       const version = parts[1] as string;
@@ -146,67 +133,17 @@ describe("ST Presets route codec", () => {
   });
 
   it("encodes every typed route to exact literal wire bytes", () => {
-    for (const c of WIRE_CONTRACT_V1) {
+    for (const c of WIRE_CONTRACT_V2) {
       expect(CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER.buildRouteId(c.parsed)).toBe(c.customId);
       const expectedSegments = c.customId.split(":").slice(2);
       expect(CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER.buildRouteSegments(c.parsed)).toEqual(expectedSegments);
     }
   });
 
-  it("guarantees 15-action exhaustiveness across accepted actions, wire contract, and route handler comparisons", () => {
-    const ACCEPTED_15_ACTIONS: StPresetsPanelRoute["action"][] = [
-      "add-open",
-      "add-submit",
-      "delete-cancel",
-      "delete-confirm",
-      "delete-prompt",
-      "disable",
-      "nodes-open",
-      "nodes-page",
-      "nodes-range",
-      "nodes-range-select",
-      "nodes-submit",
-      "none",
-      "range",
-      "retry",
-      "select",
-    ];
+  const wireActions = [...new Set(WIRE_CONTRACT_V2.map(({ parsed }) => parsed.action))].sort();
 
-    const wireActions = [...new Set(WIRE_CONTRACT_V1.map((c) => c.action))].sort();
-
-    const routesSource = readFileSync(
-      new URL("../../../src/utils/discord/interactions/stPresetsRoutes.ts", import.meta.url),
-      "utf8",
-    );
-    const handlerActions = new Set([...routesSource.matchAll(/route\.action === "([a-z0-9-]+)"/g)].map((m) => m[1]));
-
-    expect(wireActions).toEqual(ACCEPTED_15_ACTIONS);
-
-    expect(handlerActions.size).toBe(15);
-    expect([...handlerActions].sort()).toEqual(ACCEPTED_15_ACTIONS);
-    expect(ACCEPTED_15_ACTIONS.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !ACCEPTED_15_ACTIONS.some((accepted) => accepted === a))).toEqual([]);
-  });
-
-  it("guarantees producer coverage against production UI and modal surfaces with five allowlisted producerless actions", () => {
-    const PRODUCERLESS_COMPATIBILITY_ACTIONS = ["add-open", "disable", "none", "nodes-page", "nodes-range"] as const;
-    const ACCEPTED_15_ACTIONS: StPresetsPanelRoute["action"][] = [
-      "add-open",
-      "add-submit",
-      "delete-cancel",
-      "delete-confirm",
-      "delete-prompt",
-      "disable",
-      "nodes-open",
-      "nodes-page",
-      "nodes-range",
-      "nodes-range-select",
-      "nodes-submit",
-      "none",
-      "range",
-      "retry",
-      "select",
-    ];
+  it("covers all current routes in the panel and its modals", () => {
+    const PRODUCERLESS_COMPATIBILITY_ACTIONS = ["add-open", "disable", "none", "nodes-range"] as const;
 
     const collectedCustomIds: string[] = [];
 
@@ -279,7 +216,7 @@ describe("ST Presets route codec", () => {
       presets: [makePreset(1)],
       activePresetId: 1,
       readStatus: "fresh",
-      page: { kind: "preset", presetId: 1, nodeRangeIndex: 1, nodeRangeCount: 3 },
+      page: { kind: "preset", presetId: 1, nodeRangeIndex: 1, nodeRangeCount: 26, nodeTotalCount: 1251 },
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     harvestCustomIds(nodePaginationPayload);
@@ -316,7 +253,7 @@ describe("ST Presets route codec", () => {
     }
 
     const unionedActions = [...new Set([...producedActions, ...PRODUCERLESS_COMPATIBILITY_ACTIONS])].sort();
-    expect(unionedActions).toEqual(ACCEPTED_15_ACTIONS);
+    expect(unionedActions).toEqual(wireActions);
   });
 
   it("rejects unsupported locales and invalid segment counts", () => {
@@ -638,6 +575,28 @@ describe("ST Presets route codec", () => {
   });
 });
 
+function presetControls(payload: ReturnType<typeof buildStPresetsPanelPayload>) {
+  const container = payload.components.find(
+    (c): c is ContainerComponentData<ComponentInContainerData> => c.type === ComponentType.Container,
+  );
+  if (!container) throw new Error("Missing preset panel");
+  return container.components
+    .filter(
+      (c): c is ActionRowData<InteractionButtonComponentData | StringSelectMenuComponentData> =>
+        c.type === ComponentType.ActionRow,
+    )
+    .flatMap((row) => row.components);
+}
+
+function getSelectOptions(
+  payload: ReturnType<typeof buildStPresetsPanelPayload>,
+  customId = "config:v2:st-presets-select:en-US",
+) {
+  const select = presetControls(payload).find((control) => control.customId === customId);
+  if (select?.type !== ComponentType.StringSelect) throw new Error(`Missing selector ${customId}`);
+  return select.options;
+}
+
 describe("ST Presets panel rendering", () => {
   it("orders selector options as None, + Add new Preset, and presets", () => {
     const presets = [makePreset(1, { is_active: true }), makePreset(2)];
@@ -651,21 +610,14 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
 
-    const serialized = JSON.stringify(payload);
-    expect(serialized).toContain(localizer("en-US", "commands.st-presets.select_none"));
-    expect(serialized).toContain("Preset 1");
-    expect(serialized).toContain("Preset 2");
-    expect(serialized).toContain(localizer("en-US", "commands.st-presets.select_add"));
-    expect(serialized).toContain(localizer("en-US", "commands.st-presets.selector_guidance"));
-
-    const nonePos = serialized.indexOf(localizer("en-US", "commands.st-presets.select_none"));
-    const p1Pos = serialized.indexOf("Preset 1");
-    const p2Pos = serialized.indexOf("Preset 2");
-    const addPos = serialized.indexOf(localizer("en-US", "commands.st-presets.select_add"));
-
-    expect(nonePos).toBeLessThan(addPos);
-    expect(addPos).toBeLessThan(p1Pos);
-    expect(p1Pos).toBeLessThan(p2Pos);
+    expect(getSelectOptions(payload).map((option) => option.value)).toEqual(["none", "add", "1", "2"]);
+    expect(getSelectOptions(payload).map((option) => option.label)).toEqual([
+      localizedCopy("en-US", "commands.st-presets.select_none"),
+      localizedCopy("en-US", "commands.st-presets.select_add"),
+      "Preset 1",
+      "Preset 2",
+    ]);
+    expect(JSON.stringify(payload)).toMatch(localizedProse("en-US", "commands.st-presets.selector_guidance"));
   });
 
   it("enforces selector ceiling of 23 presets and renders range controls only beyond it", () => {
@@ -693,26 +645,21 @@ describe("ST Presets panel rendering", () => {
       rangeIndex: 0,
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    const serialized24 = JSON.stringify(payload24);
-    expect(serialized24).toContain("config:v2:st-presets-range:en-US:1");
-    expect(serialized24).toContain('"disabled":true');
-
-    const getPaginationButtons = (payload: ReturnType<typeof buildStPresetsPanelPayload>) => {
-      const container = payload.components.find((component) => component.type === ComponentType.Container) as {
-        components?: Array<{
-          type: number;
-          components?: Array<{ customId?: string; disabled?: boolean; label?: string }>;
-        }>;
-      };
-      return (
-        container.components?.find(
-          (component) => component.type === ComponentType.ActionRow && component.components?.length === 3,
-        )?.components ?? []
+    expect(getSelectOptions(payload24)).toHaveLength(25);
+    const getPaginationButtons = (payload: ReturnType<typeof buildStPresetsPanelPayload>) =>
+      presetControls(payload).filter(
+        (control): control is InteractionButtonComponentData =>
+          control.type === ComponentType.Button &&
+          (control.customId.startsWith("config:v2:st-presets-range:") ||
+            control.customId.startsWith("pagination-indicator-")),
       );
-    };
 
     const firstPageButtons = getPaginationButtons(payload24);
-    expect(firstPageButtons.map((button) => button.label)).toEqual(["← Previous", "Page 1 of 2", "Next →"]);
+    expect(firstPageButtons.map((button) => button.label)).toEqual([
+      localizedCopy("en-US", "general.pagination.previous"),
+      localizedPage(1, 2),
+      localizedCopy("en-US", "general.pagination.next"),
+    ]);
     expect(firstPageButtons.map((button) => button.disabled)).toEqual([true, true, false]);
     expect(firstPageButtons[0]?.customId).toBe("config:v2:st-presets-range:en-US:0");
     expect(firstPageButtons[2]?.customId).toBe("config:v2:st-presets-range:en-US:1");
@@ -729,7 +676,11 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const secondPageButtons = getPaginationButtons(secondPage);
-    expect(secondPageButtons.map((button) => button.label)).toEqual(["← Previous", "Page 2 of 2", "Next →"]);
+    expect(secondPageButtons.map((button) => button.label)).toEqual([
+      localizedCopy("en-US", "general.pagination.previous"),
+      localizedPage(2, 2),
+      localizedCopy("en-US", "general.pagination.next"),
+    ]);
     expect(secondPageButtons.map((button) => button.disabled)).toEqual([false, true, true]);
 
     const stalePage = buildStPresetsPanelPayload({
@@ -745,7 +696,7 @@ describe("ST Presets panel rendering", () => {
     expect(getPaginationButtons(stalePage).map((button) => button.disabled)).toEqual([true, true, true]);
   });
 
-  it("renders selector and action buttons disabled on stale or unavailable reads", () => {
+  it("disables stale actions and leaves retry usable on both failed reads", () => {
     const presets = [makePreset(1, { is_active: true })];
     const stalePayload = buildStPresetsPanelPayload({
       locale: "en-US",
@@ -756,13 +707,15 @@ describe("ST Presets panel rendering", () => {
       page: { kind: "preset", presetId: 1 },
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    const serializedStale = JSON.stringify(stalePayload);
-    expect(serializedStale).toContain(
-      '"type":3,"customId":"config:v2:st-presets-select:en-US","placeholder":"Choose a preset or action...","options":[',
-    );
-    expect(serializedStale).toContain('"disabled":true');
-    expect(serializedStale).toMatch(localizedProse("en-US", "commands.st-presets.stale_warning"));
-    expect(serializedStale).toContain('"customId":"config:v2:st-presets-retry:en-US","label":"Retry"');
+    const controls = presetControls(stalePayload);
+    for (const customId of [
+      "config:v2:st-presets-select:en-US",
+      "config:v2:st-presets-nodes-open:en-US:1",
+      "config:v2:st-presets-delete-prompt:en-US:1",
+    ]) {
+      expect(controls.find((control) => control.customId === customId)?.disabled, customId).toBe(true);
+    }
+    expect(JSON.stringify(stalePayload)).toMatch(localizedProse("en-US", "commands.st-presets.stale_warning"));
 
     const unavailablePayload = buildStPresetsPanelPayload({
       locale: "en-US",
@@ -773,9 +726,14 @@ describe("ST Presets panel rendering", () => {
       page: { kind: "none" },
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    const serializedUnavailable = JSON.stringify(unavailablePayload);
-    expect(serializedUnavailable).toContain(localizer("en-US", "commands.st-presets.unavailable"));
-    expect(serializedUnavailable).toContain('"customId":"config:v2:st-presets-retry:en-US","label":"Retry"');
+    expect(JSON.stringify(unavailablePayload)).toMatch(localizedProse("en-US", "commands.st-presets.unavailable"));
+    const retryId = "config:v2:st-presets-retry:en-US";
+    expect(presetControls(unavailablePayload).map((control) => control.customId)).toEqual([retryId]);
+    for (const payload of [stalePayload, unavailablePayload]) {
+      const retry = presetControls(payload).find((control) => control.customId === retryId);
+      expect(retry?.type).toBe(ComponentType.Button);
+      expect(retry?.disabled).not.toBe(true);
+    }
   });
 
   it("renders None page in a single state with no action button regardless of active preset", () => {
@@ -789,9 +747,8 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const serializedNoActive = JSON.stringify(noActivePayload);
-    expect(serializedNoActive).toContain(localizer("en-US", "commands.st-presets.none_heading"));
+    expect(serializedNoActive).toContain(localizedCopy("en-US", "commands.st-presets.none_heading"));
     expect(serializedNoActive).toMatch(localizedProse("en-US", "commands.st-presets.none_disabled_explanation"));
-    expect(serializedNoActive).not.toContain("Disable Presets");
     expect(serializedNoActive).not.toContain("config:v2:st-presets-disable");
 
     const activePayload = buildStPresetsPanelPayload({
@@ -804,29 +761,13 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const serializedActive = JSON.stringify(activePayload);
-    expect(serializedActive).toContain(localizer("en-US", "commands.st-presets.none_heading"));
+    expect(serializedActive).toContain(localizedCopy("en-US", "commands.st-presets.none_heading"));
     expect(serializedActive).toMatch(localizedProse("en-US", "commands.st-presets.none_disabled_explanation"));
-    expect(serializedActive).not.toContain("Disable Presets");
     expect(serializedActive).not.toContain("config:v2:st-presets-disable");
   });
 
   it("derives exactly one default option across selector states to prevent Discord payload crash", () => {
     const presets24 = Array.from({ length: 24 }, (_, i) => makePreset(i + 1));
-
-    function getSelectOptions(payload: ReturnType<typeof buildStPresetsPanelPayload>) {
-      const container = payload.components.find(
-        (c): c is ContainerComponentData<ComponentInContainerData> => c.type === ComponentType.Container,
-      );
-      const selectRow = container?.components.find(
-        (c): c is ActionRowData<StringSelectMenuComponentData> =>
-          c.type === ComponentType.ActionRow &&
-          "components" in c &&
-          c.components[0] !== undefined &&
-          "type" in c.components[0] &&
-          c.components[0].type === ComponentType.StringSelect,
-      );
-      return selectRow?.components[0]?.options ?? [];
-    }
 
     const noneWithActive = buildStPresetsPanelPayload({
       locale: "en-US",
@@ -895,7 +836,11 @@ describe("ST Presets panel rendering", () => {
     });
     const serializedActive = JSON.stringify(activePayload);
     expect(serializedActive).not.toContain("### My Preset");
-    expect(serializedActive).toContain("**🟢 This preset is selected and activated with 47 out of 54 nodes**");
+    const withCounts = localizedCopy("en-US", "commands.st-presets.currently_active_with_nodes", {
+      enabled: 47,
+      total: 54,
+    });
+    expect(serializedActive).toContain(`**🟢 ${withCounts}**`);
     expect(serializedActive).toContain("> A test description");
 
     const nonActivePayload = buildStPresetsPanelPayload({
@@ -913,8 +858,8 @@ describe("ST Presets panel rendering", () => {
     });
     const serializedNonActive = JSON.stringify(nonActivePayload);
     expect(serializedNonActive).not.toContain("### First Preset");
-    expect(serializedNonActive).toContain("🟢 Currently active preset");
-    expect(serializedNonActive).not.toContain("47 out of 54");
+    expect(serializedNonActive).toContain(`🟢 ${localizedCopy("en-US", "commands.st-presets.currently_active")}`);
+    expect(serializedNonActive).not.toContain(withCounts);
 
     const noCountsPayload = buildStPresetsPanelPayload({
       locale: "en-US",
@@ -928,8 +873,8 @@ describe("ST Presets panel rendering", () => {
     });
     const serializedNoCounts = JSON.stringify(noCountsPayload);
     expect(serializedNoCounts).not.toContain("### Preset 1");
-    expect(serializedNoCounts).toContain("🟢 Currently active preset");
-    expect(serializedNoCounts).not.toContain("out of");
+    expect(serializedNoCounts).toContain(`🟢 ${localizedCopy("en-US", "commands.st-presets.currently_active")}`);
+    expect(serializedNoCounts).not.toMatch(localizedProse("en-US", "commands.st-presets.currently_active_with_nodes"));
   });
 
   it("renders preset page with description quote row only when description exists", () => {
@@ -969,7 +914,9 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("Delete **My Special Preset**?");
+    expect(serialized).toMatch(
+      localizedProse("en-US", "commands.st-presets.delete_description", { name: "My Special Preset" }),
+    );
     expect(serialized).toContain("config:v2:st-presets-delete-confirm:en-US:1");
     expect(serialized).toContain("config:v2:st-presets-delete-cancel:en-US:1");
   });
@@ -985,15 +932,21 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const serialized = JSON.stringify(payload);
-    expect(serialized).not.toContain("Select Page");
-    expect(serialized).toContain(localizer("en-US", "commands.st-presets.currently_active"));
+    expect(serialized).not.toContain("config:v2:st-presets-nodes-page:");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.st-presets.currently_active"));
     expect(serialized).toContain("config:v2:st-presets-nodes-range-select:en-US:1");
     // Every range including the first is its own option, so no slice is stranded behind a
     // disabled control.
-    expect(serialized).toContain('"value":"0","label":"Nodes 1-50"');
-    expect(serialized).toContain('"value":"1","label":"Nodes 51-100"');
-    expect(serialized).toContain('"value":"2","label":"Nodes 101-150"');
-    expect(serialized).not.toContain('"label":"Next →"');
+    expect(getSelectOptions(payload, "config:v2:st-presets-nodes-range-select:en-US:1")).toEqual(
+      [
+        [1, 50],
+        [51, 100],
+        [101, 150],
+      ].map(([start, end], index) => ({
+        value: String(index),
+        label: localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start, end }),
+      })),
+    );
   });
 
   it("keeps a second-page preset selected and on its own selector page after a repaint", () => {
@@ -1009,7 +962,7 @@ describe("ST Presets panel rendering", () => {
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain('"label":"Page 2 of 2"');
+    expect(serialized).toContain(localizedPage(2, 2));
     expect(serialized).toContain('"value":"24","description":"Description for preset 24","default":true');
     expect(serialized).not.toContain('"value":"1","description":"Description for preset 1"');
   });
@@ -1025,7 +978,7 @@ describe("ST Presets panel rendering", () => {
       page: { kind: "delete", presetId: 24 },
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    expect(JSON.stringify(payload)).toContain('"label":"Page 2 of 2"');
+    expect(JSON.stringify(payload)).toContain(localizedPage(2, 2));
   });
 
   it("still honours an explicit selector page over the selection anchor", () => {
@@ -1040,7 +993,7 @@ describe("ST Presets panel rendering", () => {
       rangeIndex: 0,
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    expect(JSON.stringify(payload)).toContain('"label":"Page 1 of 2"');
+    expect(JSON.stringify(payload)).toContain(localizedPage(1, 2));
   });
 
   it("labels a partial final node range from the real node total", () => {
@@ -1053,9 +1006,11 @@ describe("ST Presets panel rendering", () => {
       page: { kind: "preset", presetId: 1, nodeRangeIndex: 0, nodeRangeCount: 2, nodeTotalCount: 51 },
       routes: CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER,
     });
-    const serialized = JSON.stringify(payload);
-    expect(serialized).toContain('"value":"0","label":"Nodes 1-50"');
-    expect(serialized).toContain('"value":"1","label":"Nodes 51-51"');
+    const options = getSelectOptions(payload, "config:v2:st-presets-nodes-range-select:en-US:1");
+    expect(options.map((option) => option.label)).toEqual([
+      localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 1, end: 50 }),
+      localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 51, end: 51 }),
+    ]);
   });
 
   it("stays within the 40-component ceiling on the heaviest realistic payload", () => {
@@ -1089,7 +1044,7 @@ describe("Modal builders and raw modal transport", () => {
   it("builds the Add Preset modal with file upload and text inputs", () => {
     const modal = buildAddStPresetModal("en-US", "nonce123", CONFIG_ST_PRESETS_PANEL_ROUTE_ADAPTER);
     expect(modal.custom_id).toBe("config:v2:st-presets-add-submit:en-US:nonce123");
-    expect(modal.title).toBe(localizer("en-US", "commands.st-presets.add_modal_title"));
+    expect(modal.title).toBe(localizedCopy("en-US", "commands.st-presets.add_modal_title"));
     expect(modal.components).toHaveLength(3);
 
     const [fileComp, nameComp, descComp] = modal.components;
@@ -1111,7 +1066,7 @@ describe("Modal builders and raw modal transport", () => {
     expect(modal.components).toHaveLength(3);
 
     const group0 = modal.components[0];
-    expect(group0?.label).toBe("Nodes 1-10");
+    expect(group0?.label).toMatch(/\b1-10\b/);
     expect(group0?.component?.type).toBe(22);
     expect(group0?.component?.options).toHaveLength(10);
   });

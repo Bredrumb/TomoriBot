@@ -1,6 +1,43 @@
 export default {
   personal: {
     description: `Manage your personal settings`,
+    export: {
+      description: "Export personal settings or memories to a file.",
+      config: {
+        description: "Export personal settings to a file.",
+      },
+      memories: {
+        description: "Export personal memories for one persona, all personas or just your global memories.",
+        scope_description: "Which of your memories to export.",
+        persona_description: "The persona to export memories for. Only used by the Selected Persona scope.",
+        global_option: "Global",
+        persona_option: "Selected Persona",
+        all_option: "All Personas",
+      },
+    },
+    import: {
+      description: "Import personal settings or memories from a file.",
+      config: {
+        description: "Import personal settings from a file.",
+        file_description: "The personal configuration file exported by TomoriBot.",
+      },
+      memories: {
+        description: "Import personal memories from a file.",
+        file_description: "The personal memory file exported by TomoriBot.",
+      },
+    },
+    reset: {
+      description: "Reset personal settings to their defaults.",
+      config: {
+        description: "Reset personal settings and clear channel spotlights. Keep memories and providers.",
+        confirm_title: "Reset Personal Configuration",
+        confirm_description:
+          "> This restores personal settings to database defaults.\n\n**Affected sections:**\n> • Profile: nickname, appearance, gender, pronouns\n> • Privacy: privacy level, cross-server opt-in\n> • Advanced: response mode, impersonation, spotlights\n> • Models: 0 settings (all provider settings preserved)\n\n**Not touched:**\n> Providers: {personal_providers}\n> Memories: {personal_memories}\n> Scheduled tasks: {scheduled_task_remove}\nSaved provider configs, custom endpoints, and other personal data are kept intact.",
+        confirm_button: "Reset Configuration",
+        success_title: "Personal Configuration Reset",
+        success_description: "Personal configuration and channel spotlights have been reset to database defaults.",
+      },
+    },
     language: {
       description: `Choose the language TomoriBot speaks to you in.`,
       language_description: `The language TomoriBot speaks to you in, in every server and DM.`,

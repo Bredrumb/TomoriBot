@@ -14,19 +14,19 @@ import type { UserRow } from "@/types/db/schema";
 import { localizer } from "@/utils/text/localizer";
 
 const SCOPE_LABEL_KEYS: Record<(typeof PERSONAL_MEMORY_EXPORT_SELECTIONS)[number], string> = {
-  global: "commands.export.personal.memories.scope_choice_global",
-  persona: "commands.export.personal.memories.scope_choice_persona",
-  all: "commands.export.personal.memories.scope_choice_all",
+  global: "commands.personal.export.memories.global_option",
+  persona: "commands.personal.export.memories.persona_option",
+  all: "commands.personal.export.memories.all_option",
 };
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
     .setName("memories")
-    .setDescription(localizer("en-US", "commands.export.personal.memories.description"))
+    .setDescription(localizer("en-US", "commands.personal.export.memories.description"))
     .addStringOption((option) =>
       option
         .setName("scope")
-        .setDescription(localizer("en-US", "commands.export.personal.memories.scope_description"))
+        .setDescription(localizer("en-US", "commands.personal.export.memories.scope_description"))
         .setRequired(true)
         .addChoices(
           ...PERSONAL_MEMORY_EXPORT_SELECTIONS.map((value) => ({
@@ -38,7 +38,7 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     .addStringOption((option) =>
       option
         .setName("persona")
-        .setDescription(localizer("en-US", "commands.export.personal.memories.persona_description"))
+        .setDescription(localizer("en-US", "commands.personal.export.memories.persona_description"))
         .setRequired(false)
         .setAutocomplete(true),
     );

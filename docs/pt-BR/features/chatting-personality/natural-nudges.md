@@ -231,4 +231,4 @@ As verificações ativas atingem seu intervalo mais rápido no Heat 30. Os toque
 Configurações, toques personalizados, interesses e toques ociosos de persona são salvos com a configuração do seu servidor. O histórico de toques, incluindo se alguém respondeu e quem foi mencionado, é mantido por 30 dias. Objetivos são mantidos por até 90 dias.
 
 - **Configuração do servidor:** `/reset` restaura as configurações de toques e remove toques personalizados. Exportações e importações de configuração trazem configurações e toques personalizados, excluindo a lista de canais específicos do servidor. Toques ociosos de persona permanecem com sua persona após uma redefinição e viajam em seu cartão de persona. `/persona default` e a exclusão de uma persona removem seus toques ociosos.
-- **Configuração pessoal:** sua escolha de `Menções de Personas` sobrevive a `/reset personal config`, é incluída em `/export personal config` e é apagada com `/personal nuke`.
+- **Configuração pessoal:** sua escolha de `Menções de Personas` sobrevive a `/personal reset config`, é incluída em `/personal export config` e é apagada com `/personal nuke`.

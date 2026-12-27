@@ -45,6 +45,35 @@ Server-wide provider keys support pooled failover and load balancing via `src/ut
 - **Main key pointer**: each provider maintains a primary pointer (`is_main_key_pointer = true`) so the server's primary credential participates in rotation without coupling to other providers.
 - **Personal scope isolation**: personal provider credentials (`/personal providers`) bypass rotation pools entirely. They edit the user's primary saved credential directly and never read or write server rotation rows.
 
+## Copying server credentials
+<!-- anchor: copying-server-credentials -->
+
+`credential_owner_user_id` identifies the user who supplied each server credential in
+`saved_provider_configs`, `api_key_rotation` and `opt_api_keys`. Each custom endpoint capability
+has its own saved configuration. Promoting a backup moves its owner to the primary. Encryption
+rotation and model edits preserve ownership. Existing keys and keys whose owner was deleted
+remain usable with a null owner.
+
+`ProviderOwnershipRepository` verifies unassigned keys against the stored value and supports
+[host assignment](/self-hosting/maintenance/#assign-provider-ownership). Ownership controls copying
+only. A manager replacing a credential gets copy access to the replacement. Changing an
+authenticated endpoint URL requires submitting a token again. An authenticated endpoint with
+a missing token or a legacy placeholder needs a replacement token before verification.
+Verification and copying skip unreadable credentials. An unreadable primary key or required
+token blocks that connection. An unreadable backup leaves the primary and other backups
+available. Managers can still edit or remove the connection in `/providers`.
+
+`ProviderCopyRepository` checks source ownership and destination conflicts in one transaction.
+The review includes image model purposes, so editing a purpose invalidates the selection.
+Each distinct endpoint token gets fresh ciphertext in the destination. Capabilities that shared
+a token still share it there, so activity on one keeps the others active without renewing the
+source token. For tokenless endpoints, the destination encrypts a fresh placeholder with the
+current key if the source stored one. A null key stays null, so neither case needs the source
+encryption key. The copy includes scoped registrations and creates new connections and model
+rows for custom endpoints.
+The destination's active configuration, personal credentials, host authentication and usage
+counters stay out of the transfer.
+
 ## Inactive database API keys
 
 `API_KEY_INACTIVITY_DAYS` optionally removes dormant server, personal, rotation-pool and optional-service

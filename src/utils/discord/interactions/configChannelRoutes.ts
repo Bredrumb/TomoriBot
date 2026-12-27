@@ -1,6 +1,6 @@
 import type { LocalizerVariables } from "@/types/discord/global";
 import type { PanelReceipt } from "@/types/discord/panel";
-import { ChannelType, type ModalSubmitInteraction } from "discord.js";
+import type { ModalSubmitInteraction } from "discord.js";
 import type { PanelAction } from "@/constants/panelActions";
 import {
   computeAutoTriggerFingerprint,
@@ -14,6 +14,7 @@ import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { channelContextNoteRepo, channelPromptRepo, configRepository } from "@/utils/db/repositories";
 import { isConfigRouteAuthorized, type ConfigActor } from "@/utils/discord/interactions/configPermissionPolicy";
 import {
+  CHANNEL_OVERRIDE_CHANNEL_TYPES,
   CHECKLIST_CHANNELS_PER_PAGE,
   type ChannelOverrideChannelTarget,
 } from "@/utils/discord/channelChecklistManager";
@@ -134,13 +135,7 @@ const CONFIG_CHANNEL_OVERRIDE_TEXT_WRITE_ACTIONS = new Set<ConfigPanelRoute["act
   "channels-overrides-text-clear",
 ]);
 
-const CHANNEL_OVERRIDE_TYPES = new Set<ChannelOverrideChannelTarget["type"]>([
-  ChannelType.GuildText,
-  ChannelType.GuildAnnouncement,
-  ChannelType.PublicThread,
-  ChannelType.PrivateThread,
-  ChannelType.AnnouncementThread,
-]);
+const CHANNEL_OVERRIDE_TYPES = new Set<ChannelOverrideChannelTarget["type"]>(CHANNEL_OVERRIDE_CHANNEL_TYPES);
 
 function modal(interaction: GlobalRoutableInteraction): ModalSubmitInteraction {
   return interaction as ModalSubmitInteraction;
@@ -1143,15 +1138,23 @@ async function repaintChannelOverrides(
   receiptValue?: ConfigRepaintOptions["receipt"],
   view?: ConfigPanelView,
 ): Promise<void> {
+  const channelsView = await dependencies.loadChannelsView(interaction, channelId ?? undefined);
+  const invalidSelection =
+    channelId !== null && !channelOverrideTarget(channelsView, channelId, CHANNEL_OVERRIDE_TYPES);
   await repaint(interaction, {
     locale,
     scope,
     category: "channels",
     page: "overrides",
     selectedPersonaId: null,
-    channelsSelectedChannelId: channelId,
-    receipt: receiptValue,
-    view,
+    channelsView,
+    channelsSelectedChannelId: invalidSelection ? null : channelId,
+    receipt:
+      receiptValue ??
+      (invalidSelection
+        ? invalid(locale, "commands.config.panel.channels_overrides_invalid_channel_detail")
+        : undefined),
+    view: invalidSelection ? undefined : view,
     dependencies,
   });
 }

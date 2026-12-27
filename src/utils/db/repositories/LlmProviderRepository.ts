@@ -1458,6 +1458,10 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 requires_auth = custom_endpoint_connections.requires_auth OR EXCLUDED.requires_auth,
                 behavior = custom_endpoint_connections.behavior || EXCLUDED.behavior,
                 updated_at = CURRENT_TIMESTAMP
+              WHERE custom_endpoint_connections.endpoint_url = EXCLUDED.endpoint_url
+                OR NOT custom_endpoint_connections.requires_auth
+                OR NOT EXISTS (SELECT FROM saved_provider_configs s
+                  WHERE s.server_id = custom_endpoint_connections.server_id AND s.provider = 'custom:' || custom_endpoint_connections.connection_id AND s.api_key IS NOT NULL)
               RETURNING connection_id
             `
           : await sql<[{ connection_id: number }]>`
@@ -1483,6 +1487,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
   }
 
   async updateServerCustomEndpointConnectionGroup(params: {
+    actorDiscId?: string;
     serverId: number;
     connectionIds: number[];
     label?: string;
@@ -1518,6 +1523,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           WHERE server_id = ${params.serverId}
             AND user_id IS NULL
             AND connection_id = ANY(${sql.array(params.connectionIds, "int4")})
+          AND (${!params.endpointUrl || !!params.encryptedApiKey} OR NOT requires_auth OR endpoint_url = ${params.endpointUrl ?? null})
           FOR UPDATE
         `;
         if (owned.length !== params.connectionIds.length) return false;
@@ -1537,7 +1543,10 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         if (params.encryptedApiKey) {
           for (const [provider, credential] of credentials) {
             const updated = await tx`
-              UPDATE saved_provider_configs SET api_key = ${credential.api_key}, key_version = ${credential.key_version}, updated_at = CURRENT_TIMESTAMP
+              UPDATE saved_provider_configs SET
+                credential_owner_user_id = CASE WHEN api_key IS NOT DISTINCT FROM ${credential.api_key}::bytea
+                  THEN credential_owner_user_id ELSE (SELECT user_id FROM users WHERE user_disc_id = ${params.actorDiscId ?? null}) END,
+                api_key = ${credential.api_key}, key_version = ${credential.key_version}, updated_at = CURRENT_TIMESTAMP
               WHERE server_id = ${params.serverId} AND provider = ${provider}
             `;
             if (updated.count !== 1) throw new Error("endpoint credential snapshot count changed during group edit");
@@ -2127,7 +2136,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
   async upsertSavedProviderConfig(
     serverId: number,
     config: SavedProviderConfigUpsert,
-    options: LlmProviderCacheOptions = {},
+    options: LlmProviderCacheOptions & { actorDiscId?: string } = {},
   ): Promise<boolean> {
     try {
       const provider = config.provider.toLowerCase();
@@ -2150,7 +2159,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         config.api_key,
         async (db) => db`
         INSERT INTO saved_provider_configs (
-          server_id, provider, api_key, key_version,
+          server_id, provider, api_key, key_version, credential_owner_user_id,
           llm_id, diffusion_model_id, embedding_model_id,
           video_model_id,
           nai_diffusion_model_id, vision_llm_id, nai_preset_name,
@@ -2161,6 +2170,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           llm_logit_biases, llm_disabled_params
         ) VALUES (
           ${serverId}, ${provider}, ${config.api_key}, ${config.key_version},
+          (SELECT user_id FROM users WHERE user_disc_id = ${options.actorDiscId ?? null}),
           ${config.llm_id}, ${config.diffusion_model_id}, ${config.embedding_model_id},
           ${config.video_model_id ?? null},
           ${config.nai_diffusion_model_id}, ${config.vision_llm_id ?? null}, ${config.nai_preset_name},
@@ -2171,6 +2181,10 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ${config.llm_logit_biases ?? []}, ${disabledParamsLiteral}::text[]
         )
         ON CONFLICT (server_id, provider) DO UPDATE SET
+          credential_owner_user_id = CASE
+            WHEN saved_provider_configs.api_key IS NOT DISTINCT FROM EXCLUDED.api_key THEN saved_provider_configs.credential_owner_user_id
+            WHEN ${!options.actorDiscId && provider.startsWith("custom:")} AND saved_provider_configs.api_key IS NULL THEN saved_provider_configs.credential_owner_user_id
+            ELSE EXCLUDED.credential_owner_user_id END,
           api_key = EXCLUDED.api_key,
           key_version = EXCLUDED.key_version,
           llm_id = EXCLUDED.llm_id,
@@ -2469,17 +2483,20 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           if (!existingRows.length) return null;
           const connectionId = existingRows[0].connection_id;
 
-          await tx`
+          const updated = await tx`
             UPDATE custom_endpoint_connections
             SET
               label = ${label},
               capability = ${capability},
               api_style = ${apiStyle},
               endpoint_url = ${endpointUrl},
-              requires_auth = ${requiresAuth},
+              requires_auth = requires_auth OR ${requiresAuth},
               updated_at = CURRENT_TIMESTAMP
             WHERE connection_id = ${connectionId}
+              AND server_id IS NOT DISTINCT FROM ${serverId}::int AND user_id IS NOT DISTINCT FROM ${userId}::int
+              AND (NOT requires_auth OR endpoint_url = ${endpointUrl})
           `;
+          if (updated.count !== 1) return null;
 
           const updatedRows = await tx<[{ custom_endpoint_id: number }]>`
             UPDATE custom_endpoints
@@ -2521,6 +2538,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
               endpoint_url = EXCLUDED.endpoint_url,
               requires_auth = custom_endpoint_connections.requires_auth OR EXCLUDED.requires_auth,
               updated_at = CURRENT_TIMESTAMP
+            WHERE NOT custom_endpoint_connections.requires_auth OR custom_endpoint_connections.endpoint_url=EXCLUDED.endpoint_url
             RETURNING connection_id
           `;
           if (!connRow) return null;

@@ -489,7 +489,7 @@ export async function warmVoiceJoin(
           if (!pcm.length) throw new Error("Empty synthesis");
           if (greeting) {
             greetingAudible = voicePcmAudibleRange(pcm);
-            greetingFrames = greetingAudible ? encodeVoicePcmToOpusFrames(pcm) : undefined;
+            greetingFrames = greetingAudible ? await encodeVoicePcmToOpusFrames(pcm) : undefined;
           }
         } catch (error) {
           stageSignal.throwIfAborted();

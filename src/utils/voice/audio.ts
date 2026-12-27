@@ -1,8 +1,8 @@
-import OpusScript from "opusscript";
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import ffmpegPath from "ffmpeg-static";
+import { Application, createDecoder, createEncoder, OpusError, OpusErrorCode } from "libopus-wasm";
 import { convertAudioWithFfmpeg } from "@/utils/audio/ffmpegConvert";
 import { streamBoundedResponse } from "@/utils/security/boundedResponse";
 import type { SpeechAudioConsumer, SpeechAudioFormat } from "@/utils/speech/speechAudioResponse";
@@ -11,6 +11,13 @@ const VOICE_SAMPLE_RATE = 48_000;
 const VOICE_CHANNELS = 2;
 // Discord voice frames contain 20 ms of audio per channel.
 const VOICE_FRAME_SAMPLES = VOICE_SAMPLE_RATE / 50;
+
+const VOICE_ENCODER_OPTIONS = {
+  sampleRate: VOICE_SAMPLE_RATE,
+  channels: VOICE_CHANNELS,
+  frameSize: VOICE_FRAME_SAMPLES,
+  application: Application.Voip,
+} as const;
 
 const STT_SAMPLE_RATE = 16_000;
 const VOICE_DECODE_TIMEOUT_MS = 30_000;
@@ -43,46 +50,34 @@ export function voicePcmAudibleRange(pcm: Int16Array): VoicePcmAudibleRange | un
   return { start, end };
 }
 
-export function decodeOpusFramesToMonoPcm(frames: Buffer[]): Int16Array {
+export async function decodeOpusFramesToMonoPcm(frames: Buffer[]): Promise<Int16Array> {
   if (frames.length === 0) return new Int16Array(0);
-  const decoder = createVoiceOpusDecoder();
-  try {
-    return decoder.decode(frames);
-  } finally {
-    decoder.close();
-  }
+  using decoder = await createVoiceOpusDecoder();
+  return decoder.decode(frames);
 }
 
-export function createVoiceOpusDecoder() {
-  const decoder = new OpusScript(VOICE_SAMPLE_RATE, VOICE_CHANNELS, OpusScript.Application.VOIP);
+export async function createVoiceOpusDecoder() {
+  const decoder = await createDecoder({ sampleRate: VOICE_SAMPLE_RATE, channels: 1 });
   return {
     decode(frames: Buffer[]): Int16Array {
-      const pcmChunks: Int16Array[] = [];
+      const chunks: Int16Array[] = [];
       for (const frame of frames) {
+        if (!frame.length) continue;
         try {
-          // opusscript can return an Int16Array heap view despite declaring Buffer, so read its underlying bytes.
-          const raw = decoder.decode(frame) as unknown as Int16Array | Buffer;
-          // Copy the heap view because the next decode overwrites it.
-          const bytes = new Uint8Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-          if (bytes.length >= 2) {
-            pcmChunks.push(new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 2)));
-          }
-        } catch {
-          // Preserve the rest of the turn when a single packet is corrupt.
+          chunks.push(decoder.decode(frame));
+        } catch (error) {
+          if (!(error instanceof OpusError && error.code === OpusErrorCode.InvalidPacket)) throw error;
         }
       }
-
-      const total = pcmChunks.reduce((sum, chunk) => sum + chunk.length, 0);
-      const mono = new Int16Array(total / VOICE_CHANNELS);
-      let sample = 0;
-      for (const chunk of pcmChunks) {
-        for (let i = 0; i + 1 < chunk.length; i += 2) {
-          mono[sample++] = ((chunk[i] ?? 0) + (chunk[i + 1] ?? 0)) >> 1;
-        }
+      const mono = new Int16Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
+      let offset = 0;
+      for (const chunk of chunks) {
+        mono.set(chunk, offset);
+        offset += chunk.length;
       }
       return mono;
     },
-    close: () => decoder.delete(),
+    [Symbol.dispose]: () => decoder.free(),
   };
 }
 
@@ -118,8 +113,8 @@ export function encodeWavMono(pcm: Int16Array, sampleRate: number): Buffer {
   return Buffer.concat([header, Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength)]);
 }
 
-export function opusFramesToSttWav(frames: Buffer[]): Buffer {
-  const pcm48 = decodeOpusFramesToMonoPcm(frames);
+export async function opusFramesToSttWav(frames: Buffer[]): Promise<Buffer> {
+  const pcm48 = await decodeOpusFramesToMonoPcm(frames);
   const pcm16 = downsample48To16(pcm48);
   return encodeWavMono(pcm16, STT_SAMPLE_RATE);
 }
@@ -135,28 +130,19 @@ export async function decodeAudioToVoicePcm(audioBuffer: Buffer, abortSignal?: A
   return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
 }
 
-export function encodeVoicePcmToOpusFrames(pcmStereo: Int16Array): Buffer[] {
+export async function encodeVoicePcmToOpusFrames(pcmStereo: Int16Array): Promise<Buffer[]> {
   if (pcmStereo.length === 0) return [];
-  const encoder = new OpusScript(VOICE_SAMPLE_RATE, VOICE_CHANNELS, OpusScript.Application.VOIP);
+  using encoder = await createEncoder(VOICE_ENCODER_OPTIONS);
   const frames: Buffer[] = [];
-  try {
-    const frameLength = VOICE_FRAME_SAMPLES * VOICE_CHANNELS;
-    for (let offset = 0; offset < pcmStereo.length; offset += frameLength) {
-      let chunk: Int16Array;
-      if (offset + frameLength <= pcmStereo.length) {
-        chunk = pcmStereo.subarray(offset, offset + frameLength);
-      } else {
-        chunk = new Int16Array(frameLength);
-        chunk.set(pcmStereo.subarray(offset));
-      }
-      // opusscript derives the encoded frame size from buffer.length in bytes and declares Buffer,
-      // so an Int16Array view of samples instead of bytes makes libopus emit a wrong-sized frame.
-      const pcmBytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-      const encoded = encoder.encode(pcmBytes, VOICE_FRAME_SAMPLES);
-      if (encoded && encoded.length > 0) frames.push(Buffer.from(encoded));
+  const frameLength = VOICE_FRAME_SAMPLES * VOICE_CHANNELS;
+  for (let offset = 0; offset < pcmStereo.length; offset += frameLength) {
+    let chunk = pcmStereo.subarray(offset, offset + frameLength);
+    if (chunk.length < frameLength) {
+      const padded = new Int16Array(frameLength);
+      padded.set(chunk);
+      chunk = padded;
     }
-  } finally {
-    encoder.delete();
+    frames.push(Buffer.from(encoder.encode(chunk)));
   }
   return frames;
 }
@@ -185,7 +171,12 @@ async function openVoiceDecoder(format: SpeechAudioFormat, signal: AbortSignal) 
   ];
   const start = async (binary: string) => {
     signal.throwIfAborted();
-    const child = spawn(binary, args, { signal, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+    const child = spawn(binary, args, {
+      signal,
+      killSignal: "SIGKILL",
+      stdio: ["pipe", "pipe", "ignore"],
+      windowsHide: true,
+    });
     const closed = new Promise<number | null>((resolve) => child.once("close", resolve));
     await new Promise<void>((resolve, reject) => {
       child.on("error", reject);
@@ -228,52 +219,52 @@ export function createVoiceAudioConsumer(
   return async (response, format, maxBytes, signal) => {
     const stop = new AbortController();
     const decodeSignal = AbortSignal.any([signal, stop.signal]);
-    let decoder: Awaited<ReturnType<typeof openVoiceDecoder>>;
     try {
-      decoder = await openVoiceDecoder(format, decodeSignal);
+      signal.throwIfAborted();
+      using encoder = await createEncoder(VOICE_ENCODER_OPTIONS);
+      const { child, closed } = await openVoiceDecoder(format, decodeSignal);
+      const tasks: Promise<unknown>[] = [closed];
+      try {
+        const input = Readable.from(voiceAudioInput(response, format, maxBytes, decodeSignal, onFirstAudio), {
+          objectMode: false,
+        });
+        const write = pipeline(input, child.stdin, { signal: decodeSignal });
+        tasks.push(write);
+        const emitPcm = (pcm: Buffer) => emit(Buffer.from(encoder.encode(pcm)), decodeSignal, isAudiblePcmFrame(pcm));
+        const read = (async () => {
+          let pending = Buffer.alloc(0);
+          let total = 0;
+          for await (const bytes of child.stdout as AsyncIterable<Buffer>) {
+            decodeSignal.throwIfAborted();
+            total += bytes.length;
+            if (total > MAX_DECODED_VOICE_BYTES) throw new Error("Decoded speech exceeds the playback limit");
+            const pcm = pending.length ? Buffer.concat([pending, bytes]) : bytes;
+            let offset = 0;
+            for (; offset + VOICE_FRAME_BYTES <= pcm.length; offset += VOICE_FRAME_BYTES) {
+              await emitPcm(pcm.subarray(offset, offset + VOICE_FRAME_BYTES));
+            }
+            pending = Buffer.from(pcm.subarray(offset));
+          }
+          return { pending, total };
+        })();
+        tasks.push(read);
+        const [, { pending, total }, code] = await Promise.all([write, read, closed]);
+        decodeSignal.throwIfAborted();
+        if (code !== 0 || total === 0 || total % (VOICE_CHANNELS * 2) !== 0) {
+          throw new Error("Could not decode streamed speech");
+        }
+        if (pending.length) {
+          const tail = Buffer.alloc(VOICE_FRAME_BYTES);
+          pending.copy(tail);
+          await emitPcm(tail);
+        }
+      } finally {
+        stop.abort();
+        await Promise.allSettled(tasks);
+      }
     } catch (error) {
       await response.body?.cancel().catch(() => undefined);
       throw error;
-    }
-    const { child, closed } = decoder;
-    const input = Readable.from(voiceAudioInput(response, format, maxBytes, decodeSignal, onFirstAudio), {
-      objectMode: false,
-    });
-    const write = pipeline(input, child.stdin, { signal: decodeSignal });
-    const encoder = new OpusScript(VOICE_SAMPLE_RATE, VOICE_CHANNELS, OpusScript.Application.VOIP);
-    const emitPcm = (pcm: Buffer) =>
-      emit(Buffer.from(encoder.encode(pcm, VOICE_FRAME_SAMPLES)), decodeSignal, isAudiblePcmFrame(pcm));
-    const read = (async () => {
-      let pending = Buffer.alloc(0);
-      let total = 0;
-      for await (const bytes of child.stdout as AsyncIterable<Buffer>) {
-        decodeSignal.throwIfAborted();
-        total += bytes.length;
-        if (total > MAX_DECODED_VOICE_BYTES) throw new Error("Decoded speech exceeds the playback limit");
-        const pcm = pending.length ? Buffer.concat([pending, bytes]) : bytes;
-        let offset = 0;
-        for (; offset + VOICE_FRAME_BYTES <= pcm.length; offset += VOICE_FRAME_BYTES) {
-          await emitPcm(pcm.subarray(offset, offset + VOICE_FRAME_BYTES));
-        }
-        pending = Buffer.from(pcm.subarray(offset));
-      }
-      return { pending, total };
-    })();
-    try {
-      const [, { pending, total }, code] = await Promise.all([write, read, closed]);
-      decodeSignal.throwIfAborted();
-      if (code !== 0 || total === 0 || total % (VOICE_CHANNELS * 2) !== 0) {
-        throw new Error("Could not decode streamed speech");
-      }
-      if (pending.length) {
-        const tail = Buffer.alloc(VOICE_FRAME_BYTES);
-        pending.copy(tail);
-        await emitPcm(tail);
-      }
-    } finally {
-      stop.abort();
-      await Promise.allSettled([write, read, closed]);
-      encoder.delete();
     }
   };
 }

@@ -40,7 +40,14 @@ voz alta. Cada modelo puede ejecutarse en un servicio alojado o en tu propia com
 5. Concede al bot los permisos `Ver el canal`, `Conectar`, `Hablar` y `Enviar mensajes` en el canal
    de voz. Concede también `Gestionar webhooks` si quieres transcripciones escritas.
 
-Si quieres hablar a solas con Gemini, consulta [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+Para las llamadas en modo Predeterminado o Mínimo, quienes gestionan el servidor pueden definir
+un modelo de respuesta, un prompt o una nota de contexto para cada canal de voz en
+`/config` > `Canales` > `Excepciones de canal`. Si quien habla usa una clave personal para las
+respuestas de texto, su modelo tiene prioridad. Si la persona elegida tiene un modelo propio,
+este también tiene prioridad sobre el del canal.
+
+[Gemini Live](/features/capabilities/voice-chat/gemini-live/) usa su propio modelo para las
+llamadas individuales.
 
 ## Usar tus propios modelos
 <!-- anchor: set-up-for-your-own-use -->

@@ -418,6 +418,7 @@ async function buildSavedConfigForCustomEndpoint(
   existingConfig: SavedProviderConfigRow | UserSavedProviderConfigRow | null,
   endpoint: CustomEndpointRegistrationInput,
   modelId: number | null,
+  requiresAuth: boolean,
 ) {
   const trimmedAuthToken = endpoint.authToken?.trim();
   const encryptionResult =
@@ -428,7 +429,9 @@ async function buildSavedConfigForCustomEndpoint(
             encrypted: existingConfig.api_key,
             version: existingConfig.key_version || 1,
           }
-        : await encryptApiKey(CUSTOM_ENDPOINT_PLACEHOLDER_KEY);
+        : requiresAuth
+          ? { encrypted: null, version: existingConfig?.key_version ?? 1 }
+          : await encryptApiKey(CUSTOM_ENDPOINT_PLACEHOLDER_KEY);
 
   const textModelId = endpoint.capability === "text" ? modelId : undefined;
 
@@ -598,7 +601,14 @@ export async function registerCustomEndpoint(
   const currentActive = existingConfig ? getCapabilityModelId(existingConfig, input.capability) : null;
   const activeId = shouldActivateNewRegistration ? modelId : (currentActive ?? modelId);
 
-  const savedConfig = await buildSavedConfigForCustomEndpoint(input.scope, provider, existingConfig, input, modelId);
+  const savedConfig = await buildSavedConfigForCustomEndpoint(
+    input.scope,
+    provider,
+    existingConfig,
+    input,
+    modelId,
+    customEndpoint.requires_auth,
+  );
   // Never assign vision_llm_id here because vision is chosen separately via /model vision without changing text.
   const nextSavedConfig = {
     ...savedConfig,

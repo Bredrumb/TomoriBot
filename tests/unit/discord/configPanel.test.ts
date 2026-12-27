@@ -1,6 +1,6 @@
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import { beforeAll, describe, expect, it } from "bun:test";
-import { ComponentType, type ComponentInContainerData, type ContainerComponentData } from "discord.js";
+import { ButtonStyle, ComponentType, type ComponentInContainerData, type ContainerComponentData } from "discord.js";
 import { type PersonaSpriteRow, serverStmConfigSchema, type StmCategoryRow, type TomoriState } from "@/types/db/schema";
 import { PERSONA_NICKNAME_MAX_LENGTH } from "@/types/personaNaming";
 import type { ConditioningGroup } from "@/utils/db/repositories/ConditioningMemoryRepository";
@@ -25,7 +25,7 @@ import { buildConfigModelsBody } from "@/utils/discord/ui/configModelsPanel";
 import { buildConfigPanelPayload, type ConfigPanelRenderInput } from "@/utils/discord/ui/configPanel";
 import { DEFAULT_STM_REFRESH_CADENCE, DEFAULT_STM_SUMMARIZER_INSTRUCTIONS } from "@/utils/memory/stmSummarizer";
 import { initializeLocalizer, hasLocaleKey, localizer } from "@/utils/text/localizer";
-import { localizedCopy, localizedProse, expectForEveryLocale } from "../../helpers/localeCases";
+import { localizedCopy, localizedPage, localizedProse, expectForEveryLocale } from "../../helpers/localeCases";
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 import { collectTextDisplays, expectSafePanelPayload } from "../../helpers/panelLimits";
 
@@ -197,6 +197,15 @@ function buttonFor(payload: unknown, route: Parameters<typeof buildConfigRouteId
   return walk(payload).find((component) => component.customId === customId);
 }
 
+function pageSelector(payload: unknown): Observed | undefined {
+  return walk(payload).find(
+    (component) =>
+      component.type === STRING_SELECT &&
+      (component.customId?.startsWith("config:v2:page:") ||
+        component.customId?.startsWith("config:v2:persona-page-select:")),
+  );
+}
+
 function buttonRowContaining(payload: unknown, marker: string): string[] | undefined {
   return actionRows(payload).find((row) => row.some((customId) => customId.includes(marker)));
 }
@@ -282,34 +291,37 @@ describe("config panel shell", () => {
     expect(payload.components[0]).toMatchObject({ type: CONTAINER });
   });
 
-  it("orders the five category buttons and marks only the active one Primary", () => {
-    const payload = build(GUILD_MANAGER);
-    const row = payload.components[0] as unknown as {
-      components: Array<{ components: Array<Record<string, unknown>> }>;
-    };
-    const categoryRow = row.components[0].components;
-
-    expect(categoryRow.map((button) => button.label)).toEqual(["Persona", "Behavior", "Plugins", "Channels", "Models"]);
-    // ButtonStyle.Primary is 1, Secondary is 2.
-    expect(categoryRow.map((button) => button.style)).toEqual([1, 2, 2, 2, 2]);
+  it("orders categories and highlights only the active one", () => {
+    const categories = ["persona", "behavior", "plugins", "channels", "models"];
+    for (const [category, page] of [
+      ["persona", "general"],
+      ["models", "switch"],
+    ] as const) {
+      const row = build(GUILD_MANAGER, { category, page })
+        .components[0] as ContainerComponentData<ComponentInContainerData>;
+      expect(row.components[0]).toMatchObject({
+        type: ComponentType.ActionRow,
+        components: categories.map((id) => ({
+          label: localizedCopy("en-US", `commands.config.panel.category_${id}`),
+          style: id === category ? ButtonStyle.Primary : ButtonStyle.Secondary,
+        })),
+      });
+    }
   });
 
   it("omits the Channels category entirely in a DM workspace", () => {
-    const payload = build(DM_OWNER);
-    const row = payload.components[0] as unknown as { components: Array<{ components: Observed[] }> };
-
-    expect(row.components[0].components.map((button) => button.label)).toEqual([
-      "Persona",
-      "Behavior",
-      "Plugins",
-      "Models",
-    ]);
+    const row = build(DM_OWNER).components[0] as ContainerComponentData<ComponentInContainerData>;
+    const categories = row.components[0];
+    expect(categories).toMatchObject({
+      type: ComponentType.ActionRow,
+      components: ["persona", "behavior", "plugins", "models"].map((id) => ({
+        label: localizedCopy("en-US", `commands.config.panel.category_${id}`),
+      })),
+    });
   });
 
   it("renders all Plugins pages for DM and guild managers", () => {
-    const dmPageSelect = walk(build(DM_OWNER, { category: "plugins", page: "available-tools" })).find(
-      (component) => component.type === STRING_SELECT && component.placeholder === "Choose a page...",
-    );
+    const dmPageSelect = pageSelector(build(DM_OWNER, { category: "plugins", page: "available-tools" }));
     expect(dmPageSelect?.options?.map((option) => option.value)).toEqual([
       "available-tools",
       "context-additions",
@@ -319,9 +331,7 @@ describe("config panel shell", () => {
       "nsfw-jailbreaks",
     ]);
 
-    const managerPageSelect = walk(build(GUILD_MANAGER, { category: "plugins", page: "available-tools" })).find(
-      (component) => component.type === STRING_SELECT && component.placeholder === "Choose a page...",
-    );
+    const managerPageSelect = pageSelector(build(GUILD_MANAGER, { category: "plugins", page: "available-tools" }));
     expect(managerPageSelect?.options?.map((option) => option.value)).toEqual([
       "available-tools",
       "context-additions",
@@ -364,7 +374,7 @@ describe("config panel shell", () => {
       expect(customIds.every((customId) => !customId.includes(":action:"))).toBe(true);
       expect(serialized).not.toContain("mcps:v1");
       expect(serialized).not.toContain("st-presets:v1");
-      expect(() => validateComponentsV2MessageLimits(payload)).not.toThrow();
+      expectSafePanelPayload(payload, "NSFW direction");
     }
     expect(JSON.stringify(build(GUILD_MEMBER))).not.toContain(
       localizedCopy("en-US", "commands.config.panel.page_plugins_nsfw_jailbreaks"),
@@ -402,8 +412,8 @@ describe("config panel shell", () => {
       selectedPersonaId: null,
       receipt: {
         tone: "warning",
-        heading: "Stale",
-        detail: "Retry",
+        heading: "Fixture warning",
+        detail: "Fixture detail",
       },
       stPresetsView: view,
     });
@@ -411,9 +421,10 @@ describe("config panel shell", () => {
     const serialized = JSON.stringify(withReceipt);
     expect(serialized).toContain("config:v2:st-presets-select:en-US");
     expect(serialized).not.toContain("st-presets:v1");
-    expect(walk(withoutReceipt)).toHaveLength(27);
-    expect(walk(withReceipt)).toHaveLength(29);
-    expect(() => validateComponentsV2MessageLimits(withReceipt)).not.toThrow();
+    expect(collectTextDisplays(withoutReceipt)).not.toContain("### Fixture warning\n> Fixture detail");
+    expect(collectTextDisplays(withReceipt)).toContain("### Fixture warning\n> Fixture detail");
+    expectSafePanelPayload(withoutReceipt, "ST presets");
+    expectSafePanelPayload(withReceipt, "ST presets with receipt");
   });
 
   it("renders a private-data-free denial for members on every config page", () => {
@@ -430,16 +441,14 @@ describe("config panel shell", () => {
         expect(JSON.stringify(payload)).not.toContain("private-attribute");
         expect(JSON.stringify(payload)).not.toContain("private-prompt");
         expect(JSON.stringify(payload)).toContain(localizedCopy("en-US", "commands.config.panel.denied_detail"));
-        expect(() => validateComponentsV2MessageLimits(payload)).not.toThrow();
+        expectSafePanelPayload(payload, `${category}/${page}`);
       }
     }
   });
 
   it("keeps Advanced Memory last in the Behavior page selector", () => {
     const payload = build(GUILD_MANAGER, { category: "behavior", page: "general" });
-    const pageSelect = walk(payload).find(
-      (component) => component.type === STRING_SELECT && component.placeholder === "Choose a page...",
-    );
+    const pageSelect = pageSelector(payload);
     expect(pageSelect?.options?.map((option) => option.value)).toEqual([
       "general",
       "trigger",
@@ -452,9 +461,7 @@ describe("config panel shell", () => {
 
   it("keeps Advanced last in the Persona page selector", () => {
     const payload = build(GUILD_MANAGER, { category: "persona", page: "general" });
-    const pageSelect = walk(payload).find(
-      (component) => component.type === STRING_SELECT && component.placeholder === "Choose a page...",
-    );
+    const pageSelect = pageSelector(payload);
     expect(pageSelect?.options?.map((option) => option.value)).toEqual([
       "general",
       "triggers",
@@ -473,7 +480,9 @@ describe("config panel shell", () => {
 describe("config persona selector", () => {
   it("renders no pagination row when every persona fits one page", () => {
     const payload = build(GUILD_MANAGER);
-    expect(walk(payload).some((component) => component.label === "Next →")).toBe(false);
+    expect(
+      walk(payload).some((component) => component.label === localizedCopy("en-US", "general.pagination.next")),
+    ).toBe(false);
   });
 
   it("paginates in place beyond 25 personas and keeps the selection visible off-page", () => {
@@ -489,11 +498,13 @@ describe("config persona selector", () => {
     expect(personaSelect?.options?.map((option) => option.value)).toContain(String(selected.persona_id));
     expect(personaSelect?.options?.find((option) => option.default)?.value).toBe(String(selected.persona_id));
 
-    const previous = seen.find((component) => component.label === "← Previous");
-    const next = seen.find((component) => component.label === "Next →");
+    const previous = seen.find(
+      (component) => component.label === localizedCopy("en-US", "general.pagination.previous"),
+    );
+    const next = seen.find((component) => component.label === localizedCopy("en-US", "general.pagination.next"));
     expect(previous?.disabled).toBe(false);
     expect(next?.disabled).toBe(false);
-    expect(seen.some((component) => component.label === "Page 2 of 3")).toBe(true);
+    expect(seen.some((component) => component.label === localizedPage(2, 3))).toBe(true);
 
     // The placeholder carries the selection so paging away from it does not look like a reset.
     const firstPage = build(GUILD_MANAGER, {
@@ -849,9 +860,7 @@ describe("config Persona Triggers body", () => {
   });
 
   it("omits the guild-only trigger page from a DM workspace", () => {
-    const pageSelect = walk(build(DM_OWNER)).find(
-      (component) => component.type === STRING_SELECT && component.placeholder === "Choose a page...",
-    );
+    const pageSelect = pageSelector(build(DM_OWNER));
     expect(pageSelect?.options?.some((option) => option.value === "triggers")).toBe(false);
   });
 });
@@ -1048,8 +1057,10 @@ describe("config Persona General collections", () => {
 
     expect(attributeSelect?.options).toHaveLength(CONFIG_PERSONA_COLLECTION_PAGE_SIZE + 1);
     expect(dialogueSelect?.options).toHaveLength(CONFIG_PERSONA_COLLECTION_PAGE_SIZE + 1);
-    expect(seen.filter((component) => component.label === "Next →")).toHaveLength(2);
-    expect(seen.filter((component) => component.label === "Page 1 of 2")).toHaveLength(2);
+    expect(
+      seen.filter((component) => component.label === localizedCopy("en-US", "general.pagination.next")),
+    ).toHaveLength(2);
+    expect(seen.filter((component) => component.label === localizedPage(1, 2))).toHaveLength(2);
   });
 
   it("renders every addressing style with its own edit button", () => {
@@ -1077,14 +1088,12 @@ describe("config Persona General collections", () => {
       expect(buttonFor(payload, { action: "naming-open", locale: "en-US", personaId: 55, style })).toBeDefined();
     }
 
-    expect(
-      components.some((component) =>
-        component.content
-          ?.replace(/\s+/gu, " ")
-          .includes("**Feminine** Controls how this persona addresses people who identify as feminine."),
-      ),
-    ).toBe(true);
-    expect(components.some((component) => component.content?.includes("> Prefix: `Miss`"))).toBe(true);
+    const heading = localizedCopy("en-US", "commands.config.panel.style_feminine");
+    const description = localizedCopy("en-US", "commands.config.panel.naming_description_feminine");
+    const prefix = localizedCopy("en-US", "commands.config.panel.naming_prefix_label");
+    const feminine = collectTextDisplays(payload).find((text) => text.includes(`**${heading}**`));
+    expect(feminine?.replace(/\s+/gu, " ")).toContain(`**${heading}** ${description}`);
+    expect(feminine).toContain(`> ${prefix}: \`Miss\``);
   });
 
   it("renders the Lilya preset's neutral suffix", () => {
@@ -1094,7 +1103,13 @@ describe("config Persona General collections", () => {
       naming_config: { prefixes: {}, suffixes: { neutral: "-senpai" }, addressTerms: {} },
     });
     const payload = build(GUILD_MANAGER, { personas: [lilya], selectedPersonaId: 55, page: "naming" });
-    expect(walk(payload).some((component) => component.content?.includes("Suffix: `-senpai`"))).toBe(true);
+    expect(
+      walk(payload).some((component) =>
+        component.content?.includes(
+          `${localizedCopy("en-US", "commands.config.panel.naming_suffix_label")}: \`-senpai\``,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it("disables every control while the panel state is stale", () => {
@@ -1301,15 +1316,11 @@ describe("config Persona Appearance and Advanced bodies", () => {
       selectedPersonaId: 55,
       selectedPersonaCharacterReferenceUrl: "attachment://persona_char_ref_55.png",
     });
-    const savedReferenceDisplay = walk(payload).find(
-      (component) =>
-        component.type === TEXT_DISPLAY &&
-        component.content?.includes("> Image: Uploaded and Saved") &&
-        component.content?.includes("-# Add a new persona"),
-    );
-
-    expect(savedReferenceDisplay?.content).toContain("> Image: Uploaded and Saved\n-# Add a new persona");
-    expect(savedReferenceDisplay?.content).not.toContain("> Image: Uploaded and Saved\n\n-# Add a new persona");
+    const image = localizedCopy("en-US", "commands.config.panel.character_reference_image_label");
+    const status = localizedCopy("en-US", "commands.config.panel.character_reference_uploaded");
+    const hint = localizedProse("en-US", "commands.config.panel.persona_create_hint");
+    const savedReference = collectTextDisplays(payload).find((content) => hint.test(content));
+    expect(savedReference).toContain(`> ${image}: ${status}\n-# `);
 
     const absentReferencePayload = build(GUILD_MANAGER, {
       page: "appearance",
@@ -1454,12 +1465,7 @@ describe("config Persona Sprites page", () => {
     build(actor, { page: "sprites", personaSprites: SPRITES, ...overrides });
 
   it("renders an add-aware selector in English and Japanese", () => {
-    const cases = [
-      { locale: "en-US", placeholder: "Choose or add a sprite..." },
-      { locale: "ja", placeholder: "スプライトを選択または追加..." },
-    ] as const;
-
-    for (const { locale, placeholder } of cases) {
+    for (const locale of ["en-US", "ja"]) {
       const payload = spritesPage(GUILD_MANAGER, { locale });
       const selector = walk(payload).find(
         (component) =>
@@ -1468,7 +1474,7 @@ describe("config Persona Sprites page", () => {
       );
 
       expect(selector?.options?.some((option) => option.value === "add")).toBe(true);
-      expect(selector?.placeholder).toBe(placeholder);
+      expect(selector?.placeholder).toBe(localizedCopy(locale, "commands.config.panel.sprite_select_placeholder"));
     }
   });
 
@@ -2098,7 +2104,9 @@ describe("config Behavior pages", () => {
       String((CONFIG_PERSONA_SELECT_PAGE_SIZE - 1) * CONFIG_RANDOM_TRIGGER_CHECKBOX_CAPACITY),
     );
 
-    const nextGroupButton = walk(firstGroup).find((component) => component.label === "Next →");
+    const nextGroupButton = walk(firstGroup).find(
+      (component) => component.label === localizedCopy("en-US", "general.pagination.next"),
+    );
     expect(nextGroupButton?.customId).toBe(
       buildConfigRouteId({
         action: "behavior-random-remove-page",

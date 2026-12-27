@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import type { ApplicationCommandData } from "discord.js";
+import { type ApplicationCommandData, InteractionContextType, PermissionFlagsBits } from "discord.js";
 import {
   isCommandModuleEnabledForRegistration,
   loadCommandData,
@@ -27,21 +27,22 @@ const SUBCOMMAND_TYPE = 1;
 const SUBCOMMAND_GROUP_TYPE = 2;
 const STRING_TYPE = 3;
 const ATTACHMENT_TYPE = 11;
-const BOT_DM_CONTEXT = 1;
 
 const EXPECTED_PATHS = [
   "export config",
   "export memories",
-  "export personal config",
-  "export personal memories",
   "import config",
   "import memories",
-  "import personal config",
-  "import personal memories",
+  "personal export config",
+  "personal export memories",
+  "personal import config",
+  "personal import memories",
 ];
 
-function findRoot(registrationData: ApplicationCommandData[], name: string): ApplicationCommandData | undefined {
-  return registrationData.find((command) => command.name === name);
+function findRoot(name: string): ApplicationCommandData {
+  const root = commandData.registrationData.find((command) => command.name === name);
+  if (!root) throw new Error(`/${name} is not registered`);
+  return root;
 }
 
 function collectLeaves(root: ApplicationCommandData): Leaf[] {
@@ -70,74 +71,65 @@ function findLeaf(leaves: Leaf[], path: string): Leaf {
 }
 
 let commandData: LoadCommandDataResult;
+let exportLeaves: Leaf[];
+let importLeaves: Leaf[];
 
 beforeAll(async () => {
   await initializeLocalizer();
   commandData = await loadCommandData();
+  const personal = collectLeaves(findRoot("personal"));
+  exportLeaves = [
+    ...collectLeaves(findRoot("export")),
+    ...personal.filter(({ path }) => path.startsWith("personal export ")),
+  ];
+  importLeaves = [
+    ...collectLeaves(findRoot("import")),
+    ...personal.filter(({ path }) => path.startsWith("personal import ")),
+  ];
 });
 
 describe("export and import command registration", () => {
-  it("registers both roots with exactly the eight portable transfer leaves", () => {
-    const exportRoot = findRoot(commandData.registrationData, "export");
-    const importRoot = findRoot(commandData.registrationData, "import");
-    expect(exportRoot).toBeDefined();
-    expect(importRoot).toBeDefined();
-    if (!exportRoot || !importRoot) throw new Error("Transfer roots are not registered");
-
-    const paths = [...collectLeaves(exportRoot), ...collectLeaves(importRoot)].map((leaf) => leaf.path).sort();
-    expect(paths).toEqual([...EXPECTED_PATHS].sort());
+  it("registers account transfers under /personal and only workspace transfers under /export and /import", () => {
+    expect([...exportLeaves, ...importLeaves].map((leaf) => leaf.path).sort()).toEqual(EXPECTED_PATHS);
   });
 
-  it("carries no blanket Manage Server permission and stays reachable from a DM", () => {
+  it("defaults workspace transfers to Manage Server and keeps them available in DMs", () => {
     for (const rootName of ["export", "import"]) {
-      const root = findRoot(commandData.registrationData, rootName);
-      if (!root) throw new Error(`/${rootName} is not registered`);
-      // Both roots host a user-owned personal group that a root-level Manage Server default
-      // would hide, so each workspace leaf enforces authorization at runtime instead.
-      const restrictions = root as unknown as RegistrationRestrictions;
+      const restrictions = findRoot(rootName) as unknown as RegistrationRestrictions;
       expect({ rootName, permissions: restrictions.default_member_permissions }).toEqual({
         rootName,
-        permissions: undefined,
+        permissions: String(PermissionFlagsBits.ManageGuild),
       });
       const contexts = restrictions.contexts;
-      expect({ rootName, allowsDm: contexts === undefined || contexts.includes(BOT_DM_CONTEXT) }).toEqual({
-        rootName,
-        allowsDm: true,
-      });
+      expect({ rootName, allowsDm: contexts === undefined || contexts.includes(InteractionContextType.BotDM) }).toEqual(
+        {
+          rootName,
+          allowsDm: true,
+        },
+      );
     }
   });
 
   it("requires the attachment on every import leaf and on neither export config leaf", () => {
-    const exportRoot = findRoot(commandData.registrationData, "export");
-    const importRoot = findRoot(commandData.registrationData, "import");
-    if (!exportRoot || !importRoot) throw new Error("Transfer roots are not registered");
-
-    const exportLeaves = collectLeaves(exportRoot);
-    const importLeaves = collectLeaves(importRoot);
-
     for (const leaf of importLeaves) {
       expect({ path: leaf.path, options: leaf.option.options }).toEqual({
         path: leaf.path,
         options: [expect.objectContaining({ name: "file", type: ATTACHMENT_TYPE, required: true })],
       });
     }
-    for (const path of ["export config", "export personal config"]) {
+    for (const path of ["export config", "personal export config"]) {
       expect({ path, options: findLeaf(exportLeaves, path).option.options }).toEqual({ path, options: [] });
     }
   });
 
   it("declares a required scope choice and an optional autocomplete persona on both memory export leaves", () => {
-    const exportRoot = findRoot(commandData.registrationData, "export");
-    if (!exportRoot) throw new Error("/export is not registered");
-    const leaves = collectLeaves(exportRoot);
-
     const expectedChoiceValues: Record<string, string[]> = {
       "export memories": ["main", "persona", "all"],
-      "export personal memories": ["global", "persona", "all"],
+      "personal export memories": ["global", "persona", "all"],
     };
 
     for (const [path, choiceValues] of Object.entries(expectedChoiceValues)) {
-      const options = findLeaf(leaves, path).option.options ?? [];
+      const options = findLeaf(exportLeaves, path).option.options ?? [];
       expect({ path, options: options.map((option) => option.name) }).toEqual({ path, options: ["scope", "persona"] });
 
       const [scopeOption, personaOption] = options;
@@ -167,31 +159,20 @@ describe("export and import command registration", () => {
     }
   });
 
-  it("maps both roots onto their execution keys", () => {
-    const exportMap = commandData.executionMap.get("export");
-    const importMap = commandData.executionMap.get("import");
-    expect([...(exportMap?.keys() ?? [])].sort()).toEqual([
-      "config",
-      "memories",
-      "personal.config",
-      "personal.memories",
-    ]);
-    expect([...(importMap?.keys() ?? [])].sort()).toEqual([
-      "config",
-      "memories",
-      "personal.config",
-      "personal.memories",
-    ]);
+  it("routes only workspace operations through /export and /import", () => {
+    for (const root of ["export", "import"]) {
+      expect([...(commandData.executionMap.get(root)?.keys() ?? [])].sort()).toEqual(["config", "memories"]);
+    }
   });
 
   it("registers the persona autocomplete handler under both memory export leaves", () => {
     const exportHandlers = commandData.autocompleteMap.get("export");
-    expect(exportHandlers).toBeDefined();
+    const personalHandlers = commandData.autocompleteMap.get("personal");
     expect(typeof exportHandlers?.get("memories")).toBe("function");
-    expect(typeof exportHandlers?.get("personal.memories")).toBe("function");
+    expect(typeof personalHandlers?.get("export.memories")).toBe("function");
     // The config leaves declare no autocomplete option, so a handler there would be unreachable wiring.
     expect(exportHandlers?.get("config")).toBeUndefined();
-    expect(exportHandlers?.get("personal.config")).toBeUndefined();
+    expect(personalHandlers?.get("export.config")).toBeUndefined();
   });
 
   it("excludes every shared operation helper from registration", async () => {

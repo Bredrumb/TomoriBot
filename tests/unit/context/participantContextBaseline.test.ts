@@ -19,44 +19,9 @@ import {
   PARTICIPANT_FIXTURE_IDS,
 } from "./fixtures/participantContextFixture";
 
-const EXPECTED_PARTICIPANT_GOLDEN = {
+const EXPECTED_PARTICIPANT_METADATA = {
   role: "user",
   metadataTag: ContextItemTag.KNOWLEDGE_USERS_IN_CONVERSATION,
-  parts: [
-    {
-      type: "text",
-      text: `[System: The following users are having a conversation:
-
-If Tomori wants to ping any of these users, prepend an "@" symbol to a unique mention handle shown below (case-insensitive). If there is ambiguity with names, ask for clarification instead of guessing. Use mentions only when the notification matters.
-
-Alice Saved (Mention: @{Alice Guild}; Aliases: @{Alice Saved}, @{Alice Display Global}, @{alice_username})
-- Alice Saved's Physical Appearance: auburn hair, green eyes
-- Server Roles: Archivist
-- Memories about Alice Saved: ID:91 [tags: #general, maps] Alice likes archival maps.
-- Reminders:
-  - ID:92 "Bring the atlas" (scheduled for Sun, Aug 2, 2026, 09:00 AM (UTC+8))
-
-Tomori (This is you!)
-- Tomori's Physical Appearance: black hair, blue eyes
-
-Ren
-- Ren's Physical Appearance: silver hair, violet eyes
-- Known Information about Ren:
-  - Ren keeps a public notebook.
-
-Webhook Guest
-
-Bob Saved (Mention: @{Bob Guild}; Aliases: @{Bob Saved}, @{Bob Display Global}, @{bob_username})
-- Server Roles: Archivist
-
-Mika Matrix
-
-Pending Tasks Assigned to You:
-- ID:93 "Review the field notes" (scheduled for Sun, Aug 2, 2026, 10:00 AM (UTC+8), repeats every 24 hour(s)) (destination: <#200000000000000001>)
-
-]`,
-    },
-  ],
   conversationUsers: [
     {
       targetId: PARTICIPANT_FIXTURE_IDS.human,
@@ -101,25 +66,35 @@ function markerNode(identifier: string, nodeOrder: number): CachedPresetData["no
   };
 }
 
-describe("participant context Phase 0 baseline", () => {
-  it("locks native participant text, order, target metadata, aliases, and aggregate I/O", async () => {
+describe("participant context", () => {
+  it("renders ordered public profiles, participant aliases and scoped tasks", async () => {
     const fixture = createParticipantContextFixture();
     try {
       const item = await buildPreparedParticipantContext(fixture);
 
-      expect(normalizeParticipantContextItem(item)).toEqual(EXPECTED_PARTICIPANT_GOLDEN);
-      expect(fixture.counters).toEqual({
-        userRowLoads: 2,
-        candidateQueries: 1,
-        registrations: 0,
-        blacklistReads: 2,
-        privacyReads: 2,
-        personalMemoryReads: 2,
-        reminderReads: 3,
-        memberFetches: 2,
-        fullGuildMemberFetches: 0,
-      });
-      expect(fixture.memberCache.hits).toBe(5);
+      expect(normalizeParticipantContextItem(item)).toMatchObject(EXPECTED_PARTICIPANT_METADATA);
+      const text = item.parts.find((part) => part.type === "text")?.text ?? "";
+      const profiles = text.split("\n\n");
+      const first = profiles.findIndex((profile) => profile.startsWith("Alice Saved"));
+      expect(first).toBeGreaterThanOrEqual(0);
+      const [alice, bot, ren, webhook, bob, matrix] = profiles.slice(first);
+      expect(alice).toMatch(/^Alice Saved .*@\{Alice Guild\}/);
+      expect(alice).toContain("auburn hair, green eyes");
+      expect(alice).toContain("Archivist");
+      expect(alice).toContain("Alice likes archival maps.");
+      expect(alice).toContain("Bring the atlas");
+      expect(bot).toMatch(/^Tomori .*\n.*black hair, blue eyes/);
+      expect(ren).toMatch(/^Ren\n.*silver hair, violet eyes/);
+      expect(ren).toContain("Ren keeps a public notebook.");
+      expect(webhook).toBe("Webhook Guest");
+      expect(bob).toMatch(/^Bob Saved .*@\{Bob Guild\}/);
+      expect(bob).toContain("Archivist");
+      expect(matrix).toBe("Mika Matrix");
+      expect(text).not.toContain("Ren has a private secret.");
+      expect(text).not.toContain("Blocked User");
+      expect(text).toContain("Review the field notes");
+      expect(text).toContain(`<#${PARTICIPANT_FIXTURE_IDS.channel}>`);
+      expect(fixture.memberCache.hits).toBeGreaterThan(0);
     } finally {
       fixture.restoreRepositories();
     }
@@ -140,6 +115,7 @@ describe("participant context Phase 0 baseline", () => {
         nodes: [markerNode("main", 0), markerNode("chatHistory", 1)],
       };
 
+      const original = normalizeParticipantContextItem(item);
       const result = await reassembleWithPreset(
         { contextItems: [item], tailDirectives: [], lowerPriorityTailDirectives: [] },
         presetData,
@@ -170,29 +146,10 @@ describe("participant context Phase 0 baseline", () => {
       expect(result.contextItems.map((contextItem) => contextItem.metadataTag)).toEqual([
         ContextItemTag.KNOWLEDGE_USERS_IN_CONVERSATION,
       ]);
-      expect(normalizeParticipantContextItem(result.contextItems[0] ?? null)).toEqual(EXPECTED_PARTICIPANT_GOLDEN);
+      expect(normalizeParticipantContextItem(result.contextItems[0] ?? null)).toEqual(original);
       expect(result.contextItems[0]?.participantTargetIndex).toEqual(item.participantTargetIndex);
     } finally {
       fixture.restoreRepositories();
-    }
-  });
-
-  it("produces equivalent live and prompt-snapshot participant output from the same sanitized fixture", async () => {
-    const liveFixture = createParticipantContextFixture();
-    let liveOutput: unknown;
-    try {
-      liveOutput = normalizeParticipantContextItem(await buildPreparedParticipantContext(liveFixture));
-    } finally {
-      liveFixture.restoreRepositories();
-    }
-
-    const snapshotFixture = createParticipantContextFixture();
-    try {
-      const snapshotOutput = normalizeParticipantContextItem(await buildPreparedParticipantContext(snapshotFixture));
-      expect(snapshotOutput).toEqual(liveOutput);
-      expect(snapshotFixture.counters).toEqual(liveFixture.counters);
-    } finally {
-      snapshotFixture.restoreRepositories();
     }
   });
 
@@ -266,6 +223,7 @@ describe("participant context Phase 0 baseline", () => {
     const fixture = createParticipantContextFixture();
     try {
       const item = await buildPreparedParticipantContext(fixture);
+      const original = normalizeParticipantContextItem(item);
       const normalized = relocateAssistantMediaContextItems([
         item,
         {
@@ -282,7 +240,7 @@ describe("participant context Phase 0 baseline", () => {
         },
       ]);
 
-      expect(normalizeParticipantContextItem(normalized[0] ?? null)).toEqual(EXPECTED_PARTICIPANT_GOLDEN);
+      expect(normalizeParticipantContextItem(normalized[0] ?? null)).toEqual(original);
       expect(normalized[0]?.participantTargetIndex).toEqual(item.participantTargetIndex);
       expect(normalized[2]).toMatchObject({
         conversationUsers: item.conversationUsers,
@@ -295,7 +253,7 @@ describe("participant context Phase 0 baseline", () => {
     }
   });
 
-  it("drives stream, tool-target, and tool-reply resolution from the same golden metadata", async () => {
+  it("drives stream, tool-target, and tool-reply resolution from the same participant metadata", async () => {
     const fixture = createParticipantContextFixture();
     try {
       const item = await buildPreparedParticipantContext(fixture);

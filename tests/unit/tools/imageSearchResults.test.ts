@@ -6,69 +6,42 @@ import {
 } from "@/tools/restAPIs/imageSearchResults";
 
 describe("image search result shaping", () => {
-  it("builds the headline without naming a provider when the caller passes no phrase", () => {
-    const message = buildImageSearchDeliveryMessage({
-      query: "sunset",
-      sentCount: 3,
-      messageId: "1234567890123456789",
-      providerPhrase: "",
-    });
+  const delivery = { query: "sunset", sentCount: 3, messageId: "1122466889988776655", providerPhrase: "" };
 
-    expect(message).toBe(
-      "Found and sent 3 sunset images directly to Discord (message ID: 1234567890123456789). The images are now displayed for the user.",
-    );
+  it("reports the delivered count, query and message ID without reposting image URLs", () => {
+    const message = buildImageSearchDeliveryMessage(delivery);
+
+    expect(message).toMatch(/\b3\b/);
+    expect(message).toContain(delivery.query);
+    expect(message).toContain(delivery.messageId);
+    expect(message).not.toMatch(/https?:\/\//i);
   });
 
-  it("names the provider only when the caller supplies the phrase", () => {
-    const message = buildImageSearchDeliveryMessage({
-      query: "sunset",
-      sentCount: 2,
-      messageId: "9876543210987654321",
-      providerPhrase: " via SearXNG",
-    });
+  it("includes the supplied provider phrase and appends the note after the headline", () => {
+    const providerPhrase = " via SearXNG";
+    const note = "Four images were filtered out.";
+    const plain = buildImageSearchDeliveryMessage(delivery);
+    const message = buildImageSearchDeliveryMessage({ ...delivery, providerPhrase, note });
 
-    expect(message).toBe(
-      "Found and sent 2 sunset images directly to Discord via SearXNG (message ID: 9876543210987654321). The images are now displayed for the user.",
-    );
-  });
-
-  it("appends the caller's note after the headline", () => {
-    const message = buildImageSearchDeliveryMessage({
-      query: "sunset",
-      sentCount: 1,
-      messageId: "1",
-      providerPhrase: "",
-      note: "(Note: 4 image URLs were inaccessible and were filtered out.)",
-    });
-
-    expect(message).toEndWith("(Note: 4 image URLs were inaccessible and were filtered out.)");
-    expect(message).toStartWith("Found and sent 1 sunset images directly to Discord (message ID: 1).");
-  });
-
-  it("never puts the image list in the headline", () => {
-    const message = buildImageSearchDeliveryMessage({
-      query: "sunset",
-      sentCount: 2,
-      messageId: "1",
-      providerPhrase: "",
-    });
-
-    // The images are already posted, so a URL in the message invites a second delivery.
-    expect(message).not.toContain("http");
+    expect(plain).not.toContain("SearXNG");
+    expect(message).toContain(providerPhrase);
+    expect(message).toEndWith(note);
+    expect(message).toContain(delivery.messageId);
   });
 
   it("reports a fully filtered engine as a successful text fallback", () => {
     const formattedResults = "1. Example result";
+    const message = "Showing result links instead.";
     expect(
       buildImageSearchTextFallback({
-        message: "Found sunset images via Brave but none were directly accessible. Showing result links instead.",
+        message,
         formattedResults,
         filteredCount: 5,
       }),
     ).toMatchObject({
       success: true,
       lookupText: formattedResults,
-      message: "Found sunset images via Brave but none were directly accessible. Showing result links instead.",
+      message,
       data: {
         results: formattedResults,
         imagesFiltered: 5,

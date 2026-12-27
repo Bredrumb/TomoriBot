@@ -40,7 +40,14 @@ hospedado para cada modelo ou executá-lo no seu computador.
 5. Conceda ao bot as permissões `Ver canal`, `Conectar`, `Falar` e `Enviar mensagens` no canal
    de voz. Para ter transcrições escritas, conceda também `Gerenciar webhooks`.
 
-Para conversar a sós com o Gemini, veja [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+Em `/config` > `Canais` > `Substituições de Canal`, quem gerencia o servidor pode definir um modelo
+de resposta, um prompt ou uma nota de contexto para cada canal de voz. Essas configurações valem
+para chamadas nos modos Padrão e Mínimo. Se você usa uma chave pessoal para respostas de texto,
+seu modelo tem prioridade quando você fala. Um modelo definido para a persona também tem
+prioridade sobre o modelo do canal.
+
+O [Gemini Live](/features/capabilities/voice-chat/gemini-live/) usa seu próprio modelo nas
+chamadas individuais.
 
 ## Configure para uso pessoal
 <!-- anchor: set-up-for-your-own-use -->

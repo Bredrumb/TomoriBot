@@ -473,6 +473,50 @@ export function buildEditProviderModalFieldId(field: EditProviderModalField, non
   return `${field}_${nonce}`;
 }
 
+export function buildVerifyOwnershipModal(
+  locale: string,
+  entry: ProviderPanelEntry,
+  server: string,
+  nonce: string,
+): { custom_id: string; title: string; components: RawDiscordComponent[] } {
+  const endpoint = entry.kind === "endpoint";
+  return {
+    custom_id: buildProvidersRouteId(PROVIDERS_ROUTE_NAMESPACE, {
+      action: "verify-submit",
+      locale,
+      ...removalRouteFields(entry),
+      nonce,
+    }),
+    title: safeSelectOptionText(localizer(locale, "commands.providers.verify_ownership"), 45),
+    components: [
+      {
+        type: ComponentType.TextDisplay,
+        content: localizer(locale, endpoint ? "commands.providers.verify_token" : "commands.providers.verify_key", {
+          provider: escapeDiscordMarkdown(entry.displayName),
+          server: escapeDiscordMarkdown(server),
+        }),
+      },
+      {
+        type: 18,
+        label: safeSelectOptionText(
+          localizer(
+            locale,
+            endpoint ? "commands.providers.endpoint_auth-token_label" : "commands.providers.api_key_label",
+          ),
+          45,
+        ),
+        component: {
+          type: 4,
+          custom_id: buildEditProviderModalFieldId("api-key", nonce),
+          style: TextInputStyle.Paragraph,
+          max_length: 4000,
+          required: true,
+        },
+      },
+    ],
+  };
+}
+
 export function buildEditProviderModal(
   locale: string,
   provider: string,
@@ -1414,6 +1458,15 @@ function buildEntryActions(
       disabled: unavailable || !enabledActions?.has("remove"),
     },
   );
+  if (routeNamespace === PROVIDERS_ROUTE_NAMESPACE && input.canManageServer && entry.canVerifyOwnership) {
+    buttons.splice(1, 0, {
+      type: ComponentType.Button,
+      style: ButtonStyle.Secondary,
+      customId: buildProvidersRouteId(routeNamespace, { action: "verify-open", locale, ...removalRouteFields(entry) }),
+      label: localizer(locale, "commands.providers.verify_ownership"),
+      disabled: unavailable,
+    });
+  }
   return { type: ComponentType.ActionRow, components: buttons };
 }
 

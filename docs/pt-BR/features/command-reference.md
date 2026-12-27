@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **99**.
+Grupos de comandos de nível superior: **48**. Comandos de barra executáveis: **100**.
 
 ## `/booru`
 
@@ -70,6 +70,14 @@ Encontrar o código-fonte e maneiras de ajudar a construir o TomoriBot.
 |---|---|
 | `/contribute github` | Obter o link do repositório do GitHub e aprender como contribuir para o TomoriBot. |
 
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| Comando | Resumo |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
+
 ## `/donate`
 
 Apoiar o desenvolvimento e os custos de hospedagem do TomoriBot.
@@ -86,8 +94,6 @@ Exporte sua configuração ou memórias como um arquivo portátil.
 |---|---|
 | `/export config` | Exporte a configuração deste servidor como um arquivo portátil. |
 | `/export memories` | Exporte memórias como um arquivo portátil. |
-| `/export personal config` | Exporte sua configuração pessoal como um arquivo portátil. |
-| `/export personal memories` | Exporte as memórias que sua conta possui como um arquivo portátil. |
 
 ## `/expressions`
 
@@ -135,8 +141,6 @@ Importar configuração ou memórias de um arquivo portátil.
 |---|---|
 | `/import config` | Importar um arquivo de configuração do servidor. |
 | `/import memories` | Importar um arquivo de memória do servidor. |
-| `/import personal config` | Importar um arquivo de configuração pessoal. |
-| `/import personal memories` | Importar um arquivo de memória pessoal. |
 
 ## `/kill`
 
@@ -252,11 +256,16 @@ Gerencie suas configurações pessoais
 | Comando | Resumo |
 |---|---|
 | `/personal config` | Gerencie suas preferências pessoais, privacidade, modelos e perfil. |
+| `/personal export config` | Exporte sua configuração pessoal como um arquivo portátil. |
+| `/personal export memories` | Exporte as memórias que sua conta possui como um arquivo portátil. |
+| `/personal import config` | Importar um arquivo de configuração pessoal. |
+| `/personal import memories` | Importar um arquivo de memória pessoal. |
 | `/personal language` | Escolha o idioma em que a TomoriBot fala com você. |
 | `/personal memories` | Gerencie suas memórias pessoais de longo prazo e contexto conversacional de curto prazo. |
 | `/personal message-proxy` | Escolha um serviço de proxy de mensagens compatível para sua conta. |
 | `/personal nuke` | Apague seus dados de todos os servidores e das DMs (personas, memórias, documentos, prompts, chaves) |
 | `/personal providers` | Gerencie suas credenciais de provedor pessoais, endpoints e catálogos de modelos. |
+| `/personal reset config` | Redefine sua configuração pessoal para os padrões do banco de dados. |
 
 ## `/ping`
 
@@ -306,12 +315,11 @@ Limpe o histórico de conversa (apenas neste canal).
 
 ## `/reset`
 
-Redefine a configuração do servidor ou pessoal para os padrões.
+Redefine a configuração do servidor para os padrões.
 
 | Comando | Resumo |
 |---|---|
 | `/reset config` | Redefine a configuração deste servidor para os padrões do banco de dados. |
-| `/reset personal config` | Redefine sua configuração pessoal para os padrões do banco de dados. |
 
 ## `/respond`
 

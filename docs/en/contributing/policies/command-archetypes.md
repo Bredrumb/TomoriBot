@@ -151,7 +151,7 @@ open work.
 
 | Mode | Level | Mechanism | Use |
 |---|---|---|---|
-| 1. Hide from discovery | Command | `guildOnly` or `managerOnly` exported by the command module, applied by `applyRootCommandRestrictions()` in `src/utils/discord/commandLoader.ts` | The whole root is ineligible for the same actors |
+| 1. Hide from discovery | Command | For a root file, export `guildOnly` or `managerOnly`. For a directory, add its name to `GUILD_ONLY_CATEGORIES` or `MANAGER_ONLY_CATEGORIES` in `src/utils/discord/commandLoader.ts`. | The same restriction applies to every subcommand |
 | 2. Deny on execution | Command | A check in `execute()` with a localized denial | Mixed roots, and always underneath mode 1 |
 | 3. Deny on interaction | Panel | Re-resolve and re-authorize in the route handler | Every button, select, and modal submission |
 | 4. Filter or disable | Panel | Leave the control out, or render it disabled | See below |
@@ -163,8 +163,7 @@ override per role and channel, so a handler never treats being called as permiss
 - **Disabled or omitted**: disable a control for a temporary state or an unmet prerequisite (Add at the
 limit, writes during a stale read), or to show a member which manager-only actions exist. Omit it when
 it cannot apply in this context, when its existence or state is sensitive, or when the component
-cannot be disabled (a single select option). `/config` is registered without a Manage Server default
-so members can reach the Persona category, and manager-only actions appear there disabled.
+cannot be disabled (a single select option).
 
 ## Done means
 

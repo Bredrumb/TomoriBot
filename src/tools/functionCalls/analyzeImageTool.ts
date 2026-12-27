@@ -15,8 +15,6 @@ import {
 import { downloadDiscoveredImage, resolveMessageImageUrls } from "@/utils/image/imageExtractor";
 import { notifyProviderToolFailure } from "@/utils/provider/providerUsage";
 
-export { resolveVisionApiModelName } from "@/utils/provider/visionCaption";
-
 const DISCORD_ID_PATTERN = /^\d{17,19}$/;
 
 const DEFAULT_VISION_PROMPT =

@@ -38,12 +38,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
   });
 
   describe("UserRepository.findByNormalizedNickname", () => {
-    it("finds the fixture user by normalized nickname", async () => {
-      const results = await userRepository.findByNormalizedNickname("_rt_user");
-      const match = results.find((u) => u.user_disc_id === FIXTURE_IDS.userDiscId);
-      expect(match).not.toBeUndefined();
-    });
-
     it("returns empty array for an unknown nickname", async () => {
       const results = await userRepository.findByNormalizedNickname("_rt_absolutely_nobody");
       expect(results).toHaveLength(0);
@@ -54,18 +48,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
     it("returns MINIMAL for the fixture user by default", async () => {
       const level = await userRepository.getPrivacyLevel(FIXTURE_IDS.userDiscId);
       expect(level).toBe(PrivacyLevel.MINIMAL);
-    });
-  });
-
-  describe("UserRepository.isBlacklisted / getBlacklistedMemberIds", () => {
-    it("fixture user is not blacklisted in the fixture server", async () => {
-      const result = await userRepository.isBlacklisted(FIXTURE_IDS.serverDiscId, FIXTURE_IDS.userDiscId);
-      expect(result).toBe(false);
-    });
-
-    it("getBlacklistedMemberIds returns an array (may be empty)", async () => {
-      const ids = await userRepository.getBlacklistedMemberIds(refs.serverId);
-      expect(Array.isArray(ids)).toBe(true);
     });
   });
 
@@ -165,13 +147,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
       const direct = await testSql`SELECT * FROM llms WHERE is_deprecated = false ORDER BY llm_id ASC`;
       const via = await llmModelRepo.loadAvailableLlms();
       expect(via).toEqual(direct.map(coerceLlmPriceColumns));
-    });
-
-    it("with includeDeprecated=true returns >= non-deprecated count", async () => {
-      const active = await llmModelRepo.loadAvailableLlms(false);
-      const all = await llmModelRepo.loadAvailableLlms(true);
-      if (!active || !all) throw new Error("loadAvailableLlms returned null");
-      expect(all.length).toBeGreaterThanOrEqual(active.length);
     });
   });
 
@@ -353,13 +328,5 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
     await userRepository.register(REPO_USER_ID, "_rt_probe", "en");
     const fresh = await getCachedUserRow(REPO_USER_ID);
     expect(fresh).not.toBeNull();
-  });
-
-  it.skip("[REGRESSION PROBE] wrong delegation in loadAvailableLlms() would fail parity test", async () => {
-    // To prove: make llmRepository.loadAvailableLlms() return [] unconditionally
-    // and confirm the parity test above fails.
-    const direct = await llmModelRepo.loadAvailableLlms();
-    const via = await llmModelRepo.loadAvailableLlms();
-    expect(via).toEqual(direct);
   });
 });

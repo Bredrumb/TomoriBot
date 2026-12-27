@@ -9,7 +9,7 @@ TomoriBot loads Discord slash commands dynamically from `src/commands/` and disp
 
 Command discovery and registration are managed by `src/utils/discord/commandLoader.ts`.
 
-- **Directory structure:** The loader scans `src/commands/` for root command files (`subscribe.ts`) and nested folders (`export/personal/config.ts`). Root files represent top-level commands; nested folders map to `{category} {group} {subcommand}` or `{category} {subcommand}` hierarchies.
+- The **directory structure** under `src/commands/` determines the command path. For example, `config.ts` registers `/config`, `export/config.ts` registers `/export config` and `personal/export/config.ts` registers `/personal export config`.
 - **ES module loading:** `commandLoader.ts` uses asynchronous directory traversal and dynamic ES module imports (`await import()`). Command files may use top-level `await`.
 - **Registration payload:** Command metadata is compiled into discord.js `SlashCommandBuilder` structures and registered with Discord at startup via `src/events/clientReady/01_registercommands.ts`.
 - **Runtime execution map:** The loader constructs an in-memory `CommandExecutionMap` mapping each command path to its target execution function.
@@ -39,13 +39,19 @@ Root command modules export:
 Root command files may export optional boundary flags:
 
 - `guildOnly = true`: restricts the command to Discord guild channels.
-- `managerOnly = true`: requires the Discord `ManageGuild` permission.
+- `managerOnly = true` sets the default guild permission to `ManageGuild`.
 - `nsfw = true`: marks the command as age-restricted.
 - `isCommandEnabled(context)`: evaluated before registration; returning `false` omits the command from the registration payload and execution map.
 
-`/config` registers with a `ManageGuild` default and also checks that permission at runtime before
-loading guild configuration. Component routes and modal submissions repeat the check using the
-current interaction, including controls from older panels. DM workspace owners retain access.
+Discord applies default permissions to a whole command. For directories, the loader sets
+`ManageGuild` on the roots in `MANAGER_ONLY_CATEGORIES`. This hides `/copy`, `/export`, `/import`, `/reset`,
+`/learn` and `/conditioning` from members without `Manage Server` by default. Account operations
+live under `/personal` so members can still transfer and reset their own data. Both `/copy` and
+`/conditioning` also appear in `GUILD_ONLY_CATEGORIES`. The other four work in DMs.
+
+Server admins can override Discord's defaults. Handlers check permissions at execution time.
+For example, `/config` checks `ManageGuild` before loading guild configuration. Component routes
+and modal submissions repeat the check on the current interaction, including controls from older panels.
 Persona attribute and sample dialogue editing have no member teaching permission.
 
 Command metadata descriptions and choices are auto-localized by `commandLoader.ts`. Builders configure English text with `localizer("en-US", key)`. The loader matches keys across authored locale trees using `{option_name}_description` and `{choice_value}_option`.
@@ -85,6 +91,15 @@ Trigger Access lives under `/config` > Behavior. Its list controls and modals us
 `moderation` routes as the original whitelist editor. They recheck Manage Server and repaint
 the Behavior page after each edit. The access summary and persona trigger page read the same
 channel, persona, and role lists.
+
+### Copying server providers
+
+`/copy providers` runs in the destination guild. Autocomplete offers managed sources. A typed ID
+goes through the same permission checks. The command checks the destination interaction and
+fetches the source membership again on submission and confirmation. A private review holds the
+selected IDs and revisions. The [ownership checks](/architecture/subsystems/security/#copying-server-credentials)
+run again inside the copy transaction. The verification button and its modal use the global
+`/providers` routes so permission checks also apply to previously opened panels.
 
 ### Personal settings
 
@@ -302,6 +317,7 @@ Persistence is described in
 - `config`
 - `context`
 - `contribute`
+- `copy`
 - `donate`
 - `export`
 - `expressions`

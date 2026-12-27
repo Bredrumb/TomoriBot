@@ -14,7 +14,7 @@ import {
   type ComponentInContainerData,
   ComponentType,
   type ContainerComponentData,
-  type Client,
+  Client,
   type MessageActionRowComponentData,
   type StringSelectMenuComponentData,
 } from "discord.js";
@@ -31,6 +31,7 @@ import {
 } from "@/utils/discord/configPanelCatalog";
 import {
   loadCachedGuildBlocklistChannels,
+  loadCachedGuildChannelOverrideChannels,
   type BlocklistChannelTarget,
   type ChannelOverrideChannelTarget,
   type ChecklistChannelTarget,
@@ -79,13 +80,15 @@ import { localizedProse, localizedCopy, RUNTIME_LOCALES, collectCaseFailures } f
 import { MAX_THRESHOLD } from "@/utils/discord/autoTriggerThreshold";
 import { initializeLocalizer, localizer, hasLocaleKey } from "@/utils/text/localizer";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
-import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
 
 beforeAll(async () => initializeLocalizer());
 
 const CLIENT = {} as Client;
 const CHANNEL_ONE = "123456789012345678";
 const CHANNEL_TWO = "223456789012345678";
+const VOICE_CHANNEL = "623456789012345678";
+const STAGE_CHANNEL = "723456789012345678";
 
 function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
   return createPersona({ server_id: 9, persona_id: 55, ...overrides });
@@ -332,15 +335,16 @@ function makeOverrideChannels(): ChannelOverrideChannelTarget[] {
       rawPosition: 4,
       parentRawPosition: 1,
     },
+    { id: VOICE_CHANNEL, name: "studio", type: ChannelType.GuildVoice, rawPosition: 5, parentRawPosition: -1 },
   ];
 }
 
 function makeLlm(llmId: number, provider: string, codename: string): LlmRow {
-  return {
+  return createLlmRow({
     llm_id: llmId,
     llm_provider: provider,
     llm_codename: codename,
-  } as LlmRow;
+  });
 }
 
 function promptOverrideFields(
@@ -1990,7 +1994,32 @@ describe("Channels Rules", () => {
 });
 
 describe("Channels Overrides", () => {
-  it("renders a native selector for the five-channel union and headings without a selection", () => {
+  it("includes voice channels only in the override list and excludes Stage, forum, media and category channels", async () => {
+    const client = new Client({ intents: [] });
+    const guildId = "823456789012345678";
+    const channels = [
+      { id: CHANNEL_ONE, type: ChannelType.GuildText, name: "lounge" },
+      { id: VOICE_CHANNEL, type: ChannelType.GuildVoice, name: "studio" },
+      { id: STAGE_CHANNEL, type: ChannelType.GuildStageVoice, name: "stage" },
+      { id: CHANNEL_TWO, type: ChannelType.GuildForum, name: "forum" },
+      { id: "323456789012345678", type: ChannelType.GuildMedia, name: "media" },
+      { id: "423456789012345678", type: ChannelType.GuildCategory, name: "category" },
+    ];
+    const get = spyOn(client.rest, "get").mockResolvedValue({
+      id: guildId,
+      channels: channels.map((channel, position) => ({ ...channel, position })),
+    });
+    try {
+      const guild = await client.guilds.fetch(guildId);
+      expect(loadCachedGuildChannelOverrideChannels(guild).map(({ id }) => id)).toEqual([CHANNEL_ONE, VOICE_CHANNEL]);
+      expect(loadCachedGuildTextChecklistChannels(guild).map(({ id }) => id)).toEqual([CHANNEL_ONE]);
+    } finally {
+      get.mockRestore();
+      await client.destroy();
+    }
+  });
+
+  it("offers text channels, threads and voice channels in the native selector", () => {
     const state = makePersona({ llm: makeLlm(10, "openrouter", "server-default") });
     const channels = makeOverrideChannels();
     const payload = buildConfigPanelPayload({
@@ -2028,6 +2057,7 @@ describe("Channels Overrides", () => {
       ChannelType.PublicThread,
       ChannelType.PrivateThread,
       ChannelType.AnnouncementThread,
+      ChannelType.GuildVoice,
     ]);
     expect(JSON.stringify(payload)).toContain(
       localizer("en-US", "commands.config.panel.channels_overrides_prompt_title"),
@@ -2035,22 +2065,20 @@ describe("Channels Overrides", () => {
     expect(JSON.stringify(payload)).toContain(
       localizer("en-US", "commands.config.panel.channels_overrides_context_note_title"),
     );
-    expect(JSON.stringify(payload)).toContain("Text Model");
+    expect(JSON.stringify(payload)).toContain(
+      localizedCopy("en-US", "commands.config.panel.channels_overrides_text_model_title"),
+    );
     expect(JSON.stringify(payload)).not.toContain(localizer("en-US", "commands.config.panel.change_override_button"));
   });
 
-  it("carries a selected channel through the native selector without fetching the guild", async () => {
+  it.each([CHANNEL_TWO, VOICE_CHANNEL])("selects cached channel %s without fetching the guild", async (channelId) => {
     const state = makePersona();
-    let requestedChannelId: string | undefined;
-    const loadChannelsView: ConfigRouteDependencies["loadChannelsView"] = async (_interaction, selectedChannelId) => {
-      requestedChannelId = selectedChannelId;
-      return makeChannelsView(state);
-    };
+    const loadChannelsView = mock(makeOverrideLoader(state, makeOverrideChannels()));
     let fetchCalled = false;
     const interaction = makeInteraction({
       route: { action: "channels-overrides-select", locale: "en-US" },
       kind: "channel-select",
-      selectedValue: CHANNEL_TWO,
+      selectedValue: channelId,
       fetch: async () => {
         fetchCalled = true;
       },
@@ -2058,9 +2086,36 @@ describe("Channels Overrides", () => {
 
     await makeHarness({ state, loadChannelsView }).dispatch(interaction);
 
-    expect(requestedChannelId).toBe(CHANNEL_TWO);
+    expect(loadChannelsView).toHaveBeenCalledTimes(1);
+    expect(loadChannelsView).toHaveBeenCalledWith(interaction, channelId);
+    expect(JSON.stringify(interaction.edits)).toContain(
+      buildConfigRouteId({ action: "channels-overrides-text-open", locale: "en-US", channelId }),
+    );
     expect(fetchCalled).toBe(false);
     expect(interaction.deferred).toBe(true);
+  });
+
+  it("rejects a Stage channel selection without keeping it as the default", async () => {
+    const state = makePersona();
+    const interaction = makeInteraction({
+      route: { action: "channels-overrides-select", locale: "en-US" },
+      kind: "channel-select",
+      selectedValue: STAGE_CHANNEL,
+    });
+    interaction.guild?.channels.cache.set(STAGE_CHANNEL, {
+      id: STAGE_CHANNEL,
+      name: "stage",
+      type: ChannelType.GuildStageVoice,
+    });
+    await makeHarness({
+      state,
+      loadChannelsView: async ({ guild }) =>
+        makeChannelsView(state, [], [], guild ? loadCachedGuildChannelOverrideChannels(guild) : []),
+    }).dispatch(interaction);
+
+    const panel = JSON.stringify(interaction.edits);
+    expect(panel).toMatch(localizedProse("en-US", "commands.config.panel.channels_overrides_invalid_channel_detail"));
+    expect(panel).not.toContain(STAGE_CHANNEL);
   });
 
   it("bounds the model range chooser to Discord's 25-option limit", () => {
@@ -2184,10 +2239,9 @@ describe("Channels Overrides", () => {
     expect(recordAction).not.toHaveBeenCalled();
   });
 
-  it("reaches a later model slice through the persistent range chooser", async () => {
+  it.each([CHANNEL_ONE, VOICE_CHANNEL])("saves a model from a later page for channel %s", async (selectedChannelId) => {
     const state = makePersona({ llm: makeLlm(10, "openrouter", "server-default") });
     const channels = makeOverrideChannels();
-    const selectedChannelId = CHANNEL_ONE;
     const values: Partial<ConfigChannelsOverridesView> = { selectedChannelId };
     const fp = overrideFingerprint(state, selectedChannelId, values);
     const models = Array.from({ length: 51 }, (_, index) => makeLlm(index + 20, "openrouter", `model-${index}`));
@@ -2382,9 +2436,11 @@ describe("Channels Overrides", () => {
     contextSet.mockRestore();
   });
 
-  it("keeps prompt and context-note writes isolated on the selected channel", async () => {
+  it.each([
+    CHANNEL_ONE,
+    VOICE_CHANNEL,
+  ])("saves the prompt and context note separately on channel %s", async (selectedChannelId) => {
     const state = makePersona();
-    const selectedChannelId = CHANNEL_ONE;
     const current = {
       selectedChannelId,
       prompt: { prompt: "old prompt", mode: "append" as const },
@@ -2412,6 +2468,7 @@ describe("Channels Overrides", () => {
       }),
     );
     expect(promptSet).toHaveBeenCalledTimes(1);
+    expect(promptSet).toHaveBeenCalledWith(state.server_id, selectedChannelId, "new prompt", "replace");
     expect(contextSet).not.toHaveBeenCalled();
 
     promptSet.mockClear();
@@ -2430,6 +2487,7 @@ describe("Channels Overrides", () => {
       }),
     );
     expect(contextSet).toHaveBeenCalledTimes(1);
+    expect(contextSet).toHaveBeenCalledWith(state.server_id, selectedChannelId, "new note", 4);
     expect(promptSet).not.toHaveBeenCalled();
     promptSet.mockRestore();
     contextSet.mockRestore();
@@ -2503,9 +2561,11 @@ describe("Channels Overrides", () => {
     remove.mockRestore();
   });
 
-  it("clears the Text override through llmId null and renders no other capability override", async () => {
+  it.each([
+    CHANNEL_ONE,
+    VOICE_CHANNEL,
+  ])("offers and clears only the Text model on channel %s", async (selectedChannelId) => {
     const state = makePersona({ llm: makeLlm(10, "openrouter", "server-default") });
-    const selectedChannelId = CHANNEL_ONE;
     const channelModel = makeLlm(20, "openrouter", "channel-model");
     const values: Partial<ConfigChannelsOverridesView> = {
       selectedChannelId,

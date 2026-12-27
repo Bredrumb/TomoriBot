@@ -1,6 +1,6 @@
 export default {
   reset: {
-    description: "サーバーまたは個人設定を既定値に戻します。",
+    description: "サーバー設定を既定値に戻します。",
     config: {
       description: "このサーバーの設定をデータベースの既定値に戻します。",
       confirm_title: "サーバー設定をリセット",
@@ -13,18 +13,6 @@ export default {
       no_server_data_description: "このサーバーの設定が見つかりませんでした。",
       success_title: "設定をリセットしました",
       success_description: "サーバー設定をデータベースの既定値に戻しました。",
-    },
-    personal: {
-      description: "個人設定を管理します。",
-      config: {
-        description: "個人設定をデータベースの既定値に戻します。",
-        confirm_title: "個人設定をリセット",
-        confirm_description:
-          "> 個人設定をデータベースの既定値に戻します。\n\n> 対象項目:\n> • プロフィール: ニックネーム、外見、性別、代名詞\n> • プライバシー: プライバシーレベル、サーバー間共有の同意\n> • 詳細設定: 応答モード、なりすまし、スポットライト\n> • モデル: 0項目（すべてのプロバイダー設定を保持）\n\n変更されない項目:\n> プロバイダー: {personal_providers}\n> メモリー: {personal_memories}\n> スケジュールタスク: {scheduled_task_remove}\n保存済みのプロバイダー設定、カスタムエンドポイント、その他の個人データはそのまま保持されます。",
-        confirm_button: "設定をリセット",
-        success_title: "個人設定をリセットしました",
-        success_description: "個人設定とチャンネルのスポットライトをデータベースの既定値に戻しました。",
-      },
     },
   },
 };

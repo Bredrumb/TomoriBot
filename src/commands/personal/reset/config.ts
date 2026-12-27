@@ -35,7 +35,7 @@ const defaultDependencies: ResetPersonalConfigDependencies = {
 };
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
-  subcommand.setName("config").setDescription(localizer("en-US", "commands.reset.personal.config.description"));
+  subcommand.setName("config").setDescription(localizer("en-US", "commands.personal.reset.config.description"));
 
 export async function execute(
   _client: Client,
@@ -46,8 +46,8 @@ export async function execute(
 ): Promise<void> {
   try {
     const confirmation = await deps.promptWithConfirmation(interaction, locale, {
-      embedTitleKey: "commands.reset.personal.config.confirm_title",
-      embedDescriptionKey: "commands.reset.personal.config.confirm_description",
+      embedTitleKey: "commands.personal.reset.config.confirm_title",
+      embedDescriptionKey: "commands.personal.reset.config.confirm_description",
       embedDescriptionVars: {
         personal_providers: commandRegistry.getCommandMention("personal", "providers", undefined, true),
         personal_memories: commandRegistry.getCommandMention("personal", "memories", undefined, true),
@@ -56,7 +56,7 @@ export async function execute(
       embedColor: ColorCode.ERROR,
       continueStyle: ButtonStyle.Danger,
       cancelStyle: ButtonStyle.Secondary,
-      continueLabelKey: "commands.reset.personal.config.confirm_button",
+      continueLabelKey: "commands.personal.reset.config.confirm_button",
       cancelLabelKey: "general.pagination.cancel",
       continueCustomId: `reset_personal_config_confirm_${interaction.id}`,
       cancelCustomId: `reset_personal_config_cancel_${interaction.id}`,
@@ -99,15 +99,15 @@ export async function execute(
     }
 
     await deps.replyInfoEmbed(interaction, locale, {
-      titleKey: "commands.reset.personal.config.success_title",
-      descriptionKey: "commands.reset.personal.config.success_description",
+      titleKey: "commands.personal.reset.config.success_title",
+      descriptionKey: "commands.personal.reset.config.success_description",
       color: ColorCode.SUCCESS,
       flags: MessageFlags.Ephemeral,
     });
   } catch (error) {
-    log.error("Error executing /reset personal config:", error, {
+    log.error("Error executing /personal reset config:", error, {
       errorType: "CommandExecutionError",
-      metadata: { commandName: "reset personal config" },
+      metadata: { commandName: "personal reset config" },
     });
 
     await deps.replyInfoEmbed(interaction, locale, {

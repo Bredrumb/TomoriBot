@@ -103,7 +103,7 @@ describe("voice turn privacy admission", () => {
           const firstPacketAt = performance.now() - 280;
           await session.onSegment?.({
             userId: USER_ID,
-            frames: encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 15)),
+            frames: await encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 15)),
             durationMs: 300,
             firstPacketAt,
             lastPacketAt: firstPacketAt + 280,

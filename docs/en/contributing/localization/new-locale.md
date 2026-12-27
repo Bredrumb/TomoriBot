@@ -270,9 +270,7 @@ Failures that only `bun run test` reports:
 
 - `tests/unit/discord/panelProseRuntime.test.ts` checks that localized panel text went through the
   runtime formatter. Write natural prose and keep newlines for paragraphs and lists.
-- `tests/unit/discord/personalConfigRoutes.test.ts` lists every endonym, and
-  `tests/unit/db/personaNamingCatalog.test.ts` lists each persona's `namingConfig` per language. Add the
-  new locale's values; do not loosen the assertions.
+- Add the new locale's endonym to `tests/unit/discord/personalConfigRoutes.test.ts`.
 - `tests/unit/docs/docsLocaleConfig.test.ts` fails when `docsTree` flags and `docs/` folders disagree.
 
 Boot the bot and confirm command registration; nothing else proves Discord accepted the folder

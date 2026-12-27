@@ -231,7 +231,7 @@ function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boo
   };
 }
 
-export function encodeVoiceClip(kind: ClipKind, pcm: Int16Array): Buffer[] {
+export async function encodeVoiceClip(kind: ClipKind, pcm: Int16Array): Promise<Buffer[]> {
   const audible = voicePcmAudibleRange(pcm);
   if (!audible || (audible.end - audible.start) * DISCORD_FRAME_MS > CLIP_KINDS[kind].maxMs) return [];
   const samplesPerFrame = VOICE_FRAME_BYTES / Int16Array.BYTES_PER_ELEMENT;
@@ -404,7 +404,7 @@ export class VoiceClipSet {
             continue;
           }
           if (!result.audioBuffer) continue;
-          const frames = encodeVoiceClip(line.kind, await decodeAudioToVoicePcm(result.audioBuffer, signal));
+          const frames = await encodeVoiceClip(line.kind, await decodeAudioToVoicePcm(result.audioBuffer, signal));
           if (!frames.length || signal.aborted) continue;
           const slot = line.toolName ?? line.kind;
           const languages = this.clips.get(slot) ?? new Map<ClipLanguage, PreparedClip[]>();

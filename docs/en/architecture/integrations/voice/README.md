@@ -434,10 +434,17 @@ cancels the nudge before its first audio packet. The local trigger supplies no u
 caption. A heard reply enters channel short-term memory and opens the group follow-up window
 to all human listeners.
 
-`voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
-fallback, and the selected persona's model selection. The cached persona configuration supplies
-the server's voice overrides and speaker window. Transcription and synthesis share one speaker
-policy read during route preparation. Dispatch checks permission to spend on the chosen route.
+`voiceTurnRouting.ts` follows the usual BYOK and fallback rules. In `default` and `minimal` calls,
+join checks and spoken turns resolve the text model against `voiceChannel.id`. The speaker's
+personal text model takes priority, followed by `voice_llm_id`, the persona override, the channel
+override and the server default. Greetings and spoken replies use the same channel ID to load the
+channel prompt and context note. In `mode:live`, Gemini uses `GEMINI_LIVE_MODEL` for speech and
+skips both channel instructions. `liveVoiceRoom.ts` calls `resolveVoiceTextRoute()` only for
+background memory extraction.
+
+The cached persona configuration supplies the server's voice overrides and speaker window.
+Transcription and synthesis share one speaker policy read during route preparation.
+Dispatch checks permission to spend on the chosen route.
 The runner checks the current speaker again before external work.
 Each greeting and spoken reply sets the request's thinking level to `none` after selecting
 the provider configuration. Fallback models use the same override. The provider adapter
@@ -581,6 +588,11 @@ streamed MP3 can reach the Discord player before the provider finishes a phrase.
 voices convert after each phrase arrives. FFmpeg normalizes the samples and the Opus encoder
 supplies complete 20 ms packets through a bounded queue. Playback waits through gaps between
 phrases and pads the last packet. The turn log records the first packet the player sends to Discord.
+
+Each microphone stream has its own Opus decoder. Each synthesized phrase gets a separate encoder.
+Gemini Live keeps both codecs for the life of the room. For streamed speech, the bot opens the
+encoder before starting FFmpeg. If playback fails, it cancels the provider stream and waits for
+FFmpeg to exit.
 
 Playback continues at speech onset and pauses after 600 ms of continuous overlap from one speaker.
 Playback resumes if the transcript contains only a sound, hesitation, or acknowledgement such as

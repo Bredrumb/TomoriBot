@@ -10,7 +10,6 @@ import { buildResponseDraftingBody, type DraftPicker } from "@/utils/discord/ui/
 import type { ResponseDraftingView } from "@/utils/discord/interactions/responseDraftingOperations";
 import {
   ButtonStyle,
-  ChannelType,
   ComponentType,
   AttachmentBuilder,
   inlineCode,
@@ -69,7 +68,7 @@ import {
   visibleConfigPages,
   type ConfigActor,
 } from "@/utils/discord/interactions/configPermissionPolicy";
-import { CHECKLIST_CHANNELS_PER_PAGE } from "@/utils/discord/channelChecklistManager";
+import { CHANNEL_OVERRIDE_CHANNEL_TYPES, CHECKLIST_CHANNELS_PER_PAGE } from "@/utils/discord/channelChecklistManager";
 import { DEFAULT_HUMANIZER_SETTINGS, type HumanizerSettings } from "@/constants/humanizer";
 import { formatHumanizerSummary } from "@/utils/discord/humanizerOptions";
 import type {
@@ -4006,13 +4005,7 @@ ${localizer(locale, "commands.config.panel.channels_overrides_description")}${tr
         type: ComponentType.ChannelSelect,
         customId: buildConfigRouteId({ action: "channels-overrides-select", locale }),
         placeholder: localizer(locale, "commands.config.panel.channels_overrides_select_placeholder"),
-        channelTypes: [
-          ChannelType.GuildText,
-          ChannelType.GuildAnnouncement,
-          ChannelType.PublicThread,
-          ChannelType.PrivateThread,
-          ChannelType.AnnouncementThread,
-        ],
+        channelTypes: [...CHANNEL_OVERRIDE_CHANNEL_TYPES],
         minValues: 1,
         maxValues: 1,
         defaultValues: selectedChannelId ? [{ id: selectedChannelId, type: SelectMenuDefaultValueType.Channel }] : [],

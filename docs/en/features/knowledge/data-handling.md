@@ -9,8 +9,11 @@ commands. For service terms and privacy details for the [public deployed bot](ht
 `/legal privacy-policy`.
 
 :::note
-This page covers in-Discord user controls. On self-hosted instances, full database backups
-and restores are host-side operations; see [Maintenance & Backups](/self-hosting/maintenance/).
+In a server, you need `Manage Server` to use `/export`, `/import` and `/reset`. In DMs, these
+commands apply to your DM setup. Anyone can use `/personal` to manage their own data.
+
+For full database backups and restores on a self-hosted instance, see
+[Maintenance & Backups](/self-hosting/maintenance/).
 :::
 
 ## What she stores
@@ -51,11 +54,13 @@ later. If TomoriBot can't DM you, the file is attached to a private reply instea
 the reply disappears.
 
 - `/export config` includes server settings and [skills](/features/chatting-personality/chatting-and-triggers/#server-skills).
-  API keys and credentials are excluded.
-- `/export personal config`: personal profile settings (privacy, appearance tags, naming).
+  The file excludes API keys and saved provider connections. To copy your connections, run
+  [`/copy providers`](/features/setup-administration/providers-and-models/#copy-providers-between-servers)
+  in the destination server.
+- `/personal export config` saves your profile settings, including privacy, appearance tags and naming.
 - `/export memories`: server memories and persona lorebooks, scoped to the main persona, one persona,
   or all personas, plus Serverwide lore. Channel limits are included.
-- `/export personal memories`: personal memories, scoped globally or per persona.
+- `/personal export memories` saves your global memories, one persona's memories of you or all of them.
 - **Export Lorebook** in the `/memories` lorebook panel: one book as SillyTavern world info. Channel
   limits and collection settings are left out.
 
@@ -98,10 +103,10 @@ settings you rely on before either command.
 
 Attach an exported file to restore it:
 
-- `/import config`: server configuration (requires Manage Server). Choose which sections to apply.
-- `/import personal config`: personal settings. Choose which detected sections to apply.
-- `/import memories`: server memories (requires Manage Server). Merge or replace, and map personas.
-- `/import personal memories`: personal memories. Merge or replace, and map personas.
+- Use `/import config` for server settings or `/personal import config` for your own settings.
+  Choose which sections to apply.
+- Use `/import memories` for server memories or `/personal import memories` for your own memories.
+  Match personas and choose whether to merge or replace their memories.
 - `/persona import`: restore a persona. Also imports SillyTavern PNG cards, JSON cards, and `.charx`
   archives (see [SillyTavern Support](/features/integrations/sillytavern-support/)).
 
@@ -135,7 +140,7 @@ These actions permanently remove or reset stored data:
     memories, and integrations.
   - **Clears**: channel overrides, auto-trigger rules, user blacklists, and channel whitelists.
   - Requires the Manage Server permission in servers; also available in DMs.
-- `/reset personal config`: restores personal profile settings and channel spotlights to defaults.
+- `/personal reset config` restores personal profile settings and channel spotlights to defaults.
   - **Preserves**: user identity, personal memories, saved provider API keys, custom endpoints,
     and scheduled tasks.
   - **Clears**: nickname overrides, appearance tags, pronouns, addressing style, and channel spotlights.

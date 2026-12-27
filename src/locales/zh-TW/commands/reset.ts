@@ -1,6 +1,6 @@
 export default {
   reset: {
-    description: "將伺服器或個人設定重設為預設值。",
+    description: "將伺服器設定重設為預設值。",
     config: {
       description: "將這個伺服器的設定重設為資料庫預設值。",
       confirm_title: "重設伺服器設定",
@@ -13,18 +13,6 @@ export default {
       no_server_data_description: "找不到這個伺服器的設定。",
       success_title: "設定已重設",
       success_description: "伺服器設定已重設為資料庫預設值。",
-    },
-    personal: {
-      description: "個人設定指令。",
-      config: {
-        description: "將你的個人設定重設為資料庫預設值。",
-        confirm_title: "重設個人設定",
-        confirm_description:
-          "> 這會把個人設定還原成資料庫預設值。\n\n**受影響的區段：**\n> • 個人檔案：暱稱、外觀、性別、代稱\n> • 隱私：隱私等級、跨伺服器選項\n> • 進階：回應模式、模擬他人、聚光燈\n> • 模型：0 項設定（所有供應商設定都會保留）\n\n**不會更動：**\n> 供應商：{personal_providers}\n> 記憶：{personal_memories}\n> 排程任務：{scheduled_task_remove}\n已儲存的供應商設定、自訂端點與其他個人資料都會完整保留。",
-        confirm_button: "重設設定",
-        success_title: "個人設定已重設",
-        success_description: "個人設定與頻道聚光燈已重設為資料庫預設值。",
-      },
     },
   },
 };

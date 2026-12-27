@@ -2135,6 +2135,10 @@ export async function promptWithRawModal(
       },
     };
 
+    if (options.intro)
+      rawModalPayload.data.components.unshift({ type: ComponentType.TextDisplay, content: options.intro });
+    if (options.footer)
+      rawModalPayload.data.components.push({ type: ComponentType.TextDisplay, content: options.footer });
     if (options.textDisplayKey) {
       rawModalPayload.data.components.push({
         type: ComponentType.TextDisplay,
@@ -2408,6 +2412,8 @@ export async function promptWithPaginatedModal(
       modalCustomId: `${options.modalCustomId}_${button.id}`,
       modalTitleKey: options.modalTitleKey,
       components: page.components,
+      intro: page.intro,
+      footer: page.footer,
     })
       .then((form) => {
         openForms--;
@@ -2425,6 +2431,7 @@ export async function promptWithPaginatedModal(
         }
         invalidSelection = page.components.some(
           (field) =>
+            !isModalCheckboxGroupField(field) &&
             isModalSelectField(field) &&
             field.required &&
             !field.options.some((option) => option.value === form.values?.[field.customId]),
