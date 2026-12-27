@@ -80,6 +80,35 @@ function providerEntry(id: string, name = "Google"): ProviderPanelEntry {
 describe("providers panel rendering", () => {
   useEnvSandbox(["API_KEY_INACTIVITY_DAYS"]);
 
+  it("offers verification only for an unverified guild credential and keeps normal management controls", () => {
+    const entry = { ...providerEntry("provider:google"), canVerifyOwnership: true };
+    for (const [manager, unverified, personal] of [
+      [true, true, false],
+      [true, false, false],
+      [false, true, false],
+      [true, true, true],
+    ] as const) {
+      const panel = buildProvidersPanelPayload({
+        locale: "en-US",
+        entries: [{ ...entry, canVerifyOwnership: unverified }],
+        initialEntryId: entry.id,
+        readStatus: "fresh",
+        page: { kind: "entry" },
+        canManageServer: manager,
+        routeNamespace: personal ? PERSONAL_PROVIDERS_ROUTE_NAMESPACE : undefined,
+        enabledActions: new Set(["edit", "remove"]),
+      });
+      const labels = collectComponents(panel)
+        .filter((component) => component.type === ComponentType.Button)
+        .map((button) => button.label);
+      expect(labels.includes(localizedCopy("en-US", "commands.providers.verify_ownership"))).toBe(
+        manager && unverified && !personal,
+      );
+      expect(labels).toContain(localizedCopy("en-US", "commands.providers.edit_provider"));
+      expect(labels).toContain(localizedCopy("en-US", "commands.providers.remove_provider"));
+    }
+  });
+
   it("explains a missing credential and the configured policy within panel limits across locales", () => {
     process.env.API_KEY_INACTIVITY_DAYS = "90";
     expectForEveryLocale((locale) => {

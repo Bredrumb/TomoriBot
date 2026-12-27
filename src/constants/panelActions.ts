@@ -65,6 +65,7 @@ export const PANEL_ACTIONS = [
   "providers.workspace.endpoint.add",
   "providers.workspace.endpoint.edit",
   "providers.workspace.model.save",
+  "providers.workspace.entry.verify",
   "providers.workspace.entry.remove",
 
   "providers.personal.provider.add",

@@ -54,7 +54,9 @@ later. If TomoriBot can't DM you, the file is attached to a private reply instea
 the reply disappears.
 
 - `/export config` includes server settings and [skills](/features/chatting-personality/chatting-and-triggers/#server-skills).
-  API keys and credentials are excluded.
+  The file excludes API keys and saved provider connections. To copy your connections, run
+  [`/copy providers`](/features/setup-administration/providers-and-models/#copy-providers-between-servers)
+  in the destination server.
 - `/personal export config` saves your profile settings, including privacy, appearance tags and naming.
 - `/export memories`: server memories and persona lorebooks, scoped to the main persona, one persona,
   or all personas, plus Serverwide lore. Channel limits are included.

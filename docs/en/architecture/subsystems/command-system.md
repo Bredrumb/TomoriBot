@@ -44,10 +44,10 @@ Root command files may export optional boundary flags:
 - `isCommandEnabled(context)`: evaluated before registration; returning `false` omits the command from the registration payload and execution map.
 
 Discord applies default permissions to a whole command. For directories, the loader sets
-`ManageGuild` on the roots in `MANAGER_ONLY_CATEGORIES`. This hides `/export`, `/import`, `/reset`,
+`ManageGuild` on the roots in `MANAGER_ONLY_CATEGORIES`. This hides `/copy`, `/export`, `/import`, `/reset`,
 `/learn` and `/conditioning` from members without `Manage Server` by default. Account operations
-live under `/personal` so members can still transfer and reset their own data. Of these five
-roots, only `/conditioning` appears in `GUILD_ONLY_CATEGORIES`. The other four work in DMs.
+live under `/personal` so members can still transfer and reset their own data. Both `/copy` and
+`/conditioning` also appear in `GUILD_ONLY_CATEGORIES`. The other four work in DMs.
 
 Server admins can override Discord's defaults. Handlers check permissions at execution time.
 For example, `/config` checks `ManageGuild` before loading guild configuration. Component routes
@@ -91,6 +91,15 @@ Trigger Access lives under `/config` > Behavior. Its list controls and modals us
 `moderation` routes as the original whitelist editor. They recheck Manage Server and repaint
 the Behavior page after each edit. The access summary and persona trigger page read the same
 channel, persona, and role lists.
+
+### Copying server providers
+
+`/copy providers` runs in the destination guild. Autocomplete offers managed sources. A typed ID
+goes through the same permission checks. The command checks the destination interaction and
+fetches the source membership again on submission and confirmation. A private review holds the
+selected IDs and revisions. The [ownership checks](/architecture/subsystems/security/#copying-server-credentials)
+run again inside the copy transaction. The verification button and its modal use the global
+`/providers` routes so permission checks also apply to previously opened panels.
 
 ### Personal settings
 
@@ -308,6 +317,7 @@ Persistence is described in
 - `config`
 - `context`
 - `contribute`
+- `copy`
 - `donate`
 - `export`
 - `expressions`

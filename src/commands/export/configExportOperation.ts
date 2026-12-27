@@ -94,15 +94,22 @@ export async function runConfigExport(
       }),
     });
 
+    const serverConfig = scope === "workspace" && !!interaction.guildId;
     await deliverTransferExport({
       userId: interaction.user.id,
       locale,
-      dmDescription: localizer(locale, "commands.data.export.dm_description", { type: typeLabel }),
+      dmDescription: localizer(
+        locale,
+        serverConfig ? "commands.data.export.server_config_dm" : "commands.data.export.dm_description",
+        { type: typeLabel },
+      ),
       attachment,
       operationLabel: "config",
       sendDirectMessage: (payload) => dependencies.deliverDirectMessage(interaction, payload),
-      receipts: transferExportReplyReceipts(typeLabel, (options) =>
-        dependencies.replyInfoEmbed(interaction, locale, options),
+      receipts: transferExportReplyReceipts(
+        typeLabel,
+        (options) => dependencies.replyInfoEmbed(interaction, locale, options),
+        serverConfig,
       ),
     });
   } catch (error) {

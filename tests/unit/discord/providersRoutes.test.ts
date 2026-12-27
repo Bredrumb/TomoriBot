@@ -1,4 +1,5 @@
 import type { ImageModelOption } from "@/utils/provider/usableImageModels";
+import * as ownership from "@/utils/db/repositories/ProviderOwnershipRepository";
 import * as userCache from "@/utils/cache/userCache";
 import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
 import { buildImageModelPicker } from "@/utils/discord/ui/imageModelPicker";
@@ -37,6 +38,7 @@ import {
   buildAddProviderModal,
   buildEditEndpointModal,
   buildEditProviderModal,
+  buildVerifyOwnershipModal,
   buildProviderModelModal,
   buildProviderModelModalFieldId,
   buildProvidersPanelPayload,
@@ -87,6 +89,14 @@ const WIRE_CONTRACT_V1: ReadonlyArray<readonly [string, ProvidersPanelRoute]> = 
       fp: "abcd1234",
       nonce: "nonce1234567",
     },
+  ],
+  [
+    "providers:v1:verify-open:en-US:provider:google",
+    { action: "verify-open", locale: "en-US", entryKind: "provider", entryKey: "google" },
+  ],
+  [
+    "providers:v1:verify-submit:en-US:provider:google:abcdefgh",
+    { action: "verify-submit", locale: "en-US", entryKind: "provider", entryKey: "google", nonce: "abcdefgh" },
   ],
   ["providers:v1:retry:en-US", { action: "retry", locale: "en-US" }],
   ["providers:v1:range-open:en-US", { action: "range-open", locale: "en-US" }],
@@ -345,6 +355,8 @@ describe("providers routes", () => {
       "remove-confirm",
       "remove-prompt",
       "retry",
+      "verify-open",
+      "verify-submit",
       "select",
     ].sort();
 
@@ -393,6 +405,8 @@ describe("providers routes", () => {
       "remove-confirm",
       "remove-prompt",
       "retry",
+      "verify-open",
+      "verify-submit",
       "select",
     ].sort();
 
@@ -429,10 +443,15 @@ describe("providers routes", () => {
         models,
       ).custom_id,
     );
+    const verification = buildVerifyOwnershipModal("en-US", scope.data.entries[0], "Garden Club", "nonce1234567");
+    customIds.push(verification.custom_id);
+    expect(validateRawModalLimits(verification).violations).toEqual([]);
+    expect(verification.components[1].component).not.toHaveProperty("value");
     const panelInputs: ProvidersPanelRenderInput[] = [
       {
         locale: "en-US",
-        entries: scope.data.entries,
+        entries: scope.data.entries.map((entry) => ({ ...entry, canVerifyOwnership: true })),
+        canManageServer: true,
         imageModels: models,
         initialEntryId: "provider:google",
         readStatus: "fresh",
@@ -858,6 +877,54 @@ describe("providers routes", () => {
 
     await route.execute({} as Client, interaction as never, parsed(customId));
     expect(calls).toEqual(["load", "show:juno:https://models.example.com/v1"]);
+  });
+
+  it("rechecks Manage Server before verifying an unowned key and keeps the entry private", async () => {
+    const customId = buildProvidersRouteId(PROVIDERS_ROUTE_NAMESPACE, {
+      action: "verify-submit",
+      locale: "en-US",
+      entryKind: "provider",
+      entryKey: "google",
+      nonce: "abcdefgh",
+    });
+    const input = "synthetic_unassigned_key";
+    const verify = spyOn(ownership, "verifyProviderOwnership").mockResolvedValue(true);
+    const route = createProvidersInteractionRoute({
+      resolveScope: async () => ({
+        ...scope,
+        data: {
+          ...scope.data,
+          entries: scope.data.entries.map((entry) => ({
+            ...entry,
+            canVerifyOwnership: verify.mock.calls.length === 0,
+          })),
+        },
+      }),
+      recordAction: () => {},
+    });
+    try {
+      for (const isManager of [false, true]) {
+        const interaction = createRouteInteraction({
+          customId,
+          kind: "modal",
+          isManager,
+          fields: { "api-key_abcdefgh": input },
+        });
+        await route.execute({} as Client, interaction as never, parsed(customId));
+        expect(JSON.stringify([interaction.edits, interaction.replies])).not.toContain(input);
+        if (!isManager) {
+          expect(verify).not.toHaveBeenCalled();
+          expect(interaction.replies).toHaveLength(1);
+        } else {
+          expect(verify).toHaveBeenCalledWith(interaction.guildId, interaction.user.id, "provider:google", input);
+          expect(JSON.stringify(interaction.edits)).toContain(
+            localizedCopy("en-US", "commands.providers.verified_title"),
+          );
+        }
+      }
+    } finally {
+      verify.mockRestore();
+    }
   });
 
   it("reauthorizes, writes, and reloads after Edit Provider submit", async () => {

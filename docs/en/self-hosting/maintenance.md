@@ -143,6 +143,21 @@ docker compose up -d
 `--bot-stopped` records your confirmation; it cannot detect another running instance or clear its
 credential cache.
 
+## Assign provider ownership
+
+If you host the bot and have access to its database, you can assign existing server credentials
+in bulk. The server and user must already be known to the bot. Replace the placeholders with their
+Discord IDs and review the counts first.
+
+```bash
+bun run assign-provider-owner --server <server-id> --user <user-id>
+```
+
+Add `--apply` to assign unowned provider keys, backup keys, optional keys and custom endpoints.
+To include credentials with an existing owner, preview with `--all` and then run with
+`--all --apply`. This changes who can copy those credentials with `/copy providers`. Personal
+credentials and host authentication are excluded.
+
 ## Inactive API key cleanup
 <!-- anchor: inactive-api-key-cleanup -->
 

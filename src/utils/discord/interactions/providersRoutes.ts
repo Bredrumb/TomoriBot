@@ -1,3 +1,6 @@
+import { sql } from "@/utils/db/client";
+import { loadProviderGroups, verifyProviderOwnership } from "@/utils/db/repositories/ProviderOwnershipRepository";
+import { log } from "@/utils/misc/logger";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { openImageModelPicker, saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
@@ -47,6 +50,7 @@ import {
   buildProviderModelModal,
   buildProviderModelModalFieldId,
   buildEditProviderModal,
+  buildVerifyOwnershipModal,
   buildEditProviderModalFieldId,
   providerAcceptsRotationKeys,
   buildEditEndpointModal,
@@ -201,7 +205,23 @@ async function defaultResolveScope(
   interaction: GlobalRoutableInteraction | ChatInputCommandInteraction,
   forceRefresh = false,
 ): Promise<LoadedProviderPanelScope | null> {
-  return providerPanelOperations.loadServerProviderPanelScope(interaction.guildId ?? interaction.user.id, forceRefresh);
+  const scope = await providerPanelOperations.loadServerProviderPanelScope(
+    interaction.guildId ?? interaction.user.id,
+    forceRefresh,
+  );
+  if (interaction.guildId && scope?.state && scope.data.readStatus === "fresh") {
+    const groups = await loadProviderGroups(sql, scope.state.server_id);
+    for (const entry of scope.data.entries) {
+      const group = groups.find((g) => g.id === entry.id);
+      if (group)
+        entry.canVerifyOwnership =
+          group.kind === "endpoint"
+            ? group.keys.length === group.keys[0].connection_count &&
+              group.keys.every((k) => k.owner_id === null && k.has_key && k.requires_auth)
+            : [...group.keys, ...group.backups].some((k) => k.owner_id === null && k.has_key);
+    }
+  }
+  return scope;
 }
 
 async function defaultResolvePersonalScope(
@@ -465,6 +485,7 @@ function endpointEditReceipt(
     "not-found": "commands.providers.model_not_found",
     "write-failed": "commands.providers.write_failed",
     "handoff-unsupported": "commands.providers.endpoint_behavior_unsupported",
+    "token-required": "commands.providers.endpoint_token_required",
   };
   return {
     tone: "error",
@@ -737,6 +758,7 @@ export function createProvidersInteractionRoute(
           route.action === "endpoint-submit" ||
           route.action === "image-models-submit" ||
           route.action === "model-submit" ||
+          route.action === "verify-submit" ||
           route.action === "edit-provider-submit" ||
           route.action === "edit-endpoint-submit") &&
         !interaction.isModalSubmit()
@@ -750,11 +772,41 @@ export function createProvidersInteractionRoute(
         route.action !== "endpoint-submit" &&
         route.action !== "image-models-submit" &&
         route.action !== "model-submit" &&
+        route.action !== "verify-submit" &&
         route.action !== "edit-provider-submit" &&
         route.action !== "edit-endpoint-submit" &&
         !interaction.isButton()
       ) {
         throw new Error(`Providers ${route.action} route requires a button interaction`);
+      }
+
+      if (route.action === "verify-open" || route.action === "verify-submit") {
+        if (
+          configuration.namespace !== PROVIDERS_ROUTE_NAMESPACE ||
+          !interaction.guildId ||
+          !configuration.authorize(interaction)
+        ) {
+          await replyPanelReceipt(interaction, {
+            tone: "error",
+            heading: localizer(route.locale, "general.errors.permission_denied_title"),
+            detail: localizer(route.locale, "general.errors.permission_denied_description"),
+          });
+          return;
+        }
+        if (route.action === "verify-open") {
+          const scope = await loadForPanelModal(interaction, () => dependencies.resolveScope(interaction, false));
+          const entry = scope?.data.entries.find((e) => e.id === removalEntryId(route));
+          if (!entry?.canVerifyOwnership || scope?.data.readStatus !== "fresh") {
+            await replyPanelReceipt(interaction, changedReceipt(route.locale));
+            return;
+          }
+          const nonce = dependencies.createNonce();
+          await showRoutedRawModal(
+            interaction as ButtonInteraction,
+            buildVerifyOwnershipModal(route.locale, entry, interaction.guild?.name ?? interaction.guildId, nonce),
+          );
+          return;
+        }
       }
 
       if (route.action === "select") {
@@ -1018,6 +1070,7 @@ export function createProvidersInteractionRoute(
             route.action === "retry" ||
               route.action === "image-models-submit" ||
               route.action === "model-submit" ||
+              route.action === "verify-submit" ||
               route.action === "edit-provider-submit" ||
               route.action === "edit-endpoint-submit" ||
               route.action === "remove-confirm",
@@ -1031,6 +1084,7 @@ export function createProvidersInteractionRoute(
           route.action === "endpoint-submit" ||
           route.action === "image-models-submit" ||
           route.action === "model-submit" ||
+          route.action === "verify-submit" ||
           route.action === "edit-provider-submit" ||
           route.action === "edit-endpoint-submit" ||
           route.action === "remove-confirm") &&
@@ -1046,6 +1100,57 @@ export function createProvidersInteractionRoute(
           0,
           readUnavailableReceipt(route.locale),
         );
+        return;
+      }
+
+      if (route.action === "verify-submit") {
+        const entryId = removalEntryId(route);
+        const entry = scope.data.entries.find((e) => e.id === entryId);
+        if (!interaction.guildId || !entry?.canVerifyOwnership) {
+          await repaint(
+            interaction,
+            route.locale,
+            scope,
+            { kind: "entry", entryId },
+            undefined,
+            changedReceipt(route.locale),
+          );
+          return;
+        }
+        const input = (interaction as ModalSubmitInteraction).fields.getTextInputValue(
+          buildEditProviderModalFieldId("api-key", route.nonce),
+        );
+        const server = interaction.guildId;
+        const action = await performPanelAction(
+          () =>
+            verifyProviderOwnership(server, interaction.user.id, entryId, input).catch(() => {
+              log.warn("Provider ownership verification failed", { metadata: { server } });
+              return null;
+            }),
+          () => dependencies.resolveScope(interaction, true),
+        );
+        if (action.result && scope.state)
+          dependencies.recordAction({
+            action: "providers.workspace.entry.verify",
+            serverId: scope.state.server_id,
+            userDiscId: interaction.user.id,
+          });
+        const next = action.state ?? unavailableScope(scope);
+        await repaint(interaction, route.locale, next, { kind: "entry", entryId }, rangeForEntry(next, entryId), {
+          tone: action.result ? "success" : "error",
+          heading: localizer(
+            route.locale,
+            action.result ? "commands.providers.verified_title" : "commands.providers.verify_failed",
+          ),
+          detail: action.result
+            ? localizer(route.locale, "commands.providers.verified_detail", {
+                server: escapeDiscordMarkdown(interaction.guild?.name ?? server),
+              })
+            : localizer(
+                route.locale,
+                action.result === null ? "commands.providers.write_failed" : "commands.providers.verify_failed_detail",
+              ),
+        });
         return;
       }
 
@@ -1183,6 +1288,7 @@ export function createProvidersInteractionRoute(
         const action = await performPanelAction(
           () =>
             dependencies.operations.addCustomEndpointConnection({
+              actorDiscId: interaction.user.id,
               serverDiscId: interaction.guildId ?? interaction.user.id,
               ...scope,
               label: field("label"),
@@ -1274,6 +1380,7 @@ export function createProvidersInteractionRoute(
         const action = await performPanelAction(
           () =>
             dependencies.operations.editServerEndpoint({
+              actorDiscId: interaction.user.id,
               serverDiscId: interaction.guildId ?? interaction.user.id,
               ...scope,
               entryId,

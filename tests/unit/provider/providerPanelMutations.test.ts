@@ -83,6 +83,41 @@ function dependencies(calls: string[]): AddServerProviderDependencies {
 beforeAll(initializeLocalizer);
 
 describe("provider panel mutations", () => {
+  it("requires a fresh token before changing the URL of an authenticated server connection", async () => {
+    const read = spyOn(llmProviderRepo, "loadCustomEndpointConnectionsForServerResult").mockResolvedValue({
+      status: "fresh",
+      endpoints: [],
+      connections: [
+        {
+          connection_id: 73,
+          label: "willow",
+          capability: "text",
+          api_style: "openai-compatible",
+          endpoint_url: "https://models.example.com/v1",
+          requires_auth: true,
+          server_id: 7,
+          user_id: null,
+        },
+      ],
+    });
+    const write = spyOn(llmProviderRepo, "updateServerCustomEndpointConnectionGroup");
+    try {
+      expect(
+        await providerPanelOperations.editServerEndpoint({
+          state: state(),
+          serverDiscId: "guild",
+          entryId: "endpoint:73",
+          label: "willow",
+          endpointUrl: "https://new.example.com/v1",
+          authToken: "",
+        }),
+      ).toEqual({ status: "token-required" });
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
   it("validates, saves, and auto-activates a curated provider", async () => {
     const calls: string[] = [];
     const result = await addServerProvider(

@@ -1,5 +1,19 @@
 import { pathToFileURL } from "node:url";
-import { beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
+import type {
+  AutocompleteInteraction,
+  Client,
+  ChatInputCommandInteraction,
+  ModalSubmitInteraction,
+  EmbedBuilder,
+} from "discord.js";
+import { autocomplete, execute as copyProviders } from "@/commands/copy/providers";
+import * as copies from "@/utils/db/repositories/ProviderCopyRepository";
+import * as modals from "@/utils/discord/ui/modals";
+import { createUserRow } from "../../helpers/fixtures";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
+import { localizedCopy } from "../../helpers/localeCases";
 import { PermissionsBitField } from "discord.js";
 import { ROOT_COMMAND_EXECUTION_KEY, loadCommandData } from "@/utils/discord/commandLoader";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -54,6 +68,17 @@ describe("/providers registration", () => {
     expect(providersModule.managerOnly).toBe(true);
   }, 30000);
 
+  it("hides /copy providers outside managed guilds and requires the source server", async () => {
+    const { registrationData } = await loadCommandData();
+    const copy = findRegistration(registrationData, "copy");
+    expect(copy?.contexts).toEqual([0]);
+    expect(copy?.default_member_permissions).toBe(String(PermissionsBitField.Flags.ManageGuild));
+    expect(copy?.options?.[0]).toMatchObject({
+      name: "providers",
+      options: [{ name: "from", type: 3, required: true, autocomplete: true }],
+    });
+  }, 30000);
+
   it("keeps the personal root free of a Manage Guild default", async () => {
     const { registrationData } = await loadCommandData();
     const personal = findRegistration(registrationData, "personal");
@@ -92,4 +117,160 @@ describe("/providers registration", () => {
       expect(hasCommandPath(personal, ...path)).toBe(false);
     }
   }, 30000);
+});
+
+describe("/copy providers review", () => {
+  it("suggests managed source guilds and checks typed IDs before including them", async () => {
+    const target = "100000000000000001";
+    const source = "100000000000000002";
+    const other = "100000000000000003";
+    const { interaction } = makeFakeInteraction({ guildId: target, memberPermissions: { has: () => true } });
+    const managed = { id: source, name: "Garden Club", ownerId: interaction.user.id };
+    const member = {
+      id: other,
+      name: "Reading Club",
+      members: { cache: new Map(), fetch: async () => ({ permissions: { has: () => false } }) },
+    };
+    const client = {
+      guilds: {
+        cache: new Map<string, unknown>([
+          [source, managed],
+          [target, { ...managed, id: target }],
+          [other, member],
+        ]),
+        fetch: async () => member,
+      },
+    } as unknown as Client;
+    const ids = spyOn(copies, "providerSourceIds").mockResolvedValue([]);
+    const options = async (query: string) => {
+      let results: { value: string }[] = [];
+      await autocomplete(client, {
+        ...interaction,
+        options: { getFocused: () => query },
+        respond: async (items: { value: string }[]) => {
+          results = items;
+        },
+      } as unknown as AutocompleteInteraction);
+      return results.map((r) => r.value);
+    };
+    try {
+      expect(await options("club")).toEqual([source]);
+      expect(await options(other)).toEqual([]);
+      interaction.memberPermissions = null;
+      expect(await options("club")).toEqual([]);
+    } finally {
+      ids.mockRestore();
+    }
+  });
+  for (const outcome of ["confirm", "cancel", "lost-source", "lost-target", "no-manager", "empty"] as const) {
+    it(`checks permissions and writes only a confirmed selection (${outcome})`, async () => {
+      const from = "100000000000000001";
+      const to = "100000000000000002";
+      const { interaction, calls } = makeFakeInteraction({
+        guildId: to,
+        guild: { name: "Book Club" },
+        memberPermissions: { has: () => outcome !== "no-manager" },
+      });
+      interaction.options.getString = () => from;
+      const owner = createUserRow({ user_disc_id: interaction.user.id });
+      let reads = 0;
+      const client = {
+        guilds: {
+          fetch: async () => {
+            reads++;
+            return {
+              name: "Garden Club",
+              members: { fetch: async () => ({ permissions: { has: () => outcome !== "lost-source" || reads < 3 } }) },
+            };
+          },
+        },
+      } as unknown as Client;
+      const item: copies.CopyCandidate = {
+        id: "provider:openrouter",
+        name: "openrouter",
+        kind: "provider",
+        reason: null,
+        models: 12,
+        backups: 1,
+        otherBackups: 1,
+        unverifiedBackups: 0,
+        requiresAuth: false,
+        revision: "revision",
+      };
+      const many: copies.CopyCandidate[] = Array.from({ length: 10 }, (_, i) => ({
+        ...item,
+        id: `endpoint:${i + 1}`,
+        kind: "endpoint",
+        name: `willow${i + 1}`,
+        backups: 0,
+        otherBackups: 0,
+      }));
+      const read = spyOn(copies, "previewProviderCopy").mockResolvedValue([
+        item,
+        ...(outcome === "empty" ? many : []),
+        { ...item, id: "provider:deepseek", name: "deepseek", reason: "unverified" },
+      ]);
+      const apply = spyOn(copies, "applyProviderCopy").mockResolvedValue(true);
+      const button = createRouteInteraction({
+        customId: outcome === "cancel" ? "cancel_review" : "copy_review",
+        guildId: to,
+        isManager: outcome !== "lost-target",
+      });
+      const modal = createRouteInteraction({
+        kind: "modal",
+        guildId: to,
+        overrides: { id: "review" },
+        onEditReply: async () => ({ awaitMessageComponent: async () => (outcome === "empty" ? null : button) }),
+      });
+      const prompt = spyOn(modals, "promptWithPaginatedModal").mockResolvedValue({
+        outcome: "submit",
+        interaction: modal as unknown as ModalSubmitInteraction,
+        multiValues: outcome === "empty" ? { connections_0: [], connections_10: [] } : { connections_0: [item.id] },
+      });
+      try {
+        await copyProviders(client, interaction as unknown as ChatInputCommandInteraction, owner, "en-US");
+        if (outcome === "no-manager") {
+          expect(reads).toBe(0);
+          expect(prompt).not.toHaveBeenCalled();
+          expect(calls[0].method).toBe("reply");
+        } else {
+          const form = prompt.mock.calls[0][2];
+          if ("pages" in form) throw new Error("Unexpected pagination");
+          if (outcome === "empty") {
+            expect(form.components).toMatchObject([
+              { kind: "checkboxGroup", minValues: 0 },
+              { kind: "checkboxGroup", minValues: 0 },
+            ]);
+            const response = modal.edits[0] as {
+              components: { toJSON: () => { components: { custom_id?: string }[] } }[];
+            };
+            expect(response.components[0].toJSON().components.map((b) => b.custom_id)).toEqual(["edit_review"]);
+          } else {
+            expect(form.components).toMatchObject([
+              { kind: "checkboxGroup", options: [{ value: item.id, default: false }] },
+            ]);
+          }
+          expect(form.footer).toContain(
+            localizedCopy("en-US", "commands.copy.providers.unverified", { source: "Garden Club" }),
+          );
+          expect(form.footer).toContain("\n- DeepSeek");
+          const review = (modal.edits[0] as { embeds: EmbedBuilder[] }).embeds[0].data;
+          if (outcome === "empty")
+            expect(review.description).toBe(localizedCopy("en-US", "commands.copy.providers.choose_one"));
+          else expect(review.description).toContain("> - **OpenRouter**\n> -# ");
+          expect(review.description).not.toContain("DeepSeek");
+        }
+        if (outcome === "confirm") {
+          expect(apply).toHaveBeenCalledWith(from, to, interaction.user.id, [item]);
+          expect((button.edits[0] as { embeds: EmbedBuilder[] }).embeds[0].data.description).toContain(
+            "> - OpenRouter",
+          );
+        } else expect(apply).not.toHaveBeenCalled();
+      } finally {
+        prompt.mockRestore();
+        apply.mockRestore();
+        read.mockRestore();
+      }
+    });
+  }
 });

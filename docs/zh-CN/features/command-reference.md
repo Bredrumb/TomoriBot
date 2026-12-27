@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**47**。可执行的斜杠指令：**99**。
+顶层指令组：**48**。可执行的斜杠指令：**100**。
 
 ## `/booru`
 
@@ -69,6 +69,14 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | 指令 | 摘要 |
 |---|---|
 | `/contribute github` | 获取 GitHub 仓库链接，了解如何为 TomoriBot 做贡献。 |
+
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| 指令 | 摘要 |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
 
 ## `/donate`
 

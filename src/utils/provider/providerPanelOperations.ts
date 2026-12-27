@@ -195,7 +195,7 @@ export type AddServerProviderInput = ProviderPanelOwner & {
 export interface AddServerProviderDependencies {
   validateElevenLabs(key: string): ReturnType<typeof validateElevenLabsApiKey>;
   validateBrave(key: string): Promise<boolean>;
-  storeOptionalKey(serverId: number, serviceName: string, apiKey: string): Promise<boolean>;
+  storeOptionalKey(serverId: number, serviceName: string, apiKey: string, actorDiscId: string): Promise<boolean>;
   getProvider(name: string): ReturnType<typeof ProviderFactory.getProviderByName>;
   encrypt(key: string): ReturnType<typeof encryptApiKey>;
   buildSavedConfig(
@@ -217,6 +217,7 @@ export type AddCustomEndpointConnectionResult =
     };
 
 export type AddCustomEndpointConnectionInput = ProviderPanelOwner & {
+  actorDiscId?: string;
   serverDiscId: string;
   label: string;
   endpointUrl: string;
@@ -313,9 +314,10 @@ export type EditEndpointResult =
   | { status: "success"; entryId: string; label: string }
   | { status: "unchanged"; entryId: string }
   | { status: "unreachable"; reason: string; credentialsWithheld: boolean }
-  | { status: "invalid-label" | "not-found" | "write-failed" | "handoff-unsupported" };
+  | { status: "invalid-label" | "not-found" | "write-failed" | "handoff-unsupported" | "token-required" };
 
 type EditEndpointInput = ProviderPanelOwner & {
+  actorDiscId?: string;
   serverDiscId: string;
   entryId: string;
   label: string;
@@ -358,7 +360,8 @@ const defaultAddDependencies: AddServerProviderDependencies = {
   encrypt: (key) => encryptApiKey(key),
   buildSavedConfig: (params) => buildSavedProviderConfigFromExistingOrDefaults(params),
   loadSavedConfig: (serverId, provider) => llmProviderRepo.loadSavedProviderConfig(serverId, provider),
-  upsertSavedConfig: (serverId, config) => llmProviderRepo.upsertSavedProviderConfig(serverId, config),
+  upsertSavedConfig: (serverId, config, options) =>
+    llmProviderRepo.upsertSavedProviderConfig(serverId, config, options),
   activateText: activateServerTextModelFromSavedConfig,
   activateSpeechDefaults: activateProviderSpeechDefaults,
   activateTranscriptionDefault: activateProviderTranscriptionDefault,
@@ -381,7 +384,8 @@ const defaultAddEndpointDependencies: AddCustomEndpointConnectionDependencies = 
   },
   encrypt: (key) => encryptApiKey(key),
   buildSavedConfig: (params) => buildSavedProviderConfigFromExistingOrDefaults(params),
-  upsertSavedConfig: (serverId, config) => llmProviderRepo.upsertSavedProviderConfig(serverId, config),
+  upsertSavedConfig: (serverId, config, options) =>
+    llmProviderRepo.upsertSavedProviderConfig(serverId, config, options),
   refresh: (discordId) => invalidateTomoriStateCache(discordId),
 };
 
@@ -1105,7 +1109,8 @@ async function addElevenLabsProvider(
     baseConfig: input.state?.config,
     existingConfig,
   });
-  if (!(await dependencies.upsertSavedConfig(serverId, savedConfig))) return { status: "write-failed" };
+  if (!(await dependencies.upsertSavedConfig(serverId, savedConfig, { actorDiscId: input.actorDiscId })))
+    return { status: "write-failed" };
   const scope = { kind: "server" as const, ownerId: serverId };
   // Replacing a live key keeps the owner's Clone choice, so only a missing or expired key takes the default.
   if (
@@ -1156,7 +1161,7 @@ async function addBraveProvider(
   dependencies: AddServerProviderDependencies,
 ): Promise<AddServerProviderResult> {
   if (!(await dependencies.validateBrave(input.apiKey))) return { status: "validation-failed" };
-  if (!(await dependencies.storeOptionalKey(input.state.server_id, "brave-search", input.apiKey))) {
+  if (!(await dependencies.storeOptionalKey(input.state.server_id, "brave-search", input.apiKey, input.actorDiscId))) {
     return { status: "write-failed" };
   }
   await dependencies.refresh(input.serverDiscId);
@@ -1200,7 +1205,7 @@ async function addCuratedProvider(
     input.apiKey,
   );
   if (accessError) return { status: "novelai-unavailable", descriptionKey: accessError };
-  if (!(await dependencies.upsertSavedConfig(input.state.server_id, savedConfig))) {
+  if (!(await dependencies.upsertSavedConfig(input.state.server_id, savedConfig, { actorDiscId: input.actorDiscId }))) {
     return { status: "write-failed" };
   }
 
@@ -1371,7 +1376,9 @@ export async function addCustomEndpointConnection(
           });
       const upserted = personal
         ? await llmProviderRepo.upsertUserSavedProviderConfig(ownerId, savedConfig as UserSavedProviderConfigUpsert)
-        : await dependencies.upsertSavedConfig(input.state.server_id, savedConfig as SavedProviderConfigUpsert);
+        : await dependencies.upsertSavedConfig(input.state.server_id, savedConfig as SavedProviderConfigUpsert, {
+            actorDiscId: input.actorDiscId,
+          });
       if (!upserted) throw new Error("Custom endpoint credential snapshot could not be saved");
     }
   } catch (error) {
@@ -2050,7 +2057,8 @@ async function editServerProvider(input: EditProviderInput): Promise<EditProvide
     if (!apiKey) return { status: "unchanged", entryId: "brave" };
     if (apiKey.length < 10) return { status: "invalid-key" };
     if (!(await defaultAddDependencies.validateBrave(apiKey))) return { status: "validation-failed" };
-    if (!(await storeOptApiKey(input.state.server_id, "brave-search", apiKey))) return { status: "write-failed" };
+    if (!(await storeOptApiKey(input.state.server_id, "brave-search", apiKey, input.actorDiscId)))
+      return { status: "write-failed" };
     invalidateTomoriStateCache(input.serverDiscId);
     return { status: "success", entryId: "brave", changed: ["api-key"] };
   }
@@ -2082,6 +2090,7 @@ async function editServerProvider(input: EditProviderInput): Promise<EditProvide
     const encryption = await encryptApiKey(apiKey);
     const nextConfig = { ...existing, api_key: encryption.encrypted, key_version: encryption.version };
     const updated = await llmProviderRepo.upsertSavedProviderConfig(input.state.server_id, nextConfig, {
+      actorDiscId: input.actorDiscId,
       serverDiscId: input.serverDiscId,
     });
     if (!updated) return { status: "write-failed" };
@@ -2098,7 +2107,8 @@ async function editServerProvider(input: EditProviderInput): Promise<EditProvide
     changed.push("api-key");
   }
   if (rotationKey) {
-    if (!(await addRotationKey(input.state.server_id, provider, rotationKey))) return { status: "write-failed" };
+    if (!(await addRotationKey(input.state.server_id, provider, rotationKey, input.actorDiscId)))
+      return { status: "write-failed" };
     invalidateTomoriStateCache(input.serverDiscId);
     changed.push("rotation-key");
   }
@@ -2129,6 +2139,8 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
   const endpointUrl = normalizeCustomEndpointUrlForStorage(representative.api_style, input.endpointUrl);
   const authToken = input.authToken.trim();
   const changesUrl = endpointUrl && group.some((connection) => connection.endpoint_url !== endpointUrl);
+  if (changesUrl && !authToken && group.some((connection) => connection.requires_auth))
+    return { status: "token-required" };
   const changesLabel = nextLabel !== representative.label;
   const textConnections = group.filter((connection) => connection.capability === "text");
   const handoffEnabled = textConnections.some((connection) => connection.behavior?.vram_handoff);
@@ -2211,7 +2223,11 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
   };
   const updated = personal
     ? await llmProviderRepo.updateUserCustomEndpointConnectionGroup({ userId: ownerId, ...update })
-    : await llmProviderRepo.updateServerCustomEndpointConnectionGroup({ serverId: input.state.server_id, ...update });
+    : await llmProviderRepo.updateServerCustomEndpointConnectionGroup({
+        serverId: input.state.server_id,
+        actorDiscId: input.actorDiscId,
+        ...update,
+      });
   if (!updated) return { status: "write-failed" };
   if (!personal) invalidateTomoriStateCache(input.serverDiscId);
   return { status: "success", entryId: input.entryId, label: nextLabel };

@@ -19,6 +19,7 @@ import troubleshoot from "./commands/troubleshoot";
 import contribute from "./commands/contribute";
 import donate from "./commands/donate";
 import nsfw from "./commands/nsfw";
+import copy from "./commands/copy";
 import config from "./commands/config";
 import optionalKey from "./commands/optional-key";
 import server from "./commands/server";
@@ -91,6 +92,7 @@ export default {
     ...contribute,
     ...donate,
     ...nsfw,
+    ...copy,
     ...config,
     ...optionalKey,
     ...server,

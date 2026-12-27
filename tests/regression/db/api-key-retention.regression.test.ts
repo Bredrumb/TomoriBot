@@ -186,21 +186,23 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("stored API key retention", () => {
     const [pointer] = await testSql`INSERT INTO api_key_rotation (server_id, provider, is_main_key_pointer)
       VALUES (${fixture.serverId}, 'google', true) RETURNING rotation_key_id`;
     const [member] = await testSql`INSERT INTO api_key_rotation (server_id, provider, api_key, key_version,
-      credential_created_at, credential_last_attempt_at)
-      VALUES (${fixture.serverId}, 'google', ${replacement}, 1, clock_timestamp() - INTERVAL '100 days', clock_timestamp())
+      credential_created_at, credential_last_attempt_at,credential_owner_user_id)
+      VALUES (${fixture.serverId}, 'google', ${replacement}, 1, clock_timestamp() - INTERVAL '100 days', clock_timestamp(),${fixture.userId})
       RETURNING rotation_key_id, credential_created_at, credential_last_attempt_at`;
     await clearInactiveApiKeys(90, testSql);
     const [primary] =
       await testSql`SELECT * FROM saved_provider_configs WHERE saved_config_id = ${saved.saved_config_id}`;
     expect(primary.api_key.equals(replacement)).toBe(true);
+    expect(primary.credential_owner_user_id).toBe(fixture.userId);
     expect(primary.key_version).toBe(1);
     expect(primary.credential_revision).toBe(saved.credential_revision + 1);
     expect(primary.credential_created_at.getTime()).toBe(member.credential_created_at.getTime());
     expect(primary.credential_last_attempt_at.getTime()).toBe(member.credential_last_attempt_at.getTime());
     const [promoted] =
-      await testSql`SELECT api_key, is_main_key_pointer FROM api_key_rotation WHERE rotation_key_id = ${member.rotation_key_id}`;
+      await testSql`SELECT api_key, is_main_key_pointer,credential_owner_user_id FROM api_key_rotation WHERE rotation_key_id = ${member.rotation_key_id}`;
     expect(promoted.is_main_key_pointer).toBe(true);
     expect(promoted.api_key).toBeNull();
+    expect(promoted.credential_owner_user_id).toBeNull();
     expect(
       await testSql`SELECT 1 FROM api_key_rotation WHERE rotation_key_id = ${pointer.rotation_key_id}`,
     ).toHaveLength(0);

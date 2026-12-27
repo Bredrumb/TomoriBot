@@ -50,7 +50,7 @@ const PERSONAL_CONFIG_EXPORT = personalConfigExportSchema.parse({
 const USER_DATA = { user_id: 1, user_disc_id: ACTOR_ID, language_pref: LOCALE } as unknown as UserRow;
 
 interface DeliveredMessage {
-  embeds: Array<{ data: { title?: string } }>;
+  embeds: Array<{ data: { title?: string; description?: string } }>;
   files: Array<{ name: string; attachment: Buffer }>;
 }
 
@@ -161,6 +161,11 @@ describe("config export operation", () => {
     expect(calls.workspaceReads).toEqual([GUILD_ID]);
     expect(calls.personalReads).toEqual([]);
     expect(calls.deliveries).toHaveLength(1);
+    expect(calls.deliveries[0].embeds[0].data.description).toBe(
+      localizer(LOCALE, "commands.data.export.server_config_dm", {
+        type: localizer(LOCALE, "commands.data.export.type_choice_server_config"),
+      }),
+    );
     const deliveredFiles = calls.deliveries[0]?.files ?? [];
     expect(deliveredFiles).toHaveLength(1);
     expect(deliveredFiles[0]?.name).toMatch(/^tomori-config-server-juno_lounge-\d{8}T\d{6}Z\.json$/);
@@ -169,7 +174,7 @@ describe("config export operation", () => {
     expect(JSON.parse(deliveredFiles[0]?.attachment.toString("utf8") ?? "{}")).toEqual(WORKSPACE_CONFIG_EXPORT);
     expect(calls.replies[0]).toMatchObject({
       titleKey: "commands.data.export.success_title",
-      descriptionKey: "commands.data.export.success_description",
+      descriptionKey: "commands.data.export.server_config_success",
       descriptionVars: { type: localizer(LOCALE, "commands.data.export.type_choice_server_config") },
     });
   });
@@ -296,7 +301,7 @@ describe("config export operation", () => {
     expect(calls.replies).toHaveLength(1);
     expect(calls.replies[0]).toMatchObject({
       titleKey: "commands.data.export.dm_failed_title",
-      descriptionKey: "commands.data.export.dm_failed_attached_description",
+      descriptionKey: "commands.data.export.server_config_attached",
     });
     expect(calls.replies[0]?.files?.map((file) => file.name)).toEqual(
       calls.deliveries[0]?.files.map((file) => file.name),

@@ -84,6 +84,7 @@ type DirectoryItem = {
 };
 
 const GUILD_ONLY_CATEGORIES: string[] = [
+  "copy",
   "server",
   "conditioning",
   "stats",
@@ -97,6 +98,7 @@ const GUILD_ONLY_CATEGORIES: string[] = [
 ];
 const MANAGER_ONLY_CATEGORIES = [
   "conditioning",
+  "copy",
   "export",
   "expressions",
   "import",

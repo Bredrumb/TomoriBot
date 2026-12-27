@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
+Các nhóm lệnh cấp cao nhất: **48**. Các lệnh slash có thể thực thi: **100**.
 
 ## `/booru`
 
@@ -69,6 +69,14 @@ Tìm mã nguồn và các cách giúp xây dựng TomoriBot.
 | Lệnh | Tóm tắt |
 |---|---|
 | `/contribute github` | Nhận liên kết kho lưu trữ GitHub và tìm hiểu cách đóng góp cho TomoriBot. |
+
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
 
 ## `/donate`
 

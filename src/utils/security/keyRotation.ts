@@ -233,7 +233,12 @@ export async function recordKeyError(
   }
 }
 
-export async function addRotationKey(serverId: number, provider: string, apiKey: string): Promise<boolean> {
+export async function addRotationKey(
+  serverId: number,
+  provider: string,
+  apiKey: string,
+  actorDiscId?: string,
+): Promise<boolean> {
   const normalizedProvider = provider.toLowerCase();
 
   try {
@@ -265,8 +270,8 @@ export async function addRotationKey(serverId: number, provider: string, apiKey:
     const { encrypted, version } = await encryptApiKey(apiKey);
 
     const keyResult = await sql`
-      INSERT INTO api_key_rotation (server_id, provider, api_key, key_version, is_main_key_pointer, is_enabled)
-      VALUES (${serverId}, ${normalizedProvider}, ${encrypted}, ${version}, false, true)
+      INSERT INTO api_key_rotation (server_id, provider, api_key, key_version, is_main_key_pointer, is_enabled, credential_owner_user_id)
+      VALUES (${serverId}, ${normalizedProvider}, ${encrypted}, ${version}, false, true, (SELECT user_id FROM users WHERE user_disc_id = ${actorDiscId ?? null}))
       RETURNING rotation_key_id
     `;
     const keyId = keyResult[0]?.rotation_key_id as number | undefined;

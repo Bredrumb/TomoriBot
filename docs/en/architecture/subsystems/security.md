@@ -44,6 +44,25 @@ Server-wide provider keys support pooled failover and load balancing via `src/ut
 - **Main key pointer**: each provider maintains a primary pointer (`is_main_key_pointer = true`) so the server's primary credential participates in rotation without coupling to other providers.
 - **Personal scope isolation**: personal provider credentials (`/personal providers`) bypass rotation pools entirely. They edit the user's primary saved credential directly and never read or write server rotation rows.
 
+## Copying server credentials
+
+`credential_owner_user_id` identifies the user who supplied each server credential in
+`saved_provider_configs`, `api_key_rotation` and `opt_api_keys`. Each custom endpoint capability
+has its own saved configuration. Promoting a backup moves its owner to the primary. Encryption
+rotation and model edits preserve ownership. Existing keys and keys whose owner was deleted
+remain usable with a null owner.
+
+`ProviderOwnershipRepository` verifies unassigned keys against the stored value and supports
+[host assignment](/self-hosting/maintenance/#assign-provider-ownership). Ownership controls copying
+only. A manager replacing a credential gets copy access to the replacement. Changing an
+authenticated endpoint URL requires submitting a token again.
+
+`ProviderCopyRepository` checks source ownership and destination conflicts in one transaction.
+It re-encrypts each destination credential so activity tracking can distinguish the copies. It
+copies scoped registrations and creates fresh connections and model rows for custom endpoints.
+The destination's active configuration, personal credentials, host authentication and usage
+counters stay out of the transfer.
+
 ## Inactive database API keys
 
 `API_KEY_INACTIVITY_DAYS` optionally removes dormant server, personal, rotation-pool and optional-service

@@ -55,6 +55,25 @@ is asked to choose a different provider. The setup guide is available from Googl
 Brave Search is separate from your AI provider. Add its key in `/providers` to let her search the web, or
 see [Web search](/features/capabilities/tools-and-extensions/web-search/) for other ways to set up search.
 
+## Copy providers between servers
+
+You need **Manage Server** in both servers. In the destination server, run `/copy providers`
+and choose the source in **from**. Select the connections, review the private summary, then
+confirm. The copy includes your keys, registered models and saved sampler settings. Built-in
+models are already available and don't count toward the registered model total.
+
+If the destination already has a provider or an endpoint with the same label, the command skips
+it. Your active models stay selected. To switch, open `/config` and choose **Models**.
+
+Only the person who supplied a key can copy it. For a key saved before ownership tracking,
+select the provider in the source server's `/providers` panel, choose **Verify Ownership**, and
+enter the existing key or token. Verify each backup separately. A backup can travel only with
+a primary key you also own. For an older endpoint without a token, ask the
+[bot host to assign ownership](/self-hosting/maintenance/#assign-provider-ownership).
+
+Ownership only controls copying. Managers can still edit, replace or remove connections under
+the usual rules. Changing the URL of an authenticated endpoint requires entering its token again.
+
 ## Choosing Models
 
 Use `/providers` to manage server credentials, model catalogs, and endpoint registrations.

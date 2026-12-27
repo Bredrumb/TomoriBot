@@ -185,13 +185,15 @@ export interface ModalOptions {
   modalCustomId: string;
   components: ModalComponent[];
   textDisplayKey?: string;
+  intro?: string;
+  footer?: string;
 }
 
 export interface PaginatedModalOptions {
   modalTitleKey: string;
   modalCustomId: string;
   questionKey: string;
-  pages: { label: string; components: ModalComponent[] }[];
+  pages: ({ label: string } & Pick<ModalOptions, "components" | "intro" | "footer">)[];
   submission: "reply" | "replace";
 }
 

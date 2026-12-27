@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **99**.
+Grupos de comandos de nível superior: **48**. Comandos de barra executáveis: **100**.
 
 ## `/booru`
 
@@ -69,6 +69,14 @@ Encontrar o código-fonte e maneiras de ajudar a construir o TomoriBot.
 | Comando | Resumo |
 |---|---|
 | `/contribute github` | Obter o link do repositório do GitHub e aprender como contribuir para o TomoriBot. |
+
+## `/copy`
+
+Copy your connections between servers you manage.
+
+| Comando | Resumo |
+|---|---|
+| `/copy providers` | Copy selected providers and endpoints you own into this server. |
 
 ## `/donate`
 

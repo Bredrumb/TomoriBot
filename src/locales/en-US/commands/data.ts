@@ -1,8 +1,13 @@
+const providerNotice =
+  "For safety, this export excludes API keys and saved provider connections. Use `/copy providers` in the destination server to copy connections you own.";
 export default {
   data: {
     export: {
       type_choice_personal_settings: `Personal Settings`,
       type_choice_server_config: `Server Config`,
+      server_config_success: `I sent your {type} to your DMs.\n\n${providerNotice}`,
+      server_config_dm: `Your {type} is attached.\n\n${providerNotice}`,
+      server_config_attached: `I couldn't send a DM, so I attached your {type} here. Save it before this message disappears.\n\n${providerNotice}`,
       success_title: `Export Successful`,
       success_description: `Your {type} data has been sent to your DMs!`,
       failed_title: `Export Failed`,

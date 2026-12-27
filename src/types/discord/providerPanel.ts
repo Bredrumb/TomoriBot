@@ -45,6 +45,7 @@ export interface ProviderPanelCapabilitySection {
 }
 
 interface ProviderPanelEntryBase {
+  canVerifyOwnership?: boolean;
   credentialMissing?: boolean;
   id: string;
   displayName: string;

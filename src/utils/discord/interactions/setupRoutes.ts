@@ -1058,6 +1058,7 @@ async function finishSetupWizardDraft(
           : "";
 
     const setupConfig: SetupConfig = {
+      actorDiscId,
       serverId: workspaceKey,
       presetId: presetRow.persona_preset_id,
       humanizer: startingSettings.humanizer,
