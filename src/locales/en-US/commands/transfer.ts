@@ -1,5 +1,6 @@
 export default {
   transfer: {
+    outdated_panel: "Use `/personal import` for your own settings or memories. Use `/import` for server or DM data.",
     snapshot_expired_title: "Import Unavailable",
     snapshot_expired_description: "This import is no longer available. Run the import command again.",
     permission_denied_title: "Permission Denied",

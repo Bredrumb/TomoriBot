@@ -89,7 +89,9 @@ export async function dispatchGlobalInteraction(
                   ? "commands.personal.memories.outdated_panel"
                   : namespace === "personal-config"
                     ? "commands.personal.config.outdated_panel"
-                    : "general.errors.outdated_panel";
+                    : namespace === transferInteractionRoute.namespace
+                      ? "commands.transfer.outdated_panel"
+                      : "general.errors.outdated_panel";
       const command =
         namespace === "expr"
           ? "/expressions manage"
@@ -101,11 +103,9 @@ export async function dispatchGlobalInteraction(
                 ? "/personal config"
                 : namespace === "conditioning"
                   ? "/conditioning remove"
-                  : namespace === "transfer"
-                    ? "/import"
-                    : namespace === "skills"
-                      ? "/skills manage"
-                      : `/${namespace}`;
+                  : namespace === "skills"
+                    ? "/skills manage"
+                    : `/${namespace}`;
       const locale = await resolveUserLocale(interaction);
       await replyPanelReceipt(interaction, {
         tone: "warning",
