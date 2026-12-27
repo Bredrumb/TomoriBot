@@ -6,7 +6,7 @@ import { personalSettingsExportDataSchema } from "@/types/db/dataExport";
 import { userRepository } from "@/utils/db/repositories";
 import { messageProxyInstanceRepository } from "@/utils/db/repositories/MessageProxyInstanceRepository";
 import * as oauthTokens from "@/utils/messageProxy/services/pluralbuddy/oauthTokens";
-import { localizedCopy } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 
@@ -102,7 +102,11 @@ describe("/personal message-proxy", () => {
     expect(calls[0]?.method).toBe("deferReply");
     expect(writes).toEqual([{ userId: 42, serviceId: "pluralkit" }]);
     const editReply = calls.find(({ method }) => method === "editReply");
-    expect(JSON.stringify(editReply?.args)).toContain("in case PluralKit deletes and reposts it");
+    expect(JSON.stringify(editReply?.args)).toMatch(
+      localizedProse("en-US", "commands.personal.message-proxy.pluralkit_enabled_success_description", {
+        service: `${localizedCopy("en-US", "commands.personal.message-proxy.pluralkit_option")} (PluralKit)`,
+      }),
+    );
   });
 
   it("is idempotent when the requested selection is already stored", async () => {

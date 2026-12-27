@@ -31,9 +31,11 @@ import {
   buildWhitelistChannelAddModal,
   buildWhitelistRoleAddModal,
 } from "@/utils/discord/ui/moderationPanel";
+import { formatPanelProse } from "@/utils/discord/ui/panelProse";
 import type { ModerationScopeData } from "@/utils/moderation/moderationOperations";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { collectTextDisplays } from "../../helpers/panelLimits";
+import { localizedCopy, localizedProse, localizedPage } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -463,7 +465,7 @@ describe("moderationPanelCatalog route codec", () => {
 });
 
 describe("moderationPanel UI rendering", () => {
-  it("renders member access category with exact semantic status sentences and inline-code permission name", () => {
+  it("renders the member access heading, permissions and edit control", () => {
     const payload = buildModerationPanelPayload({
       locale: "en-US",
       category: "member-access",
@@ -473,12 +475,9 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain(localizer("en-US", "commands.moderation.title"));
-    expect(serialized).toContain("### Member Access Settings");
-    expect(serialized).toContain(
-      "### Member Access Settings\\nConfigure permissions for members without `Manage Server`.",
-    );
-    expect(serialized).not.toContain("> Configure permissions");
+    const heading = localizedCopy("en-US", "commands.moderation.member_access_title");
+    const description = localizedCopy("en-US", "commands.moderation.member_access_description");
+    expect(collectTextDisplays(payload)).toContain(`### ${heading}\n${description}`);
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.member_access_servermemories_enabled"));
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.member_access_promptsnapshot_disabled"));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.edit_permissions"));
@@ -496,7 +495,7 @@ describe("moderationPanel UI rendering", () => {
     expect(container.components[1].divider).toBe(true);
     expect(container.components[1].spacing).toBe(1);
     expect(container.components[2].type).toBe(ComponentType.TextDisplay);
-    expect(container.components[2].content).toBe("## Server Moderation");
+    expect(container.components[2].content).toBe(`## ${localizedCopy("en-US", "commands.moderation.title")}`);
   });
 
   it("renders server model access as a two-choice state-control row with effective behavior below", () => {
@@ -551,7 +550,7 @@ describe("moderationPanel UI rendering", () => {
     const allowedSerialized = JSON.stringify(allowedPayload);
     expect(allowedSerialized).toContain(localizer("en-US", "commands.moderation.model_access_title"));
     expect(allowedSerialized).toContain(localizer("en-US", "commands.moderation.model_access_description"));
-    expect(allowedSerialized).toContain("> Server members may use this server's models.");
+    expect(allowedSerialized).toContain(`> ${localizedCopy("en-US", "commands.moderation.model_access_allowed")}`);
 
     const requiredPayload = buildModerationPanelPayload({
       locale: "en-US",
@@ -581,7 +580,9 @@ describe("moderationPanel UI rendering", () => {
     expect(allowBtn?.disabled).toBe(false);
 
     const requiredSerialized = JSON.stringify(requiredPayload);
-    expect(requiredSerialized).toContain("> Server members must use personal providers.");
+    expect(requiredSerialized).toContain(
+      `> ${localizedCopy("en-US", "commands.moderation.model_access_personal_required")}`,
+    );
 
     const stalePayload = buildModerationPanelPayload({
       locale: "en-US",
@@ -641,13 +642,17 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Blacklisted Members `(0)`");
-    expect(serialized).toContain("**Server Blacklist**");
+    expect(serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 0 })}`,
+    );
+    expect(serialized).toContain(
+      `**${localizedCopy("en-US", "commands.moderation.personalization_blacklist_section")}**`,
+    );
     expect(serialized).not.toContain("####");
     expect(serialized).toContain(localizer("en-US", "commands.moderation.personalization_blacklist_empty"));
     expect(serialized).not.toContain("> No members blacklisted");
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.personalization_blacklist_description"));
-    expect(serialized).toContain("**Persona User Blocks**");
+    expect(serialized).toContain(`**${localizedCopy("en-US", "commands.moderation.persona_blocks_section")}**`);
     expect(serialized).toContain(localizer("en-US", "commands.moderation.persona_blocks_empty"));
     expect(serialized).not.toContain("> No active persona");
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.persona_blocks_description"));
@@ -683,8 +688,12 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Blacklisted Members `(3)`");
-    expect(serialized).toContain("**Server Blacklist**");
+    expect(serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 3 })}`,
+    );
+    expect(serialized).toContain(
+      `**${localizedCopy("en-US", "commands.moderation.personalization_blacklist_section")}**`,
+    );
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.personalization_blacklist_description"));
     expect(serialized).not.toContain("####");
     expect(serialized).toContain("> <@p-user-1>");
@@ -697,9 +706,11 @@ describe("moderationPanel UI rendering", () => {
     expect(personalizationComponent?.content).toBe("> <@p-user-1>\n> <@p-user-2>");
     expect(serialized).not.toContain("(`p-user-1`)");
     expect(serialized).not.toContain("(`p-user-2`)");
-    expect(serialized).toContain("**Persona User Blocks**");
+    expect(serialized).toContain(`**${localizedCopy("en-US", "commands.moderation.persona_blocks_section")}**`);
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.persona_blocks_description"));
-    expect(serialized).toContain("> <@block-user-1> for **Tomori** (mute)");
+    expect(serialized).toContain(
+      `> <@block-user-1> for **Tomori** (${localizedCopy("en-US", "tools.user_block.type_mute")})`,
+    );
     expect(serialized).not.toContain("(`block-user-1`)");
     expect(serialized).not.toContain("—");
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.personalization_blacklist_empty"));
@@ -735,13 +746,19 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Blacklisted Members `(1)`");
-    expect(serialized).toContain("**Server Blacklist**");
+    expect(serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 1 })}`,
+    );
+    expect(serialized).toContain(
+      `**${localizedCopy("en-US", "commands.moderation.personalization_blacklist_section")}**`,
+    );
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.personalization_blacklist_description"));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.personalization_blacklist_empty"));
-    expect(serialized).toContain("**Persona User Blocks**");
+    expect(serialized).toContain(`**${localizedCopy("en-US", "commands.moderation.persona_blocks_section")}**`);
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.persona_blocks_description"));
-    expect(serialized).toContain("> <@block-user-1> for **Tomori** (mute)");
+    expect(serialized).toContain(
+      `> <@block-user-1> for **Tomori** (${localizedCopy("en-US", "tools.user_block.type_mute")})`,
+    );
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.persona_blocks_empty"));
   });
 
@@ -761,7 +778,9 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Blacklisted Members `(15)`");
+    expect(serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 15 })}`,
+    );
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.personalization_blacklist_description"));
     expect(serialized).toContain("> <@user-1>");
     expect(serialized).toContain("> <@user-10>");
@@ -770,7 +789,7 @@ describe("moderationPanel UI rendering", () => {
     expect(serialized).not.toContain("user-11");
     expect(serialized).not.toContain(localizer("en-US", "commands.moderation.persona_blocks_description"));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.persona_blocks_empty"));
-    expect(serialized).toContain("Page 1 of 2");
+    expect(serialized).toContain(localizedPage(1, 2));
     expect(serialized).toContain("moderation:v2:range:en-US:user-blacklist:none:1");
     expect(serialized).not.toContain("•");
   });
@@ -805,8 +824,12 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const page1Serialized = JSON.stringify(page1Payload);
-    expect(page1Serialized).toContain("### Blacklisted Members `(13)`");
-    expect(page1Serialized).toContain("**Server Blacklist**");
+    expect(page1Serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 13 })}`,
+    );
+    expect(page1Serialized).toContain(
+      `**${localizedCopy("en-US", "commands.moderation.personalization_blacklist_section")}**`,
+    );
     expect(page1Serialized).toMatch(
       localizedProse("en-US", "commands.moderation.personalization_blacklist_description"),
     );
@@ -818,11 +841,11 @@ describe("moderationPanel UI rendering", () => {
     expect(page1Serialized).not.toContain("p-user-11");
     expect(page1Serialized).not.toContain("p-user-12");
 
-    expect(page1Serialized).toContain("**Persona User Blocks**");
+    expect(page1Serialized).toContain(`**${localizedCopy("en-US", "commands.moderation.persona_blocks_section")}**`);
     expect(page1Serialized).toMatch(localizedProse("en-US", "commands.moderation.persona_blocks_description"));
     expect(page1Serialized).not.toContain("<@block-user-1>");
     expect(page1Serialized).not.toContain(localizer("en-US", "commands.moderation.persona_blocks_empty"));
-    expect(page1Serialized).toContain("Page 1 of 2");
+    expect(page1Serialized).toContain(localizedPage(1, 2));
     expect(page1Serialized).not.toContain("•");
 
     const page2Payload = buildModerationPanelPayload({
@@ -834,8 +857,12 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const page2Serialized = JSON.stringify(page2Payload);
-    expect(page2Serialized).toContain("### Blacklisted Members `(13)`");
-    expect(page2Serialized).toContain("**Server Blacklist**");
+    expect(page2Serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 13 })}`,
+    );
+    expect(page2Serialized).toContain(
+      `**${localizedCopy("en-US", "commands.moderation.personalization_blacklist_section")}**`,
+    );
     expect(page2Serialized).toMatch(
       localizedProse("en-US", "commands.moderation.personalization_blacklist_description"),
     );
@@ -846,13 +873,15 @@ describe("moderationPanel UI rendering", () => {
     expect(page2Serialized).not.toContain("p-user-10");
     expect(page2Serialized).not.toContain(localizer("en-US", "commands.moderation.personalization_blacklist_empty"));
 
-    expect(page2Serialized).toContain("**Persona User Blocks**");
+    expect(page2Serialized).toContain(`**${localizedCopy("en-US", "commands.moderation.persona_blocks_section")}**`);
     expect(page2Serialized).toMatch(localizedProse("en-US", "commands.moderation.persona_blocks_description"));
-    expect(page2Serialized).toContain("> <@block-user-1> for **Tomori** (mute)");
+    expect(page2Serialized).toContain(
+      `> <@block-user-1> for **Tomori** (${localizedCopy("en-US", "tools.user_block.type_mute")})`,
+    );
     expect(page2Serialized).not.toContain("(`block-user-1`)");
     expect(page2Serialized).not.toContain("—");
     expect(page2Serialized).toContain("Tomori");
-    expect(page2Serialized).toContain("Page 2 of 2");
+    expect(page2Serialized).toContain(localizedPage(2, 2));
     expect(page2Serialized).not.toContain("•");
   });
 
@@ -871,7 +900,9 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Blacklisted Members `(1)`");
+    expect(serialized).toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 1 })}`,
+    );
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.personalization_blacklist_description"));
     expect(serialized).toContain("> <@surviving-user>");
     expect(serialized).not.toContain("(`surviving-user`)");
@@ -908,7 +939,7 @@ describe("moderationPanel UI rendering", () => {
     expect(serialized).toContain(localizer("en-US", "commands.moderation.whitelist_channels_description"));
     expect(serialized).toContain("> <#surviving-channel>");
     expect(serialized).not.toContain("(`surviving-channel`)");
-    expect(serialized).toContain("> Inherited server global cooldown");
+    expect(serialized).toContain(`> ${localizedCopy("en-US", "commands.moderation.cooldown_inherited")}`);
     expect(serialized).not.toContain("•");
   });
 
@@ -972,7 +1003,7 @@ describe("moderationPanel UI rendering", () => {
     const serialized = JSON.stringify(populatedPayload);
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 3 }));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.whitelist_channels_description"));
-    expect(serialized).toContain("> <#ch-1>\\n> Inherited server global cooldown");
+    expect(serialized).toContain(`> <#ch-1>\\n> ${localizedCopy("en-US", "commands.moderation.cooldown_inherited")}`);
     expect(serialized).toContain("> <#ch-2>\\n> Cooldown: Per-User, 15s");
     expect(serialized).toContain("> <#ch-3>\\n> Cooldown: Off, Instant");
     expect(serialized).not.toContain("(`ch-1`)");
@@ -1572,7 +1603,7 @@ describe("moderationPanel UI rendering", () => {
 
       expect(lastComp.type).toBe(ComponentType.TextDisplay);
       expect(lastComp.content?.replaceAll("\n-# ", " ")).toBe(
-        "-# Saved data may be out of date because the read failed. Write actions are unavailable until a fresh read succeeds.",
+        `-# ${localizedCopy("en-US", "commands.moderation.stale_warning")}`,
       );
 
       expect(bottomSeparatorComp.type).toBe(ComponentType.Separator);
@@ -1580,7 +1611,9 @@ describe("moderationPanel UI rendering", () => {
       expect(bottomSeparatorComp.spacing).toBe(1);
 
       expect(retryRowComp.type).toBe(ComponentType.ActionRow);
-      const retryButton = retryRowComp.components?.find((b) => b.label === "Retry");
+      const retryButton = retryRowComp.components?.find(
+        (b) => b.label === localizedCopy("en-US", "commands.moderation.retry"),
+      );
       expect(retryButton).toBeDefined();
       expect(retryButton?.disabled).not.toBe(true);
 
@@ -1699,8 +1732,12 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Remove Blacklisted Member");
-    expect(serialized).toContain("Remove <@p-user-1> from the blacklist?");
+    expect(serialized).toContain(`### ${localizedCopy("en-US", "commands.moderation.user_blacklist_remove_title")}`);
+    expect(serialized).toMatch(
+      localizedProse("en-US", "commands.moderation.user_blacklist_remove_personalization_description", {
+        user: "<@p-user-1>",
+      }),
+    );
     expect(serialized).toContain("moderation:v2:user-blacklist-remove-confirm:en-US:personalization:p-user-1");
     expect(serialized).toContain("moderation:v2:user-blacklist-remove-cancel:en-US");
     expect(serialized).not.toContain("### Blacklisted Members");
@@ -1734,8 +1771,13 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Remove Blacklisted Member");
-    expect(serialized).toContain("Remove the interaction restriction for <@b-user-1> on");
+    expect(serialized).toContain(`### ${localizedCopy("en-US", "commands.moderation.user_blacklist_remove_title")}`);
+    const description = localizedCopy("en-US", "commands.moderation.user_blacklist_remove_persona_block_description", {
+      user: "<@b-user-1>",
+      persona: "Anon",
+      type: localizedCopy("en-US", "tools.user_block.type_mute"),
+    });
+    expect(collectTextDisplays(payload).join("\n")).toContain(formatPanelProse(description));
     expect(serialized).toContain("moderation:v2:user-blacklist-remove-confirm:en-US:persona-block:2:b-user-1");
     expect(serialized).toContain("moderation:v2:user-blacklist-remove-cancel:en-US");
   });
@@ -1796,7 +1838,9 @@ describe("moderationPanel UI rendering", () => {
 
     const serialized = JSON.stringify(payload);
     expect(serialized).toContain("### Blacklisted Members");
-    expect(serialized).not.toContain("### Remove Blacklisted Member");
+    expect(serialized).not.toContain(
+      `### ${localizedCopy("en-US", "commands.moderation.user_blacklist_remove_title")}`,
+    );
   });
 });
 
@@ -1878,7 +1922,9 @@ describe("moderationPanel whitelist channels rendering", () => {
     const serialized = JSON.stringify(payload);
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 2 }));
     expect(serialized).toContain("> <#111222333444555666>\\n> Cooldown: Per-User, 10s");
-    expect(serialized).toContain("> <#777888999000111222>\\n> Inherited server global cooldown");
+    expect(serialized).toContain(
+      `> <#777888999000111222>\\n> ${localizedCopy("en-US", "commands.moderation.cooldown_inherited")}`,
+    );
     expect(serialized).toContain("moderation:v2:whitelist-channel-remove-open:en-US");
     expect(serialized).not.toContain("whitelist-channel-remove-prompt");
     expect(serialized).toContain("moderation:v2:whitelist-channel-add-open:en-US");
@@ -2040,9 +2086,15 @@ describe("moderation bulk and persona modals", () => {
     expect(serialized).toContain('"type":22');
     expect(serialized).toContain('"default":true');
     expect(serialized).toContain('"min_values":0');
-    expect(serialized).toContain('"label":"Blacklisted Members"');
-    expect(serialized).toContain('"description":"Uncheck box then submit to remove blacklist entry"');
-    expect(serialized).toContain('"label":"Continuation (1)"');
+    expect(modal.components[0]).toMatchObject({
+      label: localizedCopy("en-US", "commands.moderation.remove_user_blacklist_group_title"),
+    });
+    expect(modal.components[0]).toMatchObject({
+      description: localizedCopy("en-US", "commands.moderation.remove_blacklist_group_description"),
+    });
+    expect(modal.components[1]).toMatchObject({
+      label: localizedCopy("en-US", "commands.moderation.remove_group_continuation", { index: 1 }),
+    });
     expect(serialized.match(/"description":/g)).toHaveLength(1);
   });
 
@@ -2053,9 +2105,10 @@ describe("moderation bulk and persona modals", () => {
       ["persona-channel", localizedCopy("en-US", "commands.moderation.remove_persona_channel_group_title")],
     ] as const) {
       const modal = buildModerationRemovalModal("en-US", "nonce_list", action, [{ value: "entry", label: "Mirri" }]);
-      const serialized = JSON.stringify(modal);
-      expect(serialized).toContain(`"label":"${title}"`);
-      expect(serialized).toContain('"description":"Uncheck box then submit to remove whitelist"');
+      expect(modal.components[0]).toMatchObject({
+        label: title,
+        description: localizedCopy("en-US", "commands.moderation.remove_whitelist_group_description"),
+      });
     }
   });
 
@@ -2153,6 +2206,14 @@ describe("moderationPanel Quotas surface and modals", () => {
     });
   });
 
+  function quotaLines(daily: string, serverwide: string, days: string): string {
+    return [
+      `> ${localizedCopy("en-US", "commands.moderation.quota_daily_user_limit", { limit: daily })}`,
+      `> ${localizedCopy("en-US", "commands.moderation.quota_serverwide_limit", { limit: serverwide })}`,
+      `> ${localizedCopy("en-US", "commands.moderation.quota_reset_period", { days })}`,
+    ].join("\n");
+  }
+
   it("renders Quotas category with three top buttons and all three subsections with code spans", () => {
     const scope = createScopeData({
       quotas: {
@@ -2170,39 +2231,28 @@ describe("moderationPanel Quotas surface and modals", () => {
       data: scope,
     });
 
-    const serialized = JSON.stringify(payload);
-    expect(serialized).toContain('"label":"Member Access"');
-    expect(serialized).toContain('"label":"User Blacklist"');
-    expect(serialized).toContain('"label":"Quotas"');
-
-    expect(serialized).toContain("### Generation Quotas");
-    expect(serialized).toContain("**Image Generation**");
-    expect(serialized).toContain("> Daily per-user limit: `5`");
-    expect(serialized).toContain("> Server-wide limit: `50`");
-    expect(serialized).toContain("> Reset period: `30` days");
-
-    expect(serialized).toContain("**Text Generation**");
-    expect(serialized).toContain("> Daily per-user limit: Unlimited");
-    expect(serialized).toContain("> Server-wide limit: Unlimited");
-    expect(serialized).toContain("> Reset period: `365` days");
-
-    expect(serialized).toContain("**Video Generation**");
-    expect(serialized).toContain("> Daily per-user limit: `2`");
-    expect(serialized).toContain("> Server-wide limit: `20`");
-    expect(serialized).toContain("> Reset period: `14` days");
-
-    expect(serialized).toContain('"label":"Edit Text Quota"');
-    expect(serialized).toContain('"label":"Edit Image Quota"');
-    expect(serialized).toContain('"label":"Edit Video Quota"');
-
-    expect(serialized.indexOf("**Text Generation**")).toBeLessThan(serialized.indexOf("**Image Generation**"));
-    expect(serialized.indexOf("**Image Generation**")).toBeLessThan(serialized.indexOf("**Video Generation**"));
-    expect(serialized.indexOf('"label":"Edit Text Quota"')).toBeLessThan(
-      serialized.indexOf('"label":"Edit Image Quota"'),
-    );
-    expect(serialized.indexOf('"label":"Edit Image Quota"')).toBeLessThan(
-      serialized.indexOf('"label":"Edit Video Quota"'),
-    );
+    const container = payload.components[0] as ContainerComponentData<ComponentInContainerData>;
+    expect(container.components[0]).toMatchObject({
+      components: ["member_access", "user_blacklist", "quotas"].map((id) => ({
+        label: localizedCopy("en-US", `commands.moderation.category_${id}`),
+      })),
+    });
+    expect(container.components.at(-1)).toMatchObject({
+      components: ["text", "image", "video"].map((type) => ({
+        label: localizedCopy("en-US", `commands.moderation.edit_${type}_quotas`),
+      })),
+    });
+    const displays = collectTextDisplays(payload);
+    expect(displays.join("\n")).toContain(`### ${localizedCopy("en-US", "commands.moderation.quotas_title")}`);
+    const unlimited = localizedCopy("en-US", "commands.moderation.quota_unlimited");
+    expect(displays.slice(-6)).toEqual([
+      `**${localizedCopy("en-US", "commands.moderation.quotas_text_generation")}**`,
+      quotaLines(unlimited, unlimited, "`365`"),
+      `**${localizedCopy("en-US", "commands.moderation.quotas_image_generation")}**`,
+      quotaLines("`5`", "`50`", "`30`"),
+      `**${localizedCopy("en-US", "commands.moderation.quotas_video_generation")}**`,
+      quotaLines("`2`", "`20`", "`14`"),
+    ]);
   });
 
   it("renders no-row defaults (0, 0, 365) as Unlimited and 365 days", () => {
@@ -2222,12 +2272,9 @@ describe("moderationPanel Quotas surface and modals", () => {
       data: scope,
     });
 
-    const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("> Daily per-user limit: Unlimited");
-    expect(serialized).toContain("> Server-wide limit: Unlimited");
-    expect(serialized).toContain("> Reset period: `365` days");
-    expect(serialized).not.toContain("Daily per-user limit: `0`");
-    expect(serialized).not.toContain("Server-wide limit: `0`");
+    const unlimited = localizedCopy("en-US", "commands.moderation.quota_unlimited");
+    const defaults = quotaLines(unlimited, unlimited, "`365`");
+    expect(collectTextDisplays(payload).filter((text) => text === defaults)).toHaveLength(3);
   });
 
   it("disables Edit buttons and displays stale warning when readStatus is stale", () => {

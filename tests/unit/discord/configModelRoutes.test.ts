@@ -513,9 +513,9 @@ describe("config models switch page", () => {
     for (const capability of CATALOG_MODEL_CAPABILITIES) {
       expect(rendered).toContain(buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability }));
     }
-    expect(rendered).toContain("> **Channel overrides**: 1");
+    expect(rendered).toContain(`> **${localizedCopy("en-US", "commands.config.panel.channel_overrides_label")}**: 1`);
     expect(rendered).toContain("> <#111> · gemini-2.5-flash (Google Gemini)");
-    expect(rendered).toContain("> **Persona overrides**: 1");
+    expect(rendered).toContain(`> **${localizedCopy("en-US", "commands.config.panel.persona_overrides_label")}**: 1`);
     expect(rendered).toContain("> **Juno** · claude-sonnet-4 (OpenRouter)");
   });
 
@@ -555,13 +555,11 @@ describe("config models switch page", () => {
       }),
     );
 
-    const missingContents = textDisplayContents(missing.edits.at(-1));
-    expect(
-      missingContents.some((content) => content.includes("No usable model is configured for Image generation.")),
-    ).toBe(true);
-    expect(
-      missingContents.some((content) => content.includes("No usable model is configured for Video generation.")),
-    ).toBe(true);
+    const missingImage = localizedProse("en-US", "commands.config.panel.image_generation_missing_model");
+    const missingVideo = localizedProse("en-US", "commands.config.panel.video_generation_missing_model");
+    const missingContents = textDisplayContents(missing.edits.at(-1)).join("\n");
+    expect(missingContents).toMatch(missingImage);
+    expect(missingContents).toMatch(missingVideo);
 
     const disabled = makeHarness({
       state: makeState({ config: { imagegen_enabled: false, videogen_enabled: false } }),
@@ -576,15 +574,15 @@ describe("config models switch page", () => {
       }),
     );
 
-    const disabledContents = textDisplayContents(disabled.edits.at(-1));
-    expect(disabledContents.some((content) => content.includes("Image generation is disabled."))).toBe(true);
-    expect(disabledContents.some((content) => content.includes("Video generation is disabled."))).toBe(true);
-    expect(
-      disabledContents.some((content) => content.includes("No usable model is configured for Image generation.")),
-    ).toBe(false);
-    expect(
-      disabledContents.some((content) => content.includes("No usable model is configured for Video generation.")),
-    ).toBe(false);
+    const disabledContents = textDisplayContents(disabled.edits.at(-1)).join("\n");
+    expect(disabledContents).toMatch(
+      localizedProse("en-US", "commands.config.panel.image_generation_disabled_direction"),
+    );
+    expect(disabledContents).toMatch(
+      localizedProse("en-US", "commands.config.panel.video_generation_disabled_direction"),
+    );
+    expect(disabledContents).not.toMatch(missingImage);
+    expect(disabledContents).not.toMatch(missingVideo);
 
     const healthy = makeHarness({
       state: makeState({ config: { imagegen_enabled: true, videogen_enabled: true } }),
@@ -601,8 +599,9 @@ describe("config models switch page", () => {
       }),
     );
 
-    const healthyContents = textDisplayContents(healthy.edits.at(-1));
-    expect(healthyContents.some((content) => content.includes("No usable model is configured"))).toBe(false);
+    const healthyContents = textDisplayContents(healthy.edits.at(-1)).join("\n");
+    expect(healthyContents).not.toMatch(missingImage);
+    expect(healthyContents).not.toMatch(missingVideo);
 
     const novelAiOnly = makeHarness({
       state: makeState({ config: { imagegen_enabled: true, videogen_enabled: false } }),
@@ -620,10 +619,7 @@ describe("config models switch page", () => {
       }),
     );
 
-    const novelAiOnlyContents = textDisplayContents(novelAiOnly.edits.at(-1));
-    expect(
-      novelAiOnlyContents.some((content) => content.includes("No usable model is configured for Image generation.")),
-    ).toBe(false);
+    expect(textDisplayContents(novelAiOnly.edits.at(-1)).join("\n")).not.toMatch(missingImage);
   });
 
   it("treats a populated slot with an ineligible provider as unusable", async () => {
@@ -644,11 +640,9 @@ describe("config models switch page", () => {
       }),
     );
 
-    expect(
-      textDisplayContents(harness.edits.at(-1)).some((content) =>
-        content.includes("No usable model is configured for Image generation."),
-      ),
-    ).toBe(true);
+    expect(textDisplayContents(harness.edits.at(-1)).join("\n")).toMatch(
+      localizedProse("en-US", "commands.config.panel.image_generation_missing_model"),
+    );
   });
 
   it("does not query repositories while rendering capability status", async () => {
@@ -2786,12 +2780,20 @@ describe("config models view loaders", () => {
       switchModelsView: view,
     });
     const contents = textDisplayContents(payload);
-    expect(contents.some((content) => content.includes("Image generation is enabled."))).toBe(false);
-    expect(contents.some((content) => content.includes("Video generation is disabled."))).toBe(true);
-    const overrideBlock = contents.find((content) => content.includes("Text model overrides"));
-    expect(overrideBlock).toContain("> **Channel overrides**: 1");
+    const notices = contents.join("\n");
+    expect(notices).toMatch(localizedProse("en-US", "commands.config.panel.image_generation_missing_model"));
+    expect(notices).not.toMatch(localizedProse("en-US", "commands.config.panel.image_generation_disabled_direction"));
+    expect(notices).toMatch(localizedProse("en-US", "commands.config.panel.video_generation_disabled_direction"));
+    const overrideBlock = contents.find((content) =>
+      content.includes(localizedCopy("en-US", "commands.config.panel.text_overrides_title")),
+    );
+    expect(overrideBlock).toContain(
+      `> **${localizedCopy("en-US", "commands.config.panel.channel_overrides_label")}**: 1`,
+    );
     expect(overrideBlock).toContain("> <#111> · kayra-v1 (NovelAI)");
-    expect(overrideBlock).toContain("> **Persona overrides**: 1");
+    expect(overrideBlock).toContain(
+      `> **${localizedCopy("en-US", "commands.config.panel.persona_overrides_label")}**: 1`,
+    );
     expect(overrideBlock).toContain("> **Juno** · claude-sonnet-4 (OpenRouter)");
 
     providers.mockRestore();
@@ -2832,11 +2834,17 @@ describe("config models view loaders", () => {
       readStatus: "fresh",
       switchModelsView: view,
     });
-    const overrideBlock = textDisplayContents(payload).find((content) => content.includes("Text model overrides"));
-    expect(overrideBlock).toContain("> **Channel overrides**: 11");
+    const overrideBlock = textDisplayContents(payload).find((content) =>
+      content.includes(localizedCopy("en-US", "commands.config.panel.text_overrides_title")),
+    );
+    expect(overrideBlock).toContain(
+      `> **${localizedCopy("en-US", "commands.config.panel.channel_overrides_label")}**: 11`,
+    );
     expect(overrideBlock).toContain("> <#channel-7> · model-7 (Google Gemini)");
     expect(overrideBlock).not.toContain("> <#channel-8> · model-8 (Google Gemini)");
-    expect(overrideBlock).toContain("> and 3 more");
+    expect(overrideBlock).toContain(
+      `> ${localizedCopy("en-US", "commands.config.panel.text_overrides_more_summary", { count: 3 })}`,
+    );
     expectValidComponentsV2Payload(payload);
 
     providers.mockRestore();

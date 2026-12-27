@@ -12,7 +12,7 @@ import { createGuildTextChannel } from "../../helpers/discordChannels";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as reunionPresence from "@/utils/chat/reunionPresence";
-import { afterEach, describe, expect, it, spyOn, setSystemTime } from "bun:test";
+import { afterEach, beforeAll, describe, expect, it, spyOn, setSystemTime } from "bun:test";
 import {
   Collection,
   ComponentType,
@@ -58,6 +58,7 @@ function buildTurn(
   persona.llm = serverLlm;
   const client = {
     user: { id: "fixture-bot", username: "Tomori" },
+    options: { intents: new Set() },
     guilds: { cache: new Map() },
     users: {
       fetch: async (id: string) => ({
@@ -122,9 +123,63 @@ function buildTurn(
 }
 
 describe("context pipeline prompt model", () => {
+  beforeAll(initializeLocalizer);
+
   afterEach(() => {
     setSystemTime();
     clearTextLookupResults("inspection-parity");
+  });
+
+  it("includes a DM speaker's reunion note in the prompt and keeps the claim for delivery", async () => {
+    const { turn } = buildTurn(false);
+    turn.persona.config.time_awareness_enabled = true;
+    turn.isDMChannel = true;
+    turn.serverDiscId = turn.userDiscId;
+    turn.userRow = createUserRow({ user_disc_id: turn.userDiscId });
+    Object.assign(turn.lockedTurn.admission.message, { guildId: null, guild: null });
+    using _sql = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+    using _privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+    using _blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+    using _row = spyOn(userCache, "getCachedUserRow").mockResolvedValue(turn.userRow);
+    using _blocks = spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+    using _model = spyOn(channelLlmCache, "getCachedChannelLlm").mockResolvedValue(null);
+    using _naming = spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+    using _agendas = spyOn(naturalNudgeRepository, "loadAgendas").mockResolvedValue(new Map());
+    const store: reunionPresence.ReunionPresenceStore = {
+      isTrackingEnabled: true,
+      getUserPersonaReunionInfo: async () => ({ lastPreviousDayAt: null, seenToday: false }),
+      recordPresenceSeen: async () => true,
+    };
+    const resolve = reunionPresence.resolveReunionNote;
+    let resolved: Awaited<ReturnType<typeof resolve>> = { note: null, presence: null };
+    using _reunion = spyOn(reunionPresence, "resolveReunionNote").mockImplementation(async (args) => {
+      resolved = await resolve(args, store);
+      return resolved;
+    });
+
+    try {
+      const context = await buildChatTurnContext(turn);
+
+      expect(resolved.note).toContain(turn.triggererName);
+      expect(context.reunionPresence).toEqual(resolved.presence);
+      expect(context.reunionPresence).toMatchObject({
+        mode: "claimed",
+        userId: turn.userRow.user_id,
+        lineageId: turn.persona.persona_lineage_id,
+      });
+      expect(context.contextItems).toContainEqual(
+        expect.objectContaining({
+          metadataTag: ContextItemTag.CONTEXT_NOTE_INJECTION,
+          parts: [{ type: "text", text: `[System: ${resolved.note}]` }],
+        }),
+      );
+    } finally {
+      await reunionPresence.recordReunionPresence(
+        resolved.presence,
+        { status: "empty_response", streamResults: [], personaResponses: [] },
+        store,
+      );
+    }
   });
 
   it("warns the model on every affected text turn and throttles only the diagnostics", async () => {
@@ -200,12 +255,10 @@ describe("context pipeline prompt model", () => {
   });
 
   it("rebuilds a manual text prompt with the same authors, media, references, dates and prefill", async () => {
-    await initializeLocalizer();
     const { turn } = buildTurn(true, "100000000000000015");
     const { admission } = turn.lockedTurn;
     const { client, message, incoming } = admission;
     const user = message.author;
-    Object.assign(client, { options: { intents: new Set() } });
     const bot = client.user;
     const channel = createGuildTextChannel("inspection-parity", { guildId: turn.serverDiscId });
     const guild = channel.guild;
@@ -378,6 +431,7 @@ describe("context pipeline prompt model", () => {
       prefill: live.assistantPrefill,
     });
     expect(reunion).not.toHaveBeenCalled();
+    expect(live.contextItems.some((item) => item.messageId === `date_spacer_${entries[1].id}`)).toBe(true);
     expect(inspected?.contextItems).toEqual(expected.contextItems);
     expect(live.streamingContext.deliberateToolAllowedNames).toContain("generate_image");
     expect(live.simplifiedMessages.find((item) => item.id === entries[8].id)?.authorName).toBe("Bau");

@@ -20,10 +20,9 @@ import { DISCORD_SELECT_OPTIONS_MAX, validateRawModalLimits } from "@/utils/disc
 import { initializeLocalizer, hasLocaleKey } from "@/utils/text/localizer";
 import { SPEECH_SCRIPT_MARKUPS } from "@/utils/provider/customSpeechEndpointSettings";
 import * as localizerModule from "@/utils/text/localizer";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
-import { expectForEveryLocale } from "../../helpers/localeCases";
+import { expectForEveryLocale, localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 import { useEnvSandbox } from "../../helpers/env";
-import { expectSafePanelPayload } from "../../helpers/panelLimits";
+import { collectTextDisplays, expectSafePanelPayload } from "../../helpers/panelLimits";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -197,8 +196,8 @@ describe("providers panel rendering", () => {
     expect(JSON.stringify(editModal)).not.toContain("rotation-key");
     expect(JSON.stringify(panel)).toContain("personal-providers:v1:");
     expect(JSON.stringify(panel)).not.toContain('"customId":"providers:v1:');
-    expect(JSON.stringify(panel)).toContain("## Personal Providers");
-    expect(JSON.stringify(panel)).not.toContain("## Server Providers");
+    expect(JSON.stringify(panel)).toContain(`## ${localizedCopy("en-US", "commands.providers.personal_title")}`);
+    expect(JSON.stringify(panel)).not.toContain(`## ${localizedCopy("en-US", "commands.providers.title")}`);
     expect(JSON.stringify(panel)).toMatch(localizedProse("en-US", "commands.providers.personal_routing_hint"));
   });
 
@@ -213,9 +212,9 @@ describe("providers panel rendering", () => {
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_label_label"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_label_description"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_api_style_label"));
-    expect(serialized).toContain("e.g. ollama, koboldcpp, vllm, comfyui");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_label_placeholder"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_url_description"));
-    expect(serialized).toContain("https://models.example.com/v1");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.providers.endpoint_url_placeholder"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.api_style_descriptions.ollama-native"));
     expect(serialized).toContain("openai-compatible");
     expect(serialized).toContain("ollama-native");
@@ -276,8 +275,8 @@ describe("providers panel rendering", () => {
     const serialized = JSON.stringify(payload);
     const select = collectComponents(payload).find((component) => component.type === ComponentType.StringSelect);
 
-    expect(serialized).toContain("## Server Providers");
-    expect(serialized).not.toContain("## Personal Providers");
+    expect(serialized).toContain(`## ${localizedCopy("en-US", "commands.providers.title")}`);
+    expect(serialized).not.toContain(`## ${localizedCopy("en-US", "commands.providers.personal_title")}`);
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.empty_heading"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.selector_guidance"));
     expect(serialized).toContain(localizedCopy("en-US", "commands.providers.select_add_provider"));
@@ -303,8 +302,8 @@ describe("providers panel rendering", () => {
       routeNamespace: PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
     });
 
-    expect(JSON.stringify(serverPanel)).toContain("## サーバープロバイダー");
-    expect(JSON.stringify(personalPanel)).toContain("## 個人プロバイダー");
+    expect(JSON.stringify(serverPanel)).toContain(`## ${localizedCopy("ja", "commands.providers.title")}`);
+    expect(JSON.stringify(personalPanel)).toContain(`## ${localizedCopy("ja", "commands.providers.personal_title")}`);
   });
 
   it("renders only populated capability sections with workspace-derived markers", () => {
@@ -317,20 +316,30 @@ describe("providers panel rendering", () => {
       page: { kind: "entry" },
     });
     const textDisplays = collectComponents(payload).filter((component) => component.type === ComponentType.TextDisplay);
-    const body = textDisplays.find((component) => String(component.content).includes("**Text**"));
+    const body = textDisplays.find((component) =>
+      String(component.content).includes(`**${localizedCopy("en-US", "commands.providers.capabilities.text")}**`),
+    );
     const actions = collectComponents(payload).filter((component) => component.type === ComponentType.Button);
 
     expect(String(body?.content)).toContain(localizedCopy("en-US", "commands.providers.marker_workspace_active"));
     expect(String(body?.content)).toContain(localizedCopy("en-US", "commands.providers.marker_provider_fallback"));
     expect(String(body?.content)).toContain(localizedCopy("en-US", "commands.providers.marker_custom_registration"));
     expect(String(body?.content)).toContain(localizedCopy("en-US", "commands.providers.model_selector_guidance"));
-    expect(String(body?.content)).not.toContain("**Image**");
-    expect(String(body?.content)).not.toContain("**Transcription**");
+    expect(String(body?.content)).not.toContain(
+      `**${localizedCopy("en-US", "commands.providers.capabilities.image")}**`,
+    );
+    expect(String(body?.content)).not.toContain(
+      `**${localizedCopy("en-US", "commands.providers.capabilities.transcription")}**`,
+    );
     expect(String(body?.content)).not.toContain(localizedCopy("en-US", "commands.providers.entry_no_models"));
     expect(String(body?.content)).not.toContain("unverified");
     expect(String(body?.content)).not.toContain("Workspace ID");
     expect(String(body?.content)).not.toContain("### Google");
-    expect(actions.filter((action) => action.label !== "Retry").every((action) => action.disabled === true)).toBe(true);
+    expect(
+      actions
+        .filter((action) => action.customId !== "providers:v1:retry:en-US")
+        .every((action) => action.disabled === true),
+    ).toBe(true);
     expect(actions.map((action) => action.label)).toContain(
       localizedCopy("en-US", "commands.providers.remove_provider"),
     );
@@ -347,14 +356,13 @@ describe("providers panel rendering", () => {
       readStatus: "fresh",
       page: { kind: "entry" },
     });
-    const body = collectComponents(payload)
+    const text = collectComponents(payload)
       .filter((component) => component.type === ComponentType.TextDisplay)
-      .find((component) => String(component.content).includes("No models are registered here yet."));
-
-    expect(body).toBeDefined();
-    expect(String(body?.content)).not.toContain("**Text**");
-    expect(String(body?.content).match(/No models are registered/g)).toHaveLength(1);
-    expect(String(body?.content)).toContain(localizedCopy("en-US", "commands.providers.model_selector_guidance"));
+      .map((component) => component.content)
+      .join("\n");
+    expect(text).not.toContain(`**${localizedCopy("en-US", "commands.providers.capabilities.text")}**`);
+    expect(text.split(localizedCopy("en-US", "commands.providers.entry_no_models"))).toHaveLength(2);
+    expect(text).toMatch(localizedProse("en-US", "commands.providers.model_selector_guidance"));
   });
 
   it("renders endpoint and Brave pages without exposing endpoint internals", () => {
@@ -421,7 +429,7 @@ describe("providers panel rendering", () => {
     expect(endpointPayload).not.toContain("### juno");
     expect(endpointPayload).toContain(localizedCopy("en-US", "commands.providers.remove_endpoint"));
     expect(bravePayload).toContain(localizedCopy("en-US", "commands.providers.brave_configured"));
-    expect(bravePayload).toContain("Remove Key");
+    expect(bravePayload).toContain(localizedCopy("en-US", "commands.providers.remove_key"));
     expect(bravePayload).not.toContain("model-select");
     expect(bravePayload).not.toContain(localizedCopy("en-US", "commands.providers.model_selector_guidance"));
     expect(bravePayload).not.toContain("### Brave Search");
@@ -440,7 +448,9 @@ describe("providers panel rendering", () => {
     const serialized = JSON.stringify(payload);
 
     expect(select?.disabled).toBe(true);
-    expect(serialized).toContain("Retry");
+    const retry = collectComponents(payload).find(({ customId }) => customId === "providers:v1:retry:en-US");
+    expect(retry?.type).toBe(ComponentType.Button);
+    expect(retry?.disabled).not.toBe(true);
     expect(serialized).toMatch(localizedProse("en-US", "commands.providers.stale_warning"));
   });
 
@@ -469,9 +479,7 @@ describe("providers panel rendering", () => {
 
     expect((firstSelect?.options as unknown[])?.length).toBe(25);
     expect((secondSelect?.options as unknown[])?.length).toBe(3);
-    expect(JSON.stringify(firstPage)).toContain('"label":"← Previous"');
-    expect(JSON.stringify(firstPage)).toContain('"label":"Page 1 of 2"');
-    expect(JSON.stringify(firstPage)).toContain('"label":"Next →"');
+    expect(JSON.stringify(firstPage)).toContain(localizedPage(1, 2));
     expect(JSON.stringify(firstPage)).not.toContain("providers:v1:range-open:en-US");
     expect(JSON.stringify(secondPage)).toContain("Provider 23");
   });
@@ -521,9 +529,9 @@ describe("providers panel rendering", () => {
       const secondPagination = secondRows[1]?.components ?? [];
 
       expect(firstRows[1]?.components).toHaveLength(3);
-      expect(firstPagination.map((button) => button.label)).toEqual(["← Previous", "Page 1 of 2", "Next →"]);
+      expect(firstPagination[1]?.label).toBe(localizedPage(1, 2));
       expect(firstPagination.map((button) => button.disabled)).toEqual([true, true, false]);
-      expect(secondPagination.map((button) => button.label)).toEqual(["← Previous", "Page 2 of 2", "Next →"]);
+      expect(secondPagination[1]?.label).toBe(localizedPage(2, 2));
       expect(secondPagination.map((button) => button.disabled)).toEqual([false, true, true]);
       expect(firstRows[0]?.components?.[0]?.type).toBe(ComponentType.StringSelect);
       expect(firstRows[1]?.components?.[0]?.customId).toBe(`${routeNamespace}:v1:range:en-US:0`);
@@ -577,7 +585,7 @@ describe("providers panel rendering", () => {
     };
     const rows = container.components.filter((component) => component.type === ComponentType.ActionRow);
     const pagination = rows[1]?.components ?? [];
-    expect(pagination.map((button) => button.label)).toEqual(["← Previous", "Page 1 of 6", "Next →"]);
+    expect(pagination[1]?.label).toBe(localizedPage(1, 6));
     expect(pagination[0]?.customId).toBe("providers:v1:range:en-US:0");
     expect(pagination[2]?.customId).toBe("providers:v1:range:en-US:1");
     expect(JSON.stringify(payload)).not.toContain("providers:v1:range-open:en-US");
@@ -1124,7 +1132,9 @@ describe("providers panel rendering", () => {
     const providerJson = JSON.stringify(providerModal);
 
     expect(providerModal.components).toHaveLength(3);
-    expect(providerJson).toContain("3 additional rotation key(s)");
+    expect(providerJson).toContain(
+      localizedCopy("en-US", "commands.providers.delete_rotation_description", { count: 3 }),
+    );
     expect(providerJson).toContain('"value":"keep"');
     expect(providerJson).toContain('"value":"delete"');
     expect(braveModal.components).toHaveLength(1);
@@ -1172,8 +1182,7 @@ describe("providers panel rendering", () => {
     const json = JSON.stringify(payload);
 
     expect(json).toContain(localizedCopy("en-US", "commands.providers.remove_title"));
-    expect(json).toContain("Google");
-    expect(json).toMatch(localizedProse("en-US", "commands.providers.remove_impact_provider"));
+    expect(json).toMatch(localizedProse("en-US", "commands.providers.remove_impact_provider", { name: "Google" }));
     expect(json).toContain(localizedCopy("en-US", "commands.providers.remove_confirm"));
     expect(json).toContain("remove-confirm:en-US:provider:google");
     expect(json).toContain("remove-cancel:en-US:provider:google");
@@ -1182,7 +1191,7 @@ describe("providers panel rendering", () => {
 
 // Unbounded model lists trigger BASE_TYPE_BAD_LENGTH because Discord caps a TextDisplay at 4000 characters.
 describe("Provider entry body stays inside the TextDisplay budget", () => {
-  it("caps a catalog-sized model list and states how many lines it hid", () => {
+  it("caps a catalog-sized model list and shows both character counts", () => {
     const many = providerEntry("provider:openrouter", "OpenRouter");
     if (many.kind !== "provider") throw new Error("Expected provider fixture");
     many.capabilities[0].models = Array.from({ length: 300 }, (_, index) => ({
@@ -1215,18 +1224,10 @@ describe("Provider entry body stays inside the TextDisplay budget", () => {
       footerCommand: { root: "personal", subcommandGroup: "provider", subcommand: "model-text" },
     });
 
-    const container = panel.components[0] as unknown as { components: Array<{ type: number; content?: string }> };
-    const texts = container.components.filter((component) => typeof component.content === "string");
-    expect(texts.length).toBeGreaterThan(0);
-    for (const text of texts) {
-      // Discord's 4000-char TextDisplay bound: exceeding it rejects the entire payload.
-      expect((text.content as string).length).toBeLessThanOrEqual(4000);
-      expect((text.content as string).length).toBeGreaterThan(0);
-    }
-    // The body takes whatever the rest of the message leaves, so the shown count moves with locale
-    // and receipt; the message-wide total is the bound that must hold.
-    const total = texts.reduce((sum, text) => sum + (text.content as string).length, 0);
-    expect(total).toBeLessThanOrEqual(4000);
-    expect(JSON.stringify(panel)).toMatch(/Showing the first [\d,]+ of 15,848 characters/);
+    expectSafePanelPayload(panel, "Provider model list");
+    const texts = collectTextDisplays(panel);
+    for (const text of texts) expect(text).not.toBeEmpty();
+    const footer = texts.join("\n").match(localizedProse("en-US", "general.text_preview.truncated_footer"))?.[0];
+    expect(footer?.match(/\b\d{1,3}(?:,\d{3})*\b/g)).toHaveLength(2);
   });
 });

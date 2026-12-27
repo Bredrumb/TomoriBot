@@ -84,10 +84,6 @@ describe("persona default — name resolution helpers", () => {
       expect(resolvePresetLineageId(makePreset({ preset_lineage_id: 42 }))).toBe(42);
     });
 
-    it("returns the lineage id when preset_lineage_id is stored as a string number", () => {
-      expect(resolvePresetLineageId(makePreset({ preset_lineage_id: 42 }))).toBe(42);
-    });
-
     it("returns null for a row without a lineage id, whatever its avatar or name", () => {
       const preset = makePreset({
         preset_lineage_id: null,

@@ -115,7 +115,10 @@ Secrets must not appear in logs or user-visible errors.
 
 ### Tests and maintenance cost
 
-A bug fix requires a regression test that fails against the unpatched code.
+Check whether existing tests or validators catch the defect before requesting more coverage.
+If they miss it, request the smallest new or extended case that fails before the fix.
+For wording-only changes, including persona dialogue, expect the relevant checks to run.
+Flag tests that freeze prose without an explicit wording requirement.
 
 Verify that changed tests assert runtime behavior and that their mocks do not hide the tested failure.
 

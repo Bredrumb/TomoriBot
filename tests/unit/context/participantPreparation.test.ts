@@ -406,25 +406,6 @@ describe("participant context preparation", () => {
     }
   });
 
-  it("produces the same plan for equivalent live and snapshot inputs", async () => {
-    const liveFixture = createParticipantContextFixture();
-    const livePlan = await (async (): Promise<PreparedParticipantContext["discoveryPlan"]> => {
-      try {
-        return (await prepare(liveFixture, liveFixture.activePersona)).discoveryPlan;
-      } finally {
-        liveFixture.restoreRepositories();
-      }
-    })();
-
-    const snapshotFixture = createParticipantContextFixture();
-    try {
-      const snapshotPlan = (await prepare(snapshotFixture, snapshotFixture.activePersona)).discoveryPlan;
-      expect(snapshotPlan).toEqual(livePlan);
-    } finally {
-      snapshotFixture.restoreRepositories();
-    }
-  });
-
   it("reuses frozen discovery while rebuilding the active-persona plan", async () => {
     const fixture = createParticipantContextFixture();
     const requestScope = createParticipantRequestScope();

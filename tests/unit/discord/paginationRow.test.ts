@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { ComponentType, type ActionRowData, type ButtonComponentData } from "discord.js";
+import { ButtonStyle, ComponentType, type ActionRowData, type ButtonComponentData } from "discord.js";
 import {
   buildModerationRouteSegments,
   MODERATION_ROUTE_NAMESPACE,
@@ -18,7 +18,7 @@ import { buildPersonalConfigPanelPayload } from "@/utils/discord/ui/personalConf
 import { buildPersonalMemoriesPanelPayload } from "@/utils/discord/ui/personalMemoriesPanel";
 import { dashboardPayload } from "@/utils/metrics/status/statusPageRenderer";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
-import { localizedCopy } from "../../helpers/localeCases";
+import { localizedCopy, localizedPage } from "../../helpers/localeCases";
 import { expectSafePanelPayload } from "../../helpers/panelLimits";
 import { initializeLocalizer } from "@/utils/text/localizer";
 
@@ -83,47 +83,53 @@ function buildRow(rangeIndex: number, rangeCount: number, disabled = false): Act
 }
 
 describe("buildPaginationRow", () => {
-  it("omits the row for a single page", () => {
+  it("omits the row when there is no other page", () => {
+    expect(buildRow(0, 0)).toBeNull();
     expect(buildRow(0, 1)).toBeNull();
   });
 
-  it("renders bounded navigation, a disabled indicator, and the real moderation route seam", () => {
-    const firstRow = buildRow(0, 3);
-    const middleRow = buildRow(1, 3);
-    const lastRow = buildRow(2, 3);
+  it.each([
+    { requested: -5, current: 1, previous: 0, next: 1 },
+    { requested: 0, current: 1, previous: 0, next: 1 },
+    { requested: 1, current: 2, previous: 0, next: 2 },
+    { requested: 2, current: 3, previous: 1, next: 2 },
+    { requested: 99, current: 3, previous: 1, next: 2 },
+  ])("bounds moderation navigation for index $requested", ({ requested, current, previous, next }) => {
+    const row = buildRow(requested, 3);
+    if (!row) throw new Error("Expected pagination controls");
+    expect(row.type).toBe(ComponentType.ActionRow);
+    expect(row.components.map((button) => button.label)).toEqual([
+      localizedCopy("en-US", "general.pagination.previous"),
+      localizedPage(current, 3),
+      localizedCopy("en-US", "general.pagination.next"),
+    ]);
+    expect(row.components.every((button) => button.style === ButtonStyle.Secondary)).toBe(true);
+    expect(row.components.map((button) => button.disabled)).toEqual([current === 1, true, current === 3]);
 
-    expect(firstRow?.type).toBe(ComponentType.ActionRow);
-    expect(firstRow?.components.map((button) => button.label)).toEqual(["← Previous", "Page 1 of 3", "Next →"]);
-    expect(firstRow?.components.map((button) => button.disabled)).toEqual([true, true, false]);
-    expect(middleRow?.components.map((button) => button.disabled)).toEqual([false, true, false]);
-    expect(lastRow?.components.map((button) => button.disabled)).toEqual([false, true, true]);
-
-    for (const row of [firstRow, middleRow, lastRow]) {
-      const ids = row?.components.map((button) => ("customId" in button ? button.customId : "")) ?? [];
-      expect(new Set(ids).size).toBe(3);
+    const ids = row.components.map((button) => ("customId" in button ? button.customId : ""));
+    expect(new Set(ids).size).toBe(3);
+    expect(parseInteractionRoute(ids[1])).toBeNull();
+    for (const [id, rangeIndex] of [
+      [ids[0], previous],
+      [ids[2], next],
+    ] as const) {
+      const route = parseInteractionRoute(id);
+      if (!route) throw new Error("Expected a pagination route");
+      expect(parseModerationPanelRoute(route)).toEqual({
+        action: "range",
+        locale: "en-US",
+        category: "whitelist",
+        page: "channels",
+        rangeIndex,
+      });
     }
-    const indicatorButton = firstRow?.components[1];
-    expect(
-      parseInteractionRoute(indicatorButton && "customId" in indicatorButton ? indicatorButton.customId : ""),
-    ).toBeNull();
-
-    const nextButton = firstRow?.components[2];
-    const nextRoute = parseInteractionRoute(nextButton && "customId" in nextButton ? nextButton.customId : "");
-    expect(nextRoute).not.toBeNull();
-    if (!nextRoute) throw new Error("Expected a pagination route");
-    expect(parseModerationPanelRoute(nextRoute)).toEqual({
-      action: "range",
-      locale: "en-US",
-      category: "whitelist",
-      page: "channels",
-      rangeIndex: 1,
-    });
   });
 
-  it("disables both directional buttons when the row is disabled", () => {
-    const row = buildRow(1, 3, true);
-
-    expect(row?.components.map((button) => button.disabled)).toEqual([true, true, true]);
+  it("disables navigation without changing the indicator ID on a stale repaint", () => {
+    const fresh = buildRow(1, 3);
+    const stale = buildRow(1, 3, true);
+    expect(stale?.components.map((button) => button.disabled)).toEqual([true, true, true]);
+    expect(stale?.components[1]).toEqual(fresh?.components[1]);
   });
 });
 
@@ -204,7 +210,7 @@ describe("moderation pagination wiring", () => {
       });
       const serialized = JSON.stringify(payload);
 
-      expect(serialized).toContain("Page 1 of 2");
+      expect(serialized).toContain(localizedPage(1, 2));
       expect(serialized).toContain(testCase.route);
     }
   });

@@ -51,16 +51,11 @@ import {
   buildWhitelistRoleAddModal,
   type ModerationPanelRenderInput,
 } from "@/utils/discord/ui/moderationPanel";
-import { formatPanelProse } from "@/utils/discord/ui/panelProse";
 import { moderationOperations, type ModerationScopeData } from "@/utils/moderation/moderationOperations";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
-
-function serializedPanelProse(markdown: string): string {
-  return JSON.stringify(formatPanelProse(markdown)).slice(1, -1);
-}
 
 beforeAll(async () => initializeLocalizer());
 
@@ -816,9 +811,7 @@ describe("moderation interaction routes", () => {
     expect(updateCalled).toBe(0);
     const serialized = JSON.stringify(editReplyCalls[0]);
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.member_access_failed"));
-    expect(serialized).toContain(
-      serializedPanelProse("> The modal submission could not be processed. Open the editor again to retry."),
-    );
+    expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.member_access_invalid_input"));
   });
 
   it("blocks writes on submit when refreshed moderation scope is stale or unavailable", async () => {
@@ -971,9 +964,7 @@ describe("moderation interaction routes", () => {
     expect(resolveCalls).toEqual([false, false]);
     const serialized = JSON.stringify(editReplyCalls[0]);
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.member_access_unchanged"));
-    expect(serialized).toContain(
-      serializedPanelProse("> Member permissions already match the requested state. No write was needed."),
-    );
+    expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.member_access_unchanged_detail"));
   });
 
   it("handles repository failure on submit with failure receipt", async () => {
@@ -1021,9 +1012,7 @@ describe("moderation interaction routes", () => {
     expect(resolveCalls).toEqual([false, false]);
     const serialized = JSON.stringify(editReplyCalls[0]);
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.member_access_failed"));
-    expect(serialized).toContain(
-      serializedPanelProse("> The database write failed or permissions changed. Retry to refresh current settings."),
-    );
+    expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.member_access_failed_detail"));
   });
 
   it("reloads and repaints on successful submit, retaining receipt if post-write reload is unavailable", async () => {
@@ -1589,9 +1578,7 @@ describe("moderation interaction routes", () => {
 
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
-      expect(serialized).toContain(
-        serializedPanelProse("> The selected user could not be found or is no longer in this server."),
-      );
+      expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.user_blacklist_add_invalid_user"));
     });
 
     it("repaints with cannot_blacklist_bot receipt when target user is a bot", async () => {
@@ -1696,8 +1683,10 @@ describe("moderation interaction routes", () => {
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_add_success"));
-      expect(serialized).toContain("Added AnonMember to the blacklist.");
-      expect(serialized).toContain("Blacklisted Members `(2)`");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_add_success_detail", { user_name: "AnonMember" }),
+      );
+      expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_count", { count: 2 }));
       expect(serialized).toContain("<@123456789012345678>");
     });
 
@@ -1742,7 +1731,11 @@ describe("moderation interaction routes", () => {
       expect(serialized).toContain(
         localizedCopy("en-US", "commands.moderation.user_blacklist_add_already_blacklisted"),
       );
-      expect(serialized).toContain("ExistingMember is already on the blacklist.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_add_already_blacklisted_detail", {
+          user_name: "ExistingMember",
+        }),
+      );
     });
 
     it("resolves member through current guild membership using default user resolver", async () => {
@@ -1808,7 +1801,9 @@ describe("moderation interaction routes", () => {
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_add_success"));
-      expect(serialized).toContain("Added Mirri to the blacklist.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_add_success_detail", { user_name: "Mirri" }),
+      );
     });
 
     it("repaints with invalid_user receipt when default user resolver member fetch fails or outside guild", async () => {
@@ -1850,9 +1845,7 @@ describe("moderation interaction routes", () => {
 
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
-      expect(serialized).toContain(
-        serializedPanelProse("> The selected user could not be found or is no longer in this server."),
-      );
+      expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.user_blacklist_add_invalid_user"));
     });
   });
 
@@ -2005,7 +1998,11 @@ describe("moderation interaction routes", () => {
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_remove_title"));
-      expect(serialized).toContain("Remove <@123456789012345678> from the blacklist?");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_remove_personalization_description", {
+          user: "<@123456789012345678>",
+        }),
+      );
       expect(serialized).toContain("user-blacklist-remove-confirm");
       expect(serialized).toContain("user-blacklist-remove-cancel");
     });
@@ -2284,7 +2281,11 @@ describe("moderation interaction routes", () => {
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_remove_success"));
-      expect(serialized).toContain("Removed alice from the blacklist.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_remove_personalization_success_detail", {
+          user_name: "alice",
+        }),
+      );
     });
 
     it("successfully removes persona block entry, verifies forceRefresh=false on reload, and renders receipt with persona name", async () => {
@@ -2354,7 +2355,12 @@ describe("moderation interaction routes", () => {
       expect(editReplyCalls).toHaveLength(1);
       const serialized = JSON.stringify(editReplyCalls[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.user_blacklist_remove_success"));
-      expect(serialized).toContain("Removed bob's restriction on **Tomori**.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.user_blacklist_remove_persona_block_success_detail", {
+          user_name: "bob",
+          persona_name: "Tomori",
+        }),
+      );
     });
 
     it("renders failure receipt when removal operation fails", async () => {
@@ -2576,7 +2582,11 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channel_add_success"));
-      expect(serialized).toContain("Updated whitelist settings for #bot-lounge.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.whitelist_channel_add_success_detail", {
+          channel_name: "bot-lounge",
+        }),
+      );
     });
 
     it("rejects a channel that cannot be whitelisted with error receipt", async () => {
@@ -2841,10 +2851,10 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channel_add_unchanged"));
-      expect(serialized).toContain(
-        serializedPanelProse(
-          "> Whitelist settings for #bot-lounge already match the requested state. No write was needed.",
-        ),
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.whitelist_channel_add_unchanged_detail", {
+          channel_name: "bot-lounge",
+        }),
       );
     });
 
@@ -3076,7 +3086,9 @@ describe("moderation interaction routes", () => {
 
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
-      expect(serialized).toContain("### Remove Whitelisted Channel");
+      expect(serialized).toContain(
+        `### ${localizedCopy("en-US", "commands.moderation.whitelist_channel_remove_title")}`,
+      );
       expect(serialized).toContain("moderation:v2:whitelist-channel-remove-confirm:en-US:111222333444555666");
       expect(serialized).toContain("moderation:v2:whitelist-channel-remove-cancel:en-US");
     });
@@ -3129,7 +3141,9 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_changed_receipt"));
-      expect(serialized).not.toContain("### Remove Whitelisted Channel");
+      expect(serialized).not.toContain(
+        `### ${localizedCopy("en-US", "commands.moderation.whitelist_channel_remove_title")}`,
+      );
       expect(serialized).not.toContain("whitelist-channel-remove-confirm");
     });
 
@@ -3181,7 +3195,9 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_changed_receipt"));
-      expect(serialized).not.toContain("### Remove Whitelisted Channel");
+      expect(serialized).not.toContain(
+        `### ${localizedCopy("en-US", "commands.moderation.whitelist_channel_remove_title")}`,
+      );
       expect(serialized).not.toContain("whitelist-channel-remove-confirm");
     });
 
@@ -3214,7 +3230,9 @@ describe("moderation interaction routes", () => {
 
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
-      expect(serialized).not.toContain("### Remove Whitelisted Channel");
+      expect(serialized).not.toContain(
+        `### ${localizedCopy("en-US", "commands.moderation.whitelist_channel_remove_title")}`,
+      );
       expect(serialized).toContain("config:v2:page:en-US:behavior:trigger-access");
       expect(serialized).toContain("moderation:v2:whitelist-channel-add-open:en-US");
     });
@@ -3297,7 +3315,11 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channel_remove_success"));
-      expect(serialized).toContain("Removed #bot-lounge from the whitelist.");
+      expect(serialized).toMatch(
+        localizedProse("en-US", "commands.moderation.whitelist_channel_remove_success_detail", {
+          channel_name: "bot-lounge",
+        }),
+      );
     });
 
     it("renders changed-state receipt and does not call remove operation when channel disappears immediately before confirm", async () => {
@@ -3537,9 +3559,7 @@ describe("moderation interaction routes", () => {
       expect(addCalled).toBe(0);
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
-      expect(serialized).toContain(
-        serializedPanelProse("> The selected user could not be found or is no longer in this server."),
-      );
+      expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.user_blacklist_add_invalid_user"));
     });
 
     it("defaultResolveChannel does not fall back to client.channels.fetch when channel is not in guild", async () => {
@@ -4332,7 +4352,11 @@ describe("moderation whitelist role routes", () => {
         serverwideQuota: 500,
         serverwideQuotaResetsIn: 14,
       });
-      expect(JSON.stringify(edits.at(-1))).toContain("Image Generation quotas updated");
+      expect(JSON.stringify(edits.at(-1))).toContain(
+        localizedCopy("en-US", "commands.moderation.quota_edit_success", {
+          type: localizedCopy("en-US", "commands.moderation.quota_type_image"),
+        }),
+      );
     });
 
     function collectPanelActions(): {

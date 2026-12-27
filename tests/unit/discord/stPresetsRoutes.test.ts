@@ -6,8 +6,10 @@ import {
   createStPresetsInteractionRoute,
   type StPresetsRouteDependencies,
 } from "@/utils/discord/interactions/stPresetsRoutes";
+import { parseInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
+import { localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -104,10 +106,12 @@ function makeDependencies(
       },
       removeStPresetsWithPromotion: async (input) => {
         calls.push(`removeWithPromotion:${input.presetIdsToRemove.join(",")}`);
+        const [removed] = presets.splice(0, 1);
+        activeId = 2;
         return {
           successCount: 1,
           failedNames: [],
-          removedNames: ["Preset 2"],
+          removedNames: [removed.preset_name],
           promotedPreset: preset(2, { is_active: true }),
         };
       },
@@ -516,7 +520,7 @@ describe("ST Presets interaction routes", () => {
 
     expect(calls).toEqual(["deferUpdate", "resolveScope", "editReply"]);
     const rendered = JSON.stringify(editReplyPayload);
-    expect(rendered).toContain('"label":"Page 2 of 2"');
+    expect(rendered).toContain(localizedPage(2, 2));
     expect(rendered).toContain("config:v2:st-presets-range:en-US:0");
     expect(rendered).toContain("config:v2:st-presets-range:en-US:1");
     expect(rendered).toContain("> Description 1");
@@ -766,9 +770,13 @@ describe("ST Presets interaction routes", () => {
     const rendered = JSON.stringify(editReplyPayload);
     expect(rendered).toContain(localizedCopy("en-US", "commands.st-presets.currently_active"));
     expect(rendered).toContain("config:v2:st-presets-nodes-range-select:en-US:1");
-    expect(rendered).toContain('"value":"0","label":"Nodes 1-50"');
-    expect(rendered).toContain('"value":"1","label":"Nodes 51-60"');
-    expect(rendered).not.toContain("Select Page");
+    expect(rendered).toContain(
+      `"value":"0","label":${JSON.stringify(localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 1, end: 50 }))}`,
+    );
+    expect(rendered).toContain(
+      `"value":"1","label":${JSON.stringify(localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 51, end: 60 }))}`,
+    );
+    expect(rendered).not.toContain("config:v2:st-presets-nodes-page:");
   });
 
   it("keeps legacy node-page routes routable without repainting a chooser", async () => {
@@ -800,9 +808,13 @@ describe("ST Presets interaction routes", () => {
     expect(calls).toEqual(["deferUpdate", "resolveScope", "loadToggleableNodes:1", "editReply"]);
     const rendered = JSON.stringify(editReplyPayload);
     // The legacy chooser page snaps to its block, so every range stays selectable.
-    expect(rendered).toContain('"value":"0","label":"Nodes 1-50"');
-    expect(rendered).toContain('"value":"2","label":"Nodes 101-120"');
-    expect(rendered).not.toContain("Select Page");
+    expect(rendered).toContain(
+      `"value":"0","label":${JSON.stringify(localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 1, end: 50 }))}`,
+    );
+    expect(rendered).toContain(
+      `"value":"2","label":${JSON.stringify(localizedCopy("en-US", "commands.st-presets.nodes_range_option", { start: 101, end: 120 }))}`,
+    );
+    expect(rendered).not.toContain("config:v2:st-presets-nodes-page:");
   });
 
   it("clamps oversized node modal routes to the last 50-node page", async () => {
@@ -918,30 +930,37 @@ describe("ST Presets interaction routes", () => {
     expect(calls).toContain("editReply");
   });
 
-  it("delete confirm deletes with promotion and cancel writes nothing", async () => {
+  it("requests confirmation before deletion, supports cancel and reports the promoted preset", async () => {
     const calls: string[] = [];
     const route = createStPresetsInteractionRoute(makeDependencies(calls));
 
-    const cancelInteraction = makeButtonInteraction("config:v2:st-presets-delete-cancel:en-US:1", calls);
+    async function clickDelete(action: "prompt" | "cancel" | "confirm") {
+      calls.length = 0;
+      const customId = `config:v2:st-presets-delete-${action}:en-US:1`;
+      const parsed = parseInteractionRoute(customId);
+      if (!parsed) throw new Error(customId);
+      const interaction = createRouteInteraction({ customId, guildId: "100" });
+      await route.execute({} as Client, interaction as unknown as ButtonInteraction, parsed);
+      expect(interaction.deferred).toBe(true);
+      expect(interaction.edits).toHaveLength(1);
+      return JSON.stringify(interaction.edits[0]);
+    }
 
-    await route.execute({} as Client, cancelInteraction, {
-      namespace: "config",
-      version: "v2",
-      segments: ["st-presets-delete-cancel", "en-US", "1"],
-    });
+    const prompt = await clickDelete("prompt");
+    expect(calls).toEqual(["resolveScope"]);
+    expect(prompt).toContain("config:v2:st-presets-delete-confirm:en-US:1");
+    expect(prompt).toContain("config:v2:st-presets-delete-cancel:en-US:1");
 
-    expect(calls).toEqual(["deferUpdate", "resolveScope", "editReply"]);
+    expect(await clickDelete("cancel")).toContain("config:v2:st-presets-delete-prompt:en-US:1");
+    expect(calls).toEqual(["resolveScope"]);
 
-    calls.length = 0;
-    const confirmInteraction = makeButtonInteraction("config:v2:st-presets-delete-confirm:en-US:1", calls);
-
-    await route.execute({} as Client, confirmInteraction, {
-      namespace: "config",
-      version: "v2",
-      segments: ["st-presets-delete-confirm", "en-US", "1"],
-    });
-
-    expect(calls).toEqual(["deferUpdate", "resolveScope", "removeWithPromotion:1", "resolveScope-fresh", "editReply"]);
+    expect(await clickDelete("confirm")).toMatch(
+      localizedProse("en-US", "commands.st-presets.deleted_and_promoted_receipt_detail", {
+        name: "Preset 1",
+        promoted: "Preset 2",
+      }),
+    );
+    expect(calls).toEqual(["resolveScope", "removeWithPromotion:1", "resolveScope-fresh"]);
   });
 
   it("blocks writes on stale or unavailable state", async () => {
@@ -1004,7 +1023,9 @@ describe("ST Presets interaction routes", () => {
       segments: ["st-presets-add-open", "en-US"],
     });
     expect(calls).toEqual(["reply-denied"]);
-    expect(JSON.stringify(replyPayload)).toContain("Manage Server");
+    expect(JSON.stringify(replyPayload)).toMatch(
+      localizedProse("en-US", "general.errors.permission_denied_description"),
+    );
 
     calls.length = 0;
     const selectAdd = makeSelectInteraction("config:v2:st-presets-select:en-US", ["add"], calls, nonManagerOverrides);
@@ -1032,7 +1053,9 @@ describe("ST Presets interaction routes", () => {
       segments: ["st-presets-select", "en-US"],
     });
     expect(calls).toEqual(["deferUpdate", "editReply-denied"]);
-    expect(JSON.stringify(editReplyPayload)).toContain("Manage Server");
+    expect(JSON.stringify(editReplyPayload)).toMatch(
+      localizedProse("en-US", "general.errors.permission_denied_description"),
+    );
     expect(calls).not.toContain("activate:2");
 
     calls.length = 0;

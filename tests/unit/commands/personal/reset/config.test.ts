@@ -189,20 +189,4 @@ describe("/personal reset config handler", () => {
       color: ColorCode.ERROR,
     });
   });
-
-  it("delegates personal reset exclusively to executePersonalReset with the target userId", async () => {
-    const interaction = createMockInteraction();
-    const { deps, calls } = createMockDeps();
-
-    await execute({} as Client, interaction, mockUserData, LOCALE, deps);
-
-    expect(calls.promptWithConfirmation).toHaveLength(1);
-    expect(calls.executePersonalReset).toEqual([{ userId: USER_ID }]);
-    expect(calls.replyInfoEmbed).toHaveLength(1);
-    expect(calls.replyInfoEmbed[0]).toMatchObject({
-      titleKey: "commands.personal.reset.config.success_title",
-      descriptionKey: "commands.personal.reset.config.success_description",
-      color: ColorCode.SUCCESS,
-    });
-  });
 });

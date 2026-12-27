@@ -25,6 +25,10 @@ export function localizedCopy(locale: string, key: string, variables: CopyVariab
   return localizer(locale, key, variables);
 }
 
+export function localizedPage(current: number, total: number): string {
+  return localizedCopy("en-US", "general.pagination.page_info", { current, total });
+}
+
 export function localizedProse(locale: string, key: string, variables: CopyVariables = {}): RegExp {
   const words = localizedCopy(locale, key, variables).trim().split(/\s+/).map(proseWordPattern);
   return new RegExp(words.join(WRAPPED_WHITESPACE), "u");

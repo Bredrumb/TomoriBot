@@ -7,60 +7,31 @@ describe("preset prompt inputs", () => {
     characterDescription: "A careful archivist.",
     speechExamples: "Measured and precise.",
   };
+  const caption = "Tall, silver hair, green coat.";
+  const card = '{"attribute_list":["card"]}';
 
-  test("carries the vision caption into a labelled section", () => {
-    const prompt = buildPresetPrompt({ ...base, appearanceDescription: "Tall, silver hair, green coat." });
+  test("keeps the uploaded card and vision caption in separate sections", () => {
+    const prompt = buildPresetPrompt({ ...base, appearanceDescription: caption, existingPresetContext: card });
+    const sections = prompt.split("\n\n");
 
-    expect(prompt).toContain("Appearance Observed In The Uploaded Image:");
-    expect(prompt).toContain("Tall, silver hair, green coat.");
+    expect(sections).toContain(card);
+    expect(sections.indexOf(caption)).toBeGreaterThan(sections.indexOf(card) + 1);
   });
 
-  test("keeps the caption distinct from uploaded card data", () => {
-    // Reusing one slot would tell the model that a vision description is structured card input.
-    const prompt = buildPresetPrompt({
-      ...base,
-      appearanceDescription: "caption text",
-      existingPresetContext: '{"attribute_list":["card"]}',
-    });
-
-    expect(prompt).toContain("Existing Character Data (from uploaded card/preset):");
-    expect(prompt).toContain("Appearance Observed In The Uploaded Image:");
-    expect(prompt.indexOf("Appearance Observed In The Uploaded Image:")).toBeGreaterThan(
-      prompt.indexOf("Existing Character Data"),
+  test("treats blank card and caption inputs as absent", () => {
+    expect(buildPresetPrompt({ ...base, appearanceDescription: " ", existingPresetContext: "\n" })).toBe(
+      buildPresetPrompt(base),
     );
   });
 
-  test("omits both sections when neither input exists", () => {
-    const prompt = buildPresetPrompt(base);
+  test("requests a search only when the provider still needs to perform it", () => {
+    const withCaption = { ...base, appearanceDescription: caption };
+    const baseline = buildPresetPrompt(withCaption);
+    const search = { ...withCaption, useWebSearch: true };
 
-    expect(prompt).not.toContain("Appearance Observed In The Uploaded Image:");
-    expect(prompt).not.toContain("Existing Character Data");
-    expect(prompt).not.toContain("Web Search Instructions:");
-  });
-
-  test("tells a tool-calling provider to search when search is requested", () => {
-    const prompt = buildPresetPrompt({ ...base, useWebSearch: true });
-
-    expect(prompt).toContain("Web Search Instructions:");
-    expect(prompt).toContain("web search tools");
-  });
-
-  test("stays silent about search tools when the caller already ran the search", () => {
-    // Google prefetches results and exposes no search tools, so instructing the model to call
-    // them would ask for a tool it was never given.
-    const prompt = buildPresetPrompt({ ...base, useWebSearch: true }, { webSearchResultsProvided: true });
-
-    expect(prompt).not.toContain("Web Search Instructions:");
-    expect(prompt).not.toContain("web search tools");
-  });
-
-  test("still includes the caption when search results were provided", () => {
-    const prompt = buildPresetPrompt(
-      { ...base, useWebSearch: true, appearanceDescription: "captioned look" },
-      { webSearchResultsProvided: true },
-    );
-
-    expect(prompt).toContain("Appearance Observed In The Uploaded Image:");
-    expect(prompt).toContain("captioned look");
+    expect(baseline.split("\n\n")).toContain(caption);
+    expect(baseline).not.toMatch(/\bsearch\b/i);
+    expect(buildPresetPrompt(search)).toMatch(/\bsearch\b/i);
+    expect(buildPresetPrompt(search, { webSearchResultsProvided: true })).toBe(baseline);
   });
 });

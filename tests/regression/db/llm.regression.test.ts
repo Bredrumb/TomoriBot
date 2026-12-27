@@ -1,24 +1,27 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { llmModelRepo } from "@/utils/db/repositories";
-import { DB_TESTS_AVAILABLE, setupTestDb } from "./setup/testDb";
+import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("LLM — regression", () => {
   beforeAll(async () => {
     await setupTestDb();
   });
 
-  it("loadAvailableLlms returns at least one non-deprecated model", async () => {
-    const llms = await llmModelRepo.loadAvailableLlms();
-    if (!llms) throw new Error("loadAvailableLlms returned null");
-    expect(llms.length).toBeGreaterThan(0);
-    expect(llms.every((l) => !l.is_deprecated)).toBe(true);
-  });
+  it("loadAvailableLlms includes deprecated models only when requested", async () => {
+    const [deprecated] = await testSql<{ llm_id: number }[]>`
+      SELECT llm_id FROM llms WHERE is_deprecated LIMIT 1
+    `;
+    if (!deprecated) throw new Error("Expected a deprecated model in the seed catalog");
 
-  it("loadAvailableLlms with includeDeprecated=true returns >= non-deprecated count", async () => {
-    const active = await llmModelRepo.loadAvailableLlms(false);
+    const active = await llmModelRepo.loadAvailableLlms();
     const all = await llmModelRepo.loadAvailableLlms(true);
     if (!active || !all) throw new Error("loadAvailableLlms returned null");
-    expect(all.length).toBeGreaterThanOrEqual(active.length);
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.every((model) => !model.is_deprecated)).toBe(true);
+    expect(active.map((model) => model.llm_id)).not.toContain(deprecated.llm_id);
+    const allIds = all.map((model) => model.llm_id);
+    expect(allIds).toContain(active[0].llm_id);
+    expect(allIds).toContain(deprecated.llm_id);
   });
 
   it("loadLlmById returns a known LLM", async () => {

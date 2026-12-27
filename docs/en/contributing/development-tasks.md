@@ -115,16 +115,19 @@ name the failure it prevents.
 ### Tests
 <!-- anchor: tests -->
 
-- Test behavior, regression risk, or an interface other code depends on (an exported API, a stored
-  data shape, a Discord limit). A bug fix gets the regression test that would have caught it.
+- Name the behavior or contract at risk and check existing coverage. If current checks miss a bug,
+  add or extend the smallest case that fails before the fix and passes afterward.
+- For wording-only edits, run existing checks. Add a test only if the exact wording is required.
+  For example, after rewriting persona dialogue, run `bun run check-seed-catalogs` to verify
+  that each input has a reply.
 - Do not test that wiring or a helper merely exists.
 - Loop locales or panels inside one test that collects every failure, instead of generating one test
   per locale. `expectForEveryLocale` and `collectCaseFailures` in `tests/helpers/localeCases.ts` do
   the collecting.
 - Assert localized copy by key, never by quoting its English. Use `localizedCopy(locale, key)`, or
   `localizedProse` when panel formatting may wrap the line. Both fail on an unknown key, so a copy
-  edit passes while a wrong or deleted key does not. Quote a literal only for an identifier, such
-  as a command name, or for text the test itself supplied.
+  edit passes while a wrong or deleted key does not. Compare identifiers such as command names
+  and text supplied by the test directly.
 - Assert an exact count or a complete member list only when that exact count or list is what must
   not change. Otherwise assert stable IDs, uniqueness, or that the required members are present.
 - Optional local servers (`servers/`), installers, and devtools do not get dedicated test suites or

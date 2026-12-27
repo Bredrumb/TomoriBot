@@ -91,6 +91,16 @@ function makePerUserClockState() {
   };
 }
 
+async function resolveAndSettle(
+  args: Parameters<typeof resolveReunionNote>[0],
+  store: ReunionPresenceStore,
+  result: GenerationTurnResult,
+) {
+  const reunion = await resolveReunionNote(args, store);
+  await recordReunionPresence(reunion.presence, result, store);
+  return reunion;
+}
+
 describe("ReunionClaimRegistry", () => {
   it("allows only one active claim for a persona lineage and user", () => {
     const registry = new ReunionClaimRegistry();
@@ -134,12 +144,11 @@ describe("ReunionClaimRegistry", () => {
       },
       store,
     );
-    const live = await resolveReunionNote(args, store);
+    const live = await resolveAndSettle(args, store, emptyResult);
     expect(preview?.note).toBeTruthy();
     expect(preview?.note).toBe(live.note);
     expect(live.presence?.mode).toBe("claimed");
     expect(clock.writtenUserIds).toEqual([]);
-    await recordReunionPresence(live.presence, emptyResult, store);
   });
 
   it("suppresses a concurrent channel until one successful delivery consumes the reunion", async () => {
@@ -157,18 +166,19 @@ describe("ReunionClaimRegistry", () => {
     const first = await resolveReunionNote(makeResolveArgs(HOST_USER_ID), store);
     const concurrent = await resolveReunionNote(makeResolveArgs(HOST_USER_ID), store);
 
-    expect(first.note).toContain("Alice hasn't interacted with you specifically since");
+    try {
+      await recordReunionPresence(concurrent.presence, completedResult, store);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      await recordReunionPresence(first.presence, completedResult, store);
+    }
+    expect(first.note).toContain("Alice");
     expect(first.presence?.mode).toBe("claimed");
     expect(concurrent.note).toBeNull();
     expect(concurrent.presence?.mode).toBe("deferred");
-
-    await recordReunionPresence(concurrent.presence, completedResult, store);
-    expect(write).not.toHaveBeenCalled();
-
-    await recordReunionPresence(first.presence, completedResult, store);
     expect(write).toHaveBeenCalledTimes(1);
 
-    const afterDelivery = await resolveReunionNote(makeResolveArgs(HOST_USER_ID), store);
+    const afterDelivery = await resolveAndSettle(makeResolveArgs(HOST_USER_ID), store, emptyResult);
     expect(afterDelivery.note).toBeNull();
     expect(afterDelivery.presence?.mode).toBe("record");
   });
@@ -186,14 +196,13 @@ describe("ReunionClaimRegistry", () => {
     const firstPromise = resolveReunionNote(makeResolveArgs(32), store);
     const concurrent = await resolveReunionNote(makeResolveArgs(32), store);
 
+    finishRead?.({ lastPreviousDayAt: new Date("2026-07-01T00:00:00Z"), seenToday: false });
+    const first = await firstPromise;
+    await recordReunionPresence(first.presence, emptyResult, store);
+    expect(first.presence?.mode).toBe("claimed");
     expect(concurrent.note).toBeNull();
     expect(concurrent.presence?.mode).toBe("deferred");
     expect(read).toHaveBeenCalledTimes(1);
-
-    finishRead?.({ lastPreviousDayAt: new Date("2026-07-01T00:00:00Z"), seenToday: false });
-    const first = await firstPromise;
-    expect(first.presence?.mode).toBe("claimed");
-    await recordReunionPresence(first.presence, emptyResult, store);
   });
 
   it("counts an interrupted voice reply once its audible prefix is known", async () => {
@@ -205,16 +214,19 @@ describe("ReunionClaimRegistry", () => {
     const { store } = makePresenceStore({ getUserPersonaReunionInfo: read, recordPresenceSeen: write });
     const first = await resolveReunionNote(args, store);
     await recordReunionPresence(first.presence, { status: "skipped", streamResults: [], personaResponses: [] }, store);
-    expect(write).not.toHaveBeenCalled();
-
-    heard.resolve("Welcome");
-    await Bun.sleep(0);
-    const next = await resolveReunionNote(
+    try {
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      heard.resolve("Welcome");
+      await Bun.sleep(0);
+    }
+    const next = await resolveAndSettle(
       {
         ...args,
         spokenTurn: createSpokenTurn({ reunionSpeakers: spokenTurn.reunionSpeakers }),
       },
       store,
+      emptyResult,
     );
     expect(next.presence?.mode).toBe("record");
     expect(next.note).toBeNull();
@@ -228,10 +240,8 @@ describe("ReunionClaimRegistry", () => {
       getUserPersonaReunionInfo: async () => ({ lastPreviousDayAt: null, seenToday: false }),
       recordPresenceSeen: write,
     });
-    const first = await resolveReunionNote(makeResolveArgs(33), store);
-
-    expect(first.note).toContain("very first time");
-    await recordReunionPresence(first.presence, toolDeliveredResult, store);
+    const first = await resolveAndSettle(makeResolveArgs(33), store, toolDeliveredResult);
+    expect(first.note).toContain("Alice");
 
     expect(write).toHaveBeenCalledTimes(1);
   });
@@ -245,16 +255,13 @@ describe("ReunionClaimRegistry", () => {
     const { store } = makePresenceStore({ getUserPersonaReunionInfo: read, recordPresenceSeen: write });
 
     const first = await resolveReunionNote(makeResolveArgs(31), store);
-    const concurrent = await resolveReunionNote(makeResolveArgs(31), store);
-
-    await recordReunionPresence(concurrent.presence, completedResult, store);
+    await resolveAndSettle(makeResolveArgs(31), store, completedResult);
     await recordReunionPresence(first.presence, emptyResult, store);
     expect(write).not.toHaveBeenCalled();
 
-    const retry = await resolveReunionNote(makeResolveArgs(31), store);
-    expect(retry.note).toContain("Alice hasn't interacted with you specifically since");
+    const retry = await resolveAndSettle(makeResolveArgs(31), store, emptyResult);
+    expect(retry.note).toContain("Alice");
     expect(retry.presence?.mode).toBe("claimed");
-    await recordReunionPresence(retry.presence, emptyResult, store);
   });
 
   it("neither greets nor clocks the originator when the turn answers another persona", async () => {
@@ -264,7 +271,7 @@ describe("ReunionClaimRegistry", () => {
     }));
     const { store } = makePresenceStore({ getUserPersonaReunionInfo: read });
 
-    const resolved = await resolveReunionNote({ ...makeResolveArgs(34), isPersonaSpeaker: true }, store);
+    const resolved = await resolveAndSettle({ ...makeResolveArgs(34), isPersonaSpeaker: true }, store, emptyResult);
 
     expect(resolved).toEqual({ note: null, presence: null });
     expect(read).not.toHaveBeenCalled();
@@ -287,20 +294,12 @@ describe("resolveReunionNote — proxied identity clocks", () => {
     const clock = makePerUserClockState();
     const presence = makePresenceStore({ getUserPersonaReunionInfo: clock.read, recordPresenceSeen: clock.write });
 
-    const firstMeeting = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    expect(firstMeeting.note).toBe(
-      "Locke is talking to you for the very first time, from an account you already know. Welcome them naturally and ask something friendly to get to know them.",
-    );
-    // The note is guidance, so the proof is which clock the turn committed to.
-    expect(firstMeeting.presence?.userId).toBe(LOCKE_USER_ID);
-    await recordReunionPresence(firstMeeting.presence, completedResult, presence.store);
-
-    const siblingFirstMeeting = await resolveReunionNote(makeProxiedArgs(ren), presence.store);
-    expect(siblingFirstMeeting.note).toBe(
-      "Ren is talking to you for the very first time, from an account you already know. Welcome them naturally and ask something friendly to get to know them.",
-    );
-    expect(siblingFirstMeeting.presence?.userId).toBe(REN_USER_ID);
-    await recordReunionPresence(siblingFirstMeeting.presence, completedResult, presence.store);
+    for (const member of [locke, ren]) {
+      const meeting = await resolveAndSettle(makeProxiedArgs(member), presence.store, completedResult);
+      expect(meeting.note).toContain(member.name);
+      expect(meeting.note).toMatch(/account/i);
+      expect(meeting.presence).toMatchObject({ mode: "claimed", userId: member.userId });
+    }
 
     expect(clock.writtenUserIds).toEqual([LOCKE_USER_ID, REN_USER_ID]);
   });
@@ -309,18 +308,15 @@ describe("resolveReunionNote — proxied identity clocks", () => {
     const clock = makePerUserClockState();
     const presence = makePresenceStore({ getUserPersonaReunionInfo: clock.read, recordPresenceSeen: clock.write });
 
-    const first = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    await recordReunionPresence(first.presence, completedResult, presence.store);
+    await resolveAndSettle(makeProxiedArgs(locke), presence.store, completedResult);
 
-    const sameDay = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
+    const sameDay = await resolveAndSettle(makeProxiedArgs(locke), presence.store, completedResult);
     expect(sameDay.note).toBeNull();
     expect(sameDay.presence?.mode).toBe("record");
-    await recordReunionPresence(sameDay.presence, completedResult, presence.store);
 
-    const sibling = await resolveReunionNote(makeProxiedArgs(ren), presence.store);
-    expect(sibling.note).toContain("very first time");
+    const sibling = await resolveAndSettle(makeProxiedArgs(ren), presence.store, completedResult);
+    expect(sibling.note).toContain(ren.name);
     expect(sibling.presence?.userId).toBe(REN_USER_ID);
-    await recordReunionPresence(sibling.presence, completedResult, presence.store);
   });
 
   it("produces a member-specific reunion after a gap, even while the shared account stays active", async () => {
@@ -331,17 +327,17 @@ describe("resolveReunionNote — proxied identity clocks", () => {
     clock.seedHistory(HOST_USER_ID, new Date(Date.now() - 60 * 60 * 1000));
     clock.seedHistory(REN_USER_ID, new Date(Date.now() - 60 * 60 * 1000));
 
-    const reunion = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    expect(reunion.note).toContain("Locke hasn't interacted with you specifically since");
-    expect(reunion.note).toContain("(8 days ago)");
-    expect(reunion.note).not.toContain("the account they share");
-    expect(reunion.note).not.toContain("has not been around");
+    const reunion = await resolveAndSettle(makeProxiedArgs(locke), presence.store, completedResult);
+    expect(reunion.note).toContain(locke.name);
+    expect(reunion.note).toContain("8 days ago");
+    expect(reunion.note).not.toMatch(/account|server/i);
     expect(reunion.presence?.userId).toBe(LOCKE_USER_ID);
-    await recordReunionPresence(reunion.presence, completedResult, presence.store);
 
-    expect((await resolveReunionNote(makeProxiedArgs(ren), presence.store)).note).toBeNull();
-
-    expect((await resolveReunionNote(makeResolveArgs(HOST_USER_ID), presence.store)).note).toBeNull();
+    for (const args of [makeProxiedArgs(ren), makeResolveArgs(HOST_USER_ID)]) {
+      const recent = await resolveAndSettle(args, presence.store, emptyResult);
+      expect(recent.note).toBeNull();
+      expect(recent.presence?.mode).toBe("record");
+    }
     expect(clock.writtenUserIds).toEqual([LOCKE_USER_ID]);
   });
 
@@ -350,15 +346,13 @@ describe("resolveReunionNote — proxied identity clocks", () => {
     const write = mock(async () => true);
     const presence = makePresenceStore({ getUserPersonaReunionInfo: read, recordPresenceSeen: write });
 
-    const failed = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    expect(failed.note).toContain("very first time");
-    await recordReunionPresence(failed.presence, emptyResult, presence.store);
+    const failed = await resolveAndSettle(makeProxiedArgs(locke), presence.store, emptyResult);
+    expect(failed.note).toContain(locke.name);
     expect(write).not.toHaveBeenCalled();
 
-    const retry = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    expect(retry.note).toContain("Locke is talking to you for the very first time");
+    const retry = await resolveAndSettle(makeProxiedArgs(locke), presence.store, completedResult);
+    expect(retry.note).toBe(failed.note);
     expect(retry.presence?.mode).toBe("claimed");
-    await recordReunionPresence(retry.presence, completedResult, presence.store);
     expect(write).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledWith({ serverId: 5, userId: LOCKE_USER_ID, lineageId: 10 });
   });
@@ -369,9 +363,10 @@ describe("resolveReunionNote — proxied identity clocks", () => {
 
     // Admission persists the identity before it builds context, so a stable speaker with no
     // row is an inconsistent state: it must inject nothing rather than clock the host.
-    const resolved = await resolveReunionNote(
+    const resolved = await resolveAndSettle(
       { ...makeProxiedArgs(locke), proxiedIdentityUserDiscId: "pk:33333333-3333-4333-8333-333333333333" },
       store,
+      emptyResult,
     );
 
     expect(resolved.note).toBeNull();
@@ -383,24 +378,27 @@ describe("resolveReunionNote — proxied identity clocks", () => {
     const clock = makePerUserClockState();
     const presence = makePresenceStore({ getUserPersonaReunionInfo: clock.read, recordPresenceSeen: clock.write });
 
-    const resolved = await resolveReunionNote({ ...makeProxiedArgs(locke), proxiedIdentityName: "  " }, presence.store);
-
-    expect(resolved.note).toContain("Alice is talking to you");
+    const resolved = await resolveAndSettle(
+      { ...makeProxiedArgs(locke), proxiedIdentityName: "  " },
+      presence.store,
+      completedResult,
+    );
+    expect(resolved.note).toContain("Alice");
     expect(resolved.presence?.userId).toBe(LOCKE_USER_ID);
-    await recordReunionPresence(resolved.presence, completedResult, presence.store);
   });
 
   it("leaves the host account's non-proxy clock untouched beside a member's", async () => {
     const clock = makePerUserClockState();
     const presence = makePresenceStore({ getUserPersonaReunionInfo: clock.read, recordPresenceSeen: clock.write });
 
-    const hostTurn = await resolveReunionNote(makeResolveArgs(HOST_USER_ID), presence.store);
-    expect(hostTurn.note).toContain("Alice is talking to you directly for the very first time");
+    const hostTurn = await resolveAndSettle(makeResolveArgs(HOST_USER_ID), presence.store, completedResult);
+    expect(hostTurn.note).toContain("Alice");
+    expect(hostTurn.note).not.toMatch(/account/i);
     expect(hostTurn.presence?.userId).toBe(HOST_USER_ID);
-    await recordReunionPresence(hostTurn.presence, completedResult, presence.store);
 
-    const memberTurn = await resolveReunionNote(makeProxiedArgs(locke), presence.store);
-    expect(memberTurn.note).toContain("Locke is talking to you for the very first time");
+    const memberTurn = await resolveAndSettle(makeProxiedArgs(locke), presence.store, emptyResult);
+    expect(memberTurn.note).toContain(locke.name);
+    expect(memberTurn.note).toMatch(/account/i);
     expect(memberTurn.presence?.userId).toBe(LOCKE_USER_ID);
 
     expect(clock.writtenUserIds).toEqual([HOST_USER_ID]);

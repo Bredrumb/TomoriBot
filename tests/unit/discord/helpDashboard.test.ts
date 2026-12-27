@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
   ComponentType,
+  ButtonStyle,
   MessageFlags,
   type ActionRowComponentData,
   type ActionRowData,
@@ -24,6 +25,7 @@ import {
 } from "@/utils/discord/ui/helpDashboard";
 import { formatPanelProse } from "@/utils/discord/ui/panelProse";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
+import { localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => {
   await initializeLocalizer();
@@ -85,7 +87,11 @@ describe("help dashboard", () => {
     const container = getContainer("en-US", "setup", "personal-profile");
     const categoryRow = container.components[0];
     expect(categoryRow.type).toBe(ComponentType.ActionRow);
-    expect("components" in categoryRow ? categoryRow.components : []).toHaveLength(4);
+    expect(categoryRow).toMatchObject({
+      components: HELP_CATEGORIES.map(({ id }) => ({
+        style: id === "setup" ? ButtonStyle.Primary : ButtonStyle.Secondary,
+      })),
+    });
     expect(container.accentColor).toBe(0x65c6c5);
     expect(getContainer("en-US", "features", "multiple-personas").accentColor).toBe(0x65c6c5);
   });
@@ -261,7 +267,11 @@ describe("help dashboard", () => {
     expect(serialized).toContain(localizer("en-US", "commands.help.multiple_personas.bringing_in_title"));
     expect(serialized).toContain(localizer("en-US", "commands.help.multiple_personas.where_to_find_title"));
     expect(serialized).toContain(localizer("en-US", "commands.help.multiple_personas.talking_title"));
-    expect(serialized).toContain("Share one of your own with `/persona export`");
+    expect(serialized).toMatch(
+      localizedProse("en-US", "commands.help.multiple_personas.footer", {
+        personaExport: "`/persona export`",
+      }),
+    );
   });
 
   it("derives the flattened stop count for each category from the catalog", () => {

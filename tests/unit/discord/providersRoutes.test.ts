@@ -6,7 +6,6 @@ import { buildImageModelPicker } from "@/utils/discord/ui/imageModelPicker";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import { validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
   MessageFlags,
   MessageFlagsBitField,
@@ -49,7 +48,7 @@ import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { createPersona } from "../../helpers/fixtures";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as providerOptionRegistry from "@/utils/provider/providerOptionRegistry";
-import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { localizedCopy, localizedPage, localizedProse } from "../../helpers/localeCases";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 
@@ -302,7 +301,10 @@ function parsed(customId: string) {
 }
 
 describe("providers routes", () => {
+  const wireActions = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
+
   it("decodes every literal v1 wire string to its exact route", () => {
+    expect(Object.keys(PROVIDERS_ROUTE_CODECS).sort()).toEqual(wireActions);
     for (const [customId, expected] of WIRE_CONTRACT_V1) {
       expect(parseProvidersPanelRoute(parsed(customId), PROVIDERS_ROUTE_NAMESPACE)).toEqual(expected);
     }
@@ -331,84 +333,8 @@ describe("providers routes", () => {
     }
   });
 
-  it("guarantees action exhaustiveness across catalog, accepted actions, wire contract, and route handler comparisons", () => {
-    const ACCEPTED_ACTIONS = [
-      "add-submit",
-      "edit-endpoint-open",
-      "edit-endpoint-submit",
-      "edit-provider-open",
-      "edit-provider-submit",
-      "endpoint-submit",
-      "image-models-open",
-      "image-models-page",
-      "image-models-submit",
-      "model-close",
-      "model-open",
-      "model-range",
-      "model-select",
-      "model-submit",
-      "range",
-      "range-cancel",
-      "range-open",
-      "range-page",
-      "remove-cancel",
-      "remove-confirm",
-      "remove-prompt",
-      "retry",
-      "verify-open",
-      "verify-submit",
-      "select",
-    ].sort();
-
-    const wireActions: string[] = [...new Set(WIRE_CONTRACT_V1.map(([, route]) => route.action))].sort();
-    const codecTableActions = Object.keys(PROVIDERS_ROUTE_CODECS).sort();
-
-    const routesSource = readFileSync(
-      new URL("../../../src/utils/discord/interactions/providersRoutes.ts", import.meta.url),
-      "utf8",
-    );
-    const handlerActions = new Set([...routesSource.matchAll(/route\.action === "([a-z0-9-]+)"/g)].map((m) => m[1]));
-
-    expect(wireActions).toEqual(ACCEPTED_ACTIONS);
-    expect(codecTableActions).toEqual(ACCEPTED_ACTIONS);
-
-    expect(handlerActions.size).toBe(ACCEPTED_ACTIONS.length);
-    expect([...handlerActions].sort()).toEqual(ACCEPTED_ACTIONS);
-    expect(ACCEPTED_ACTIONS.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !ACCEPTED_ACTIONS.includes(a))).toEqual([]);
-    expect(codecTableActions.filter((a) => !handlerActions.has(a))).toEqual([]);
-    expect([...handlerActions].filter((a) => !codecTableActions.includes(a))).toEqual([]);
-  });
-
   it("guarantees producer coverage against production UI and modal surfaces with explicit allowlist for producerless actions", () => {
     const PRODUCERLESS_ACTIONS = ["model-open", "model-close", "range-cancel", "range-open", "range-page"] as const;
-    const ACCEPTED_ACTIONS = [
-      "add-submit",
-      "edit-endpoint-open",
-      "edit-endpoint-submit",
-      "edit-provider-open",
-      "edit-provider-submit",
-      "endpoint-submit",
-      "image-models-open",
-      "image-models-page",
-      "image-models-submit",
-      "model-close",
-      "model-open",
-      "model-range",
-      "model-select",
-      "model-submit",
-      "range",
-      "range-cancel",
-      "range-open",
-      "range-page",
-      "remove-cancel",
-      "remove-confirm",
-      "remove-prompt",
-      "retry",
-      "verify-open",
-      "verify-submit",
-      "select",
-    ].sort();
 
     const customIds: string[] = [];
 
@@ -571,7 +497,7 @@ describe("providers routes", () => {
     }
 
     const unionedActions = [...new Set([...producedActions, ...PRODUCERLESS_ACTIONS])].sort();
-    expect(unionedActions).toEqual(ACCEPTED_ACTIONS);
+    expect(unionedActions).toEqual(wireActions);
   });
 
   it("enforces exact 100-character bound for the maximum personal route and covers guild namespace", () => {
@@ -969,7 +895,7 @@ describe("providers routes", () => {
     expect(calls).toEqual(["deferUpdate", "reload", "write:google:false", "reload", "editReply"]);
   });
 
-  it("reauthorizes and re-resolves the target after destructive confirmation", async () => {
+  it("prompts without writing and reloads the provider before confirming removal", async () => {
     const calls: string[] = [];
     const customId = buildProvidersRouteId(PROVIDERS_ROUTE_NAMESPACE, {
       action: "remove-confirm",
@@ -1001,6 +927,12 @@ describe("providers routes", () => {
         },
       },
     });
+
+    const prompt = createRouteInteraction({ customId: "providers:v1:remove-prompt:en-US:provider:google" });
+    await route.execute({} as Client, prompt as never, parsed(prompt.customId));
+    expect(JSON.stringify(prompt.edits[0])).toContain(customId);
+    expect(calls).toEqual(["load"]);
+    calls.length = 0;
 
     await route.execute({} as Client, interaction as never, parsed(customId));
     expect(calls).toEqual(["deferUpdate", "reload", "write:provider:google", "reload", "editReply"]);
@@ -2072,18 +2004,18 @@ describe("providers routes", () => {
     await route.execute({} as Client, interaction(pageId) as never, parsed(pageId));
     await route.execute({} as Client, interaction(cancelId) as never, parsed(cancelId));
 
-    expect(JSON.stringify(payloads[0])).toContain('"label":"Page 1 of 2"');
-    expect(JSON.stringify(payloads[0])).toContain('"label":"Next →"');
-    expect(JSON.stringify(payloads[0])).not.toContain("Select Page");
+    expect(payloads).toHaveLength(4);
+    for (const [index, page] of [1, 2, 2, 1].entries()) {
+      const rendered = JSON.stringify(payloads[index]);
+      expect(rendered).toContain(localizedPage(page, 2));
+      expect(rendered).toContain("providers:v1:select:en-US");
+      expect(rendered).not.toContain("providers:v1:range-open:");
+    }
+    expect(JSON.stringify(payloads[0])).toContain(selectId);
     expect(JSON.stringify(payloads[1])).toContain(
-      '"value":"provider:p23","description":"Saved provider","default":true',
+      `"value":"provider:p23","description":${JSON.stringify(localizedCopy("en-US", "commands.providers.entry_kind_provider"))},"default":true`,
     );
-    expect(JSON.stringify(payloads[1])).toContain(localizer("en-US", "commands.providers.entry_no_models"));
-    expect(JSON.stringify(payloads[1])).not.toContain("Select Page");
-    expect(JSON.stringify(payloads[2])).toContain('"label":"Page 2 of 2"');
-    expect(JSON.stringify(payloads[2])).not.toContain("Select Page");
-    expect(JSON.stringify(payloads[3])).toContain('"label":"Page 1 of 2"');
-    expect(JSON.stringify(payloads[3])).not.toContain("Select Page");
+    expect(JSON.stringify(payloads[1])).toMatch(localizedProse("en-US", "commands.providers.entry_no_models"));
 
     const personalPayloads: unknown[] = [];
     const personalScope: LoadedProviderPanelScope = {
@@ -2114,9 +2046,9 @@ describe("providers routes", () => {
       } as never,
       parsed(personalPageId),
     );
-    expect(JSON.stringify(personalPayloads[0])).toContain('"label":"Page 2 of 2"');
+    expect(JSON.stringify(personalPayloads[0])).toContain(localizedPage(2, 2));
     expect(JSON.stringify(personalPayloads[0])).toContain("personal-providers:v1:range:en-US:0");
-    expect(JSON.stringify(personalPayloads[0])).not.toContain("Select Page");
+    expect(JSON.stringify(personalPayloads[0])).toContain("personal-providers:v1:select:en-US");
   });
 
   it("repaints an entry action on the selector page that lists the entry", async () => {
@@ -2134,37 +2066,20 @@ describe("providers routes", () => {
       data: { readStatus: "fresh", entries, initialEntryId: entries[0]?.id ?? null },
     };
     const route = createProvidersInteractionRoute({ resolveScope: async () => scope });
-    const render = async (entryIndex: number): Promise<string> => {
-      const payloads: unknown[] = [];
-      const customId = buildProvidersRouteId(PROVIDERS_ROUTE_NAMESPACE, {
-        action: "remove-cancel",
-        locale: "en-US",
-        entryKind: "provider",
-        entryKey: `p${entryIndex}`,
-      });
-      const interaction = {
-        customId,
-        guildId: "123",
-        user: { id: "456" },
-        memberPermissions: { has: () => true },
-        isStringSelectMenu: () => false,
-        isModalSubmit: () => false,
-        isButton: () => true,
-        deferUpdate: async () => undefined,
-        editReply: async (payload: unknown) => payloads.push(payload),
-      };
+    const boundary = PROVIDERS_ENTRIES_PER_SELECTOR_PAGE;
+    for (const [action, index, page] of [
+      ["remove-cancel", boundary - 1, 1],
+      ["remove-cancel", boundary, 2],
+      ["model-open", boundary, 2],
+      ["model-close", boundary, 2],
+    ] as const) {
+      const customId = `providers:v1:${action}:en-US:provider:p${index}`;
+      const interaction = createRouteInteraction({ customId });
       await route.execute({} as Client, interaction as never, parsed(customId));
-      return JSON.stringify(payloads[0]);
-    };
-
-    const lastOnFirstPage = await render(PROVIDERS_ENTRIES_PER_SELECTOR_PAGE - 1);
-    const firstOnSecondPage = await render(PROVIDERS_ENTRIES_PER_SELECTOR_PAGE);
-
-    const pageLabel = (current: number) => localizer("en-US", "general.pagination.page_info", { current, total: 2 });
-    expect(lastOnFirstPage).toContain(`"label":"${pageLabel(1)}"`);
-    expect(lastOnFirstPage).toContain(`"value":"provider:p${PROVIDERS_ENTRIES_PER_SELECTOR_PAGE - 1}"`);
-    expect(firstOnSecondPage).toContain(`"label":"${pageLabel(2)}"`);
-    expect(firstOnSecondPage).toContain(`"value":"provider:p${PROVIDERS_ENTRIES_PER_SELECTOR_PAGE}"`);
+      const rendered = JSON.stringify(interaction.edits[0]);
+      expect(rendered).toContain(localizedPage(page, 2));
+      expect(rendered).toContain(`"value":"provider:p${index}"`);
+    }
   });
 
   it("rechecks guild permission before loading current scope", async () => {
