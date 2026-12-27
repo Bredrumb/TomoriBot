@@ -2128,6 +2128,16 @@ CREATE TABLE IF NOT EXISTS saved_provider_configs (
 CREATE INDEX IF NOT EXISTS idx_saved_provider_configs_server
   ON saved_provider_configs(server_id);
 
+CREATE OR REPLACE FUNCTION is_usable_endpoint_token(ciphertext BYTEA, encryption_key TEXT, placeholder TEXT)
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE STRICT AS $$
+BEGIN
+  RETURN pgp_sym_decrypt(ciphertext, encryption_key) NOT IN ('', placeholder);
+EXCEPTION
+  WHEN external_routine_invocation_exception OR data_exception THEN
+    RETURN FALSE;
+END;
+$$;
+
 SELECT add_column_if_not_exists('saved_provider_configs', 'vision_llm_id', 'INTEGER', 'NULL');
 
 SELECT add_column_if_not_exists('saved_provider_configs', 'llm_temperature', 'REAL', 'NULL');

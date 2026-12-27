@@ -246,6 +246,35 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     }
   });
 
+  it.each([
+    "a missing key version",
+    "an unreadable token",
+  ])("keeps other providers verifiable and copyable when an endpoint has %s", async (failure) => {
+    const [broken, healthy] = await db<{ connection_id: number }[]>`
+      INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
+      VALUES (${server},'willow','text','openai-compatible','https://models.example.com/v1',true),
+             (${server},'alder','text','openai-compatible','https://models.example.net/v1',true)
+      RETURNING connection_id`;
+    const brokenId = `endpoint:${broken.connection_id}`;
+    const healthyId = `endpoint:${healthy.connection_id}`;
+    const version = failure === "a missing key version" ? Math.max(...keyManager.getAvailableVersions()) + 1 : 1;
+    await db`INSERT INTO saved_provider_configs(server_id,provider,api_key,key_version)
+      VALUES (${server},${`custom:${broken.connection_id}`},pgp_sym_encrypt(${key},'retired_secret'),${version}),
+             (${server},${`custom:${healthy.connection_id}`},pgp_sym_encrypt(${key},${secret}),1)`;
+
+    const verifiable = await verifiableProviderIds(source, user);
+    expect(verifiable.has(brokenId)).toBe(false);
+    expect(verifiable.has(healthyId)).toBe(true);
+    expect(await verifyProviderOwnership(source, user, brokenId, key)).toBe(false);
+    expect(await verifyProviderOwnership(source, user, "provider:openrouter", key)).toBe(true);
+    const preview = (await previewProviderCopy(source, target, user)) ?? [];
+    expect(preview.find((item) => item.id === brokenId)?.reason).toBe("missing");
+    expect(preview.find((item) => item.id === healthyId)?.reason).toBe("unverified");
+    const selected = preview.filter((item) => item.id === "provider:openrouter");
+    expect(await applyProviderCopy(source, target, user, selected)).toBe(true);
+    expect(await llmProviderRepo.loadSavedProviderConfig(fixture.serverId, "openrouter")).not.toBeNull();
+  });
+
   it("lets the manager who restored one capability verify the remaining legacy token", async () => {
     const connections = await db<
       { connection_id: number }[]

@@ -58,13 +58,17 @@ async function loadCredentials(db: SQL, serverId: number, lock: boolean) {
   `;
   const authenticated = primary.filter((k) => k.requires_auth && k.has_key);
   for (const [version, keys] of Map.groupBy(authenticated, (k) => k.key_version)) {
+    if (!keyManager.hasVersion(version)) {
+      for (const key of keys) key.has_key = false;
+      continue;
+    }
     const ids = db.array(
       keys.map((key) => key.id),
       "int4",
     );
     const tokens = await db<{ ids: number[]; usable: boolean }[]>`
       SELECT array_agg(saved_config_id ORDER BY saved_config_id) AS ids,
-             pgp_sym_decrypt(api_key,${keyManager.getKey(version)}) NOT IN ('', ${CUSTOM_ENDPOINT_PLACEHOLDER_KEY}) AS usable
+             is_usable_endpoint_token(api_key,${keyManager.getKey(version)},${CUSTOM_ENDPOINT_PLACEHOLDER_KEY}) AS usable
       FROM saved_provider_configs
       WHERE saved_config_id=ANY(${ids}) AND COALESCE(key_version,1)=${version} AND api_key IS NOT NULL
       GROUP BY api_key

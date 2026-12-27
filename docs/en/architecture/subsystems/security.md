@@ -58,6 +58,8 @@ remain usable with a null owner.
 only. A manager replacing a credential gets copy access to the replacement. Changing an
 authenticated endpoint URL requires submitting a token again. An authenticated endpoint with
 a missing token or a legacy placeholder needs a replacement token before verification.
+If the bot lacks a token's encryption key or cannot decrypt the token, only that endpoint
+loses verification and copy access. Managers can still edit or remove it in `/providers`.
 
 `ProviderCopyRepository` checks source ownership and destination conflicts in one transaction.
 The review includes image model purposes, so editing a purpose invalidates the selection.

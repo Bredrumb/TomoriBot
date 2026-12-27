@@ -23,7 +23,7 @@ export default {
       omitted: "Unavailable connections",
       existing: "{target} already has {name}.",
       other: "Another user owns {name}.",
-      missing: "{name} is missing a credential.",
+      missing: "A credential for {name} is missing or unreadable.",
       host: "Ask the bot host to assign ownership of {name}. It has no token to verify.",
       other_backup: "Another user owns 1 {name} backup key.",
       some_backups: "Other users own {count} of the {total} {name} backup keys.",
