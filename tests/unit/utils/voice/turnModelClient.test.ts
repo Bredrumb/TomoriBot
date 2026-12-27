@@ -14,7 +14,11 @@ afterEach(() => mock.restore());
 test("posts raw PCM to the configured turn endpoint", async () => {
   process.env.VOICE_TURN_DETECTOR_BASE_URL = baseUrl;
   const fetch = stubGlobalFetch(() => Response.json({ probability: 0.75, model: "fixture-turn-model" }));
-  const score = await createTurnModelClient(guildId)?.(() => pcm, performance.now(), new AbortController().signal);
+  const score = await createTurnModelClient(guildId)?.(
+    async () => pcm,
+    performance.now(),
+    new AbortController().signal,
+  );
   expect(score?.probability).toBe(0.75);
   expect(score?.model).toBe("fixture-turn-model");
   const [url, request] = fetch.mock.calls[0];
@@ -31,7 +35,7 @@ test("a timeout, HTTP error and invalid responses keep the text hold and warn on
   const warn = spyOn(log, "warn").mockImplementation(() => {});
   const client = createTurnModelClient(guildId);
   const signal = new AbortController().signal;
-  const score = () => client?.(() => pcm, performance.now(), signal);
+  const score = () => client?.(async () => pcm, performance.now(), signal);
   const text = "I found it.";
   const expectTextHold = (response: Awaited<ReturnType<typeof score>>) => {
     expect(response).toBeUndefined();
@@ -59,7 +63,7 @@ test("a timeout, HTTP error and invalid responses keep the text hold and warn on
 test("an unset turn detector leaves the request disabled", async () => {
   delete process.env.VOICE_TURN_DETECTOR_BASE_URL;
   const fetch = stubGlobalFetch(() => Response.json({ probability: 0.75 }));
-  const buildAudio = mock(() => pcm);
+  const buildAudio = mock(async () => pcm);
   await createTurnModelClient(guildId)?.(buildAudio, performance.now(), new AbortController().signal);
   expect(fetch).not.toHaveBeenCalled();
   expect(buildAudio).not.toHaveBeenCalled();

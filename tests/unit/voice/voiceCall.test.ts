@@ -855,10 +855,12 @@ function voiceRoomClock(delays = [300_000]) {
   };
 }
 
+const [microphoneFrame] = await encodeVoicePcmToOpusFrames(new Int16Array(960 * 2));
+
 function voiceSegmentAudio(frameCount = 20) {
   const lastPacketAt = performance.now();
   return {
-    frames: encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * frameCount)),
+    frames: Array.from({ length: frameCount }, () => Buffer.from(microphoneFrame)),
     durationMs: frameCount * 20,
     firstPacketAt: lastPacketAt - (frameCount - 1) * 20,
     lastPacketAt,
@@ -924,7 +926,7 @@ test.each([
   });
   emitMicrophonePackets(session, speaker.id, [...first, ...tail]);
   await waitForStt(() => uploads.length === 1);
-  expect(uploads[0]).toEqual(opusFramesToSttWav(first));
+  expect(uploads[0]).toEqual(await opusFramesToSttWav(first));
   if (resumes) {
     emitMicrophonePackets(session, speaker.id, [...frames.slice(12), ...tail]);
   }
@@ -935,8 +937,8 @@ test.each([
   await waitForStt(() => replies.length > 0);
   expect(replies).toEqual([resumes ? "Where is the garden?" : "Is this the garden?"]);
   const expected = resumes
-    ? [opusFramesToSttWav(first), opusFramesToSttWav([...first, ...tail, ...frames.slice(12)])]
-    : [opusFramesToSttWav(first)];
+    ? [await opusFramesToSttWav(first), await opusFramesToSttWav([...first, ...tail, ...frames.slice(12)])]
+    : [await opusFramesToSttWav(first)];
   expect(uploads).toEqual(expected);
   await session.room.diagnostics?.postReport();
   const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
@@ -1084,7 +1086,7 @@ test("a stream close and a final timeout fall back with complete audio and disab
   emitMicrophonePackets(session, speaker.id, clip.slice(8));
   session.connection.receiver.speaking.emit("end", speaker.id);
   await waitForStt(() => uploads.length === 1);
-  expect(uploads[0]).toEqual(opusFramesToSttWav(clip));
+  expect(uploads[0]).toEqual(await opusFramesToSttWav(clip));
 
   emitMicrophonePackets(session, speaker.id, clip);
   session.connection.receiver.speaking.emit("end", speaker.id);
@@ -1092,7 +1094,7 @@ test("a stream close and a final timeout fall back with complete audio and disab
   sockets[2].receive({ type: "input_audio_buffer.committed", item_id: "item_slow" });
   await waitForStt(() => uploads.length === 2);
   expect(sockets[2].closed).toBe(true);
-  expect(uploads[1]).toEqual(opusFramesToSttWav(clip));
+  expect(uploads[1]).toEqual(await opusFramesToSttWav(clip));
   sockets[2].complete("item_slow", "Were you expecting me?");
 
   emitMicrophonePackets(session, speaker.id, clip);
@@ -3638,7 +3640,9 @@ test.each([
   if (source === "server") f.quota.mockResolvedValueOnce({ allowed: true, reservation });
   if (input === "typed") await f.say(f.speaker.user, "Can you hear me?");
   else {
-    const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+    const speech = await encodeVoicePcmToOpusFrames(
+      Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+    );
     emitMicrophonePackets(session, f.speaker.id, speech);
     await waitForStt(() => !!getRecordedDbError(guildId));
   }
@@ -3778,7 +3782,9 @@ test("Live executes admitted tools as the selected Alter and correlates results 
   await waitForStt(() => responses.some((response) => response.id === "after_cancel" && !!response.response.error));
   const session = getVoiceSession(guildId);
   if (!session) throw new Error("Live session missing");
-  const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+  const speech = await encodeVoicePcmToOpusFrames(
+    Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+  );
   emitMicrophonePackets(session, f.speaker.id, speech);
   await waitForStt(() => microphoneCommitted);
   request("lookup", "web_search", { query: "lantern" });
@@ -3888,7 +3894,9 @@ test.each([
   });
   const session = getVoiceSession(guildId);
   if (!session) throw new Error("Live session missing");
-  const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+  const speech = await encodeVoicePcmToOpusFrames(
+    Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)),
+  );
   const reply = (text: string, frames: number, done: boolean) => {
     receive({ serverContent: { outputTranscription: { text } } });
     const data = Buffer.alloc(frames * 960).toString("base64");
@@ -4160,7 +4168,7 @@ test.each([
     await waitForStt(() => confirmation.mock.calls.length > 0);
     const session = getVoiceSession(guildId);
     if (!session) throw new Error("Live session missing");
-    const speech = encodeVoicePcmToOpusFrames(
+    const speech = await encodeVoicePcmToOpusFrames(
       Int16Array.from({ length: 960 * 2 * 12 }, (_, i) => 8_000 * Math.sin(i / 40)),
     );
     emitMicrophonePackets(session, fixture.speaker.id, speech);
@@ -9202,7 +9210,7 @@ test.each(["commit", "continue", "peer"] as const)("queued spoken text waits for
     receiver.speaking.emit("start", userId);
     const stream = receiver.subscriptions.get(userId);
     if (!stream) throw new Error("Missing speaker subscription");
-    for (const frame of encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 20))) stream.push(frame);
+    for (const frame of voiceSegmentAudio().frames) stream.push(frame);
     await Bun.sleep(0);
     receiver.speaking.emit("end", userId);
     expect(await queued.promise).toBeDefined();
@@ -9738,7 +9746,7 @@ test("the player delivers each Opus packet through a gap between synthesized cla
   const { session } = await joinFromTextChannel();
   const sent = spyOn(session.connection, "prepareAudioPacket");
   const pcm = Int16Array.from({ length: 960 * 2 * 8 }, (_, i) => Math.round(8000 * Math.sin(i / 40)));
-  const frames = encodeVoicePcmToOpusFrames(pcm);
+  const frames = await encodeVoicePcmToOpusFrames(pcm);
   async function* delayedFrames() {
     yield* frames.slice(0, 4);
     await Bun.sleep(800);
@@ -9757,8 +9765,8 @@ test("a tool wait clip takes precedence over a staged reply packet", async () =>
     encodeVoicePcmToOpusFrames(
       Int16Array.from({ length: 960 * 2 * 6 }, (_, index) => Math.round(8000 * Math.sin(index / period))),
     );
-  const replyFrames = audio(40);
-  const waitFrames = audio(30);
+  const replyFrames = await audio(40);
+  const waitFrames = await audio(30);
   const playback = createSpokenReplyPlayback(
     async () => ({ frames: replyFrames, audible: { start: 0, end: replyFrames.length } }),
     2000,
@@ -9795,7 +9803,7 @@ test("a tool wait clip takes precedence over a staged reply packet", async () =>
 test("speech that starts after the first Opus packet is staged can still hold it", async () => {
   const { session } = await joinFromTextChannel();
   const pcm = Int16Array.from({ length: 960 * 2 * 8 }, (_, i) => Math.round(8000 * Math.sin(i / 40)));
-  const frames = encodeVoicePcmToOpusFrames(pcm);
+  const frames = await encodeVoicePcmToOpusFrames(pcm);
   const playback = createSpokenReplyPlayback(async () => ({ frames, audible: { start: 0, end: frames.length } }), 2000);
   playback.push("First take the map.", true);
   playback.end();

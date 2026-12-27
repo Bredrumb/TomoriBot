@@ -15,7 +15,7 @@ function recentSegments(segments: AudioSegment[]): AudioSegment[] {
   return segments.slice(first);
 }
 
-function rebuildAudio(segments: AudioSegment[]): Buffer<ArrayBuffer> {
+async function rebuildAudio(segments: AudioSegment[]): Promise<Buffer<ArrayBuffer>> {
   const pcm = new Int16Array(MAX_AUDIO_MS * SAMPLES_PER_MS);
   let offset = pcm.length;
   let nextStart: number | undefined;
@@ -27,7 +27,7 @@ function rebuildAudio(segments: AudioSegment[]): Buffer<ArrayBuffer> {
     }
     if (offset === 0) break;
     const frameCount = Math.min(frames.length, Math.ceil(offset / SAMPLES_PER_FRAME));
-    const decoded = downsample48To16(decodeOpusFramesToMonoPcm(frames.slice(-frameCount)));
+    const decoded = downsample48To16(await decodeOpusFramesToMonoPcm(frames.slice(-frameCount)));
     const samples = Math.min(offset, frameCount * SAMPLES_PER_FRAME);
     offset -= samples;
     const audio = decoded.subarray(Math.max(0, decoded.length - samples));

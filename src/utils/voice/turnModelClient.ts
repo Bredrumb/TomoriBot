@@ -19,7 +19,7 @@ export function createTurnModelClient(guildId: string) {
     log.warn("Voice turn detector unavailable for a segment", undefined, { metadata: { guildId, reason, status } });
   };
 
-  return async (buildAudio: () => Uint8Array<ArrayBuffer>, segmentEndedAt: number, signal: AbortSignal) => {
+  return async (buildAudio: () => Promise<Uint8Array<ArrayBuffer>>, segmentEndedAt: number, signal: AbortSignal) => {
     if (signal.aborted) return;
     if (!url) return fail("invalid_url");
     const deadline = segmentEndedAt + MODEL_TIMEOUT_MS;
@@ -29,7 +29,8 @@ export function createTurnModelClient(guildId: string) {
     const requestSignal = AbortSignal.any([signal, timeout]);
     let failure = "request";
     try {
-      const body = buildAudio();
+      const body = await buildAudio();
+      requestSignal.throwIfAborted();
       const startedAt = performance.now();
       if (startedAt >= deadline) return fail("timeout");
       const response = await fetch(url, {
