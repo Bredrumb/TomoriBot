@@ -177,7 +177,7 @@ export default {
       review_messages: `Nếu các tin nhắn trước đó có thể đã kích hoạt bộ lọc, hãy dùng \`/refresh\` để đặt lại ngữ cảnh trò chuyện của kênh này.`,
       nsfw_jailbreaks: `Nếu bạn có thể dùng các lệnh giới hạn độ tuổi, hãy kiểm tra cài đặt prompt của máy chủ bằng \`/nsfw jailbreaks\`. Theo mặc định, lệnh này yêu cầu quyền \`Quản lý máy chủ\`.`,
       switch_filtered_model: `Thử model khác trong \`/config\` > Model > Chuyển đổi model hoặc nhờ người quản lý máy chủ đổi model.`,
-      review_memories: `Kiểm tra bộ nhớ và cấu hình của bạn (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
+      review_memories: `Kiểm tra bộ nhớ và cấu hình của bạn (\`/personal export memories\`, \`/export memories\`, \`/export config\`).`,
       use_personal_providers: `Dùng [nhà cung cấp cá nhân](https://docs.tomoribot.app/vi/features/knowledge/personalization/#your-own-providers) của riêng bạn với \`/personal providers\` để các yêu cầu của bạn không tính vào hạn mức của máy chủ này.`,
     },
     google: {
@@ -318,9 +318,9 @@ Model đã chọn yêu cầu cấp quyền dữ liệu để huấn luyện tr�
 \`\`\``,
       server_memory_footer: `Quản lý máy chủ có thể quản lý bộ nhớ này bằng \`/memories\`.`,
       personal_memory_footer_manage: `Bạn có thể quản lý bộ nhớ cá nhân của mình bằng \`/personal memories\`.`,
-      personal_memory_footer_personalization_disabled: `Bộ nhớ này đã được lưu, nhưng các tính năng cá nhân hóa hiện đang bị tắt trên máy chủ này, nên sẽ không có hiệu lực ngay tại đây. Dùng \`/export personal memories\` để xem. Bạn có thể chọn không tham gia bằng \`/personal config\`.`,
+      personal_memory_footer_personalization_disabled: `Bộ nhớ này đã được lưu, nhưng các tính năng cá nhân hóa hiện đang bị tắt trên máy chủ này, nên sẽ không có hiệu lực ngay tại đây. Dùng \`/personal export memories\` để xem. Bạn có thể chọn không tham gia bằng \`/personal config\`.`,
       personal_memory_footer_user_blacklisted:
-        "Bộ nhớ này đã được lưu, nhưng người dùng được nhắc tới đang nằm trong danh sách đen của máy chủ này, nên mình bỏ qua họ ở đây và bộ nhớ sẽ không có hiệu lực. Dùng `/export personal memories` để xem. Bạn có thể chọn không tham gia bằng `/personal config`.",
+        "Bộ nhớ này đã được lưu, nhưng người dùng được nhắc tới đang nằm trong danh sách đen của máy chủ này, nên mình bỏ qua họ ở đây và bộ nhớ sẽ không có hiệu lực. Dùng `/personal export memories` để xem. Bạn có thể chọn không tham gia bằng `/personal config`.",
       expand_memory_button: `Xem toàn bộ bộ nhớ`,
       expand_memory_title: `Nội dung bộ nhớ đầy đủ`,
     },

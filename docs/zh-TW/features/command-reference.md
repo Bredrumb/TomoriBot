@@ -86,8 +86,6 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 |---|---|
 | `/export config` | 把這個伺服器的設定匯出成可攜檔案。 |
 | `/export memories` | 把記憶匯出成可攜檔案。 |
-| `/export personal config` | 把你的個人設定匯出成可攜檔案。 |
-| `/export personal memories` | 把你帳號擁有的記憶匯出成可攜檔案。 |
 
 ## `/expressions`
 
@@ -135,8 +133,6 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 |---|---|
 | `/import config` | 匯入伺服器設定檔。 |
 | `/import memories` | 匯入伺服器記憶檔。 |
-| `/import personal config` | 匯入個人設定檔。 |
-| `/import personal memories` | 匯入個人記憶檔。 |
 
 ## `/kill`
 
@@ -252,11 +248,16 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 | 指令 | 摘要 |
 |---|---|
 | `/personal config` | 管理你的個人偏好、隱私、模型與個人檔案。 |
+| `/personal export config` | 把你的個人設定匯出成可攜檔案。 |
+| `/personal export memories` | 把你帳號擁有的記憶匯出成可攜檔案。 |
+| `/personal import config` | 匯入個人設定檔。 |
+| `/personal import memories` | 匯入個人記憶檔。 |
 | `/personal language` | 選擇 TomoriBot 對你說話時使用的語言。 |
 | `/personal memories` | 管理你的個人長期記憶與短期對話脈絡。 |
 | `/personal message-proxy` | 為你的帳號選擇支援的訊息代理服務。 |
 | `/personal nuke` | 清除你在所有伺服器的個人資料和私訊設定（含人格、記憶、文件、提示詞與金鑰）。 |
 | `/personal providers` | 管理你的個人供應商憑證、端點與模型目錄。 |
+| `/personal reset config` | 將你的個人設定重設為資料庫預設值。 |
 
 ## `/ping`
 
@@ -306,12 +307,11 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 
 ## `/reset`
 
-將伺服器或個人設定重設為預設值。
+將伺服器設定重設為預設值。
 
 | 指令 | 摘要 |
 |---|---|
 | `/reset config` | 將這個伺服器的設定重設為資料庫預設值。 |
-| `/reset personal config` | 將你的個人設定重設為資料庫預設值。 |
 
 ## `/respond`
 

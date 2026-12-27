@@ -1,6 +1,43 @@
 export default {
   personal: {
     description: `管理你的個人設定`,
+    export: {
+      description: "匯出你的帳號擁有的設定或記憶。",
+      config: {
+        description: "把你的個人設定匯出成可攜檔案。",
+      },
+      memories: {
+        description: "把你帳號擁有的記憶匯出成可攜檔案。",
+        scope_description: "要匯出你的哪些記憶。",
+        persona_description: "要匯出哪個人格的記憶。只有「選定的人格」範圍會用到。",
+        global_option: "全域",
+        persona_option: "選定的人格",
+        all_option: "所有人格",
+      },
+    },
+    import: {
+      description: "匯入你帳號擁有的設定或記憶。",
+      config: {
+        description: "匯入個人設定檔。",
+        file_description: "由 TomoriBot 匯出的個人設定檔。",
+      },
+      memories: {
+        description: "匯入個人記憶檔。",
+        file_description: "由 TomoriBot 匯出的個人記憶檔。",
+      },
+    },
+    reset: {
+      description: "個人設定指令。",
+      config: {
+        description: "將你的個人設定重設為資料庫預設值。",
+        confirm_title: "重設個人設定",
+        confirm_description:
+          "> 這會把個人設定還原成資料庫預設值。\n\n**受影響的區段：**\n> • 個人檔案：暱稱、外觀、性別、代稱\n> • 隱私：隱私等級、跨伺服器選項\n> • 進階：回應模式、模擬他人、聚光燈\n> • 模型：0 項設定（所有供應商設定都會保留）\n\n**不會更動：**\n> 供應商：{personal_providers}\n> 記憶：{personal_memories}\n> 排程任務：{scheduled_task_remove}\n已儲存的供應商設定、自訂端點與其他個人資料都會完整保留。",
+        confirm_button: "重設設定",
+        success_title: "個人設定已重設",
+        success_description: "個人設定與頻道聚光燈已重設為資料庫預設值。",
+      },
+    },
     language: {
       description: `選擇 TomoriBot 對你說話時使用的語言。`,
       language_description: `TomoriBot 在所有伺服器與私訊中對你說話時使用的語言。`,

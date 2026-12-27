@@ -53,9 +53,9 @@ sau này. Nếu TomoriBot không thể gửi DM cho bạn, tệp sẽ được �
 câu trả lời biến mất:
 
 - `/export config`: giá trị cấu hình máy chủ (không bao gồm khóa và thông tin xác thực API).
-- `/export personal config`: cài đặt hồ sơ cá nhân (quyền riêng tư, thẻ xuất hiện, đặt tên).
+- `/personal export config`: cài đặt hồ sơ cá nhân (quyền riêng tư, thẻ xuất hiện, đặt tên).
 - `/export memories`: bộ nhớ máy chủ, trong phạm vi persona chính, một persona hoặc tất cả các persona. Giới hạn kênh không được xuất, do đó bộ nhớ đã nhập sẽ áp dụng trong mọi kênh cho đến khi bạn chọn lại kênh.
-- `/export personal memories`: ký ức cá nhân, có phạm vi toàn cầu hoặc từng cá nhân.
+- `/personal export memories`: ký ức cá nhân, có phạm vi toàn cầu hoặc từng cá nhân.
 
 `/persona export` dùng để chia sẻ, nên lệnh sẽ đăng định nghĩa persona, bao gồm cả
 lorebook của persona, ngay trong kênh thay vì gửi vào DM của bạn. Chọn `Thẻ TomoriBot` hoặc `JSON thuần` để
@@ -88,9 +88,9 @@ Phương tiện biểu thức đã tải lên được lưu trữ trên máy ch�
 Đính kèm tệp đã xuất để khôi phục tệp đó:
 
 - `/import config`: cấu hình máy chủ (yêu cầu Quản lý máy chủ). Chọn phần nào để áp dụng.
-- `/import personal config`: cài đặt cá nhân. Chọn những phần được phát hiện để áp dụng.
+- `/personal import config`: cài đặt cá nhân. Chọn những phần được phát hiện để áp dụng.
 - `/import memories`: bộ nhớ máy chủ (yêu cầu Quản lý máy chủ). Hợp nhất hoặc thay thế và ánh xạ các cá tính.
-- `/import personal memories`: ký ức cá nhân. Hợp nhất hoặc thay thế và ánh xạ các cá tính.
+- `/personal import memories`: ký ức cá nhân. Hợp nhất hoặc thay thế và ánh xạ các cá tính.
 - `/persona import`: khôi phục persona. Đồng thời nhập thẻ SillyTavern PNG, thẻ JSON và kho lưu trữ `.charx` (xem [Hỗ trợ SillyTavern](/vi/features/integrations/sillytavern-support/)).
 
 ## Xóa dữ liệu của bạn
@@ -110,7 +110,7 @@ Những hành động này sẽ xóa vĩnh viễn hoặc đặt lại dữ liệ
   - **Bảo tồn**: gán model đang hoạt động, khóa API, endpoint tùy chỉnh, cá tính, bộ nhớ máy chủ và tích hợp.
   - **Xóa**: ghi đè kênh, quy tắc tự động kích hoạt, danh sách đen của người dùng và danh sách trắng của kênh.
   - Yêu cầu quyền Quản lý máy chủ trong máy chủ; cũng có sẵn trong DM.
-- `/reset personal config`: khôi phục cài đặt hồ sơ cá nhân và tiêu điểm kênh về mặc định.
+- `/personal reset config`: khôi phục cài đặt hồ sơ cá nhân và tiêu điểm kênh về mặc định.
   - **Bảo tồn**: danh tính người dùng, ký ức cá nhân, khóa API của nhà cung cấp đã lưu, endpoint tùy chỉnh và tác vụ đã lên lịch.
   - **Xóa**: ghi đè biệt hiệu, thẻ xuất hiện, đại từ, kiểu xưng hô và tiêu điểm kênh.
   - Có sẵn cho tất cả người dùng trong máy chủ và DM.

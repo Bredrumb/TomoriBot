@@ -229,4 +229,4 @@ Các lượt kiểm tra chủ động đạt khoảng thời gian nhanh nhất �
 Cài đặt, gợi ý tùy chỉnh, sở thích và gợi ý nhàn rỗi của persona được lưu cùng với cấu hình máy chủ của bạn. Lịch sử gợi ý (bao gồm việc có ai trả lời hay không và ai đã được tag) được giữ trong 30 ngày. Mục tiêu được giữ tối đa 90 ngày.
 
 - **Cấu hình máy chủ:** `/reset` khôi phục cài đặt gợi ý và xóa các gợi ý tùy chỉnh. Xuất và nhập cấu hình mang theo cài đặt và gợi ý tùy chỉnh, ngoại trừ danh sách kênh dành riêng cho máy chủ. Gợi ý nhàn rỗi của persona vẫn ở lại với persona của chúng sau khi thiết lập lại và thay vào đó sẽ chuyển tiếp trong thẻ persona. `/persona default` và xóa một persona sẽ xóa các gợi ý nhàn rỗi của persona đó.
-- **Cấu hình cá nhân:** lựa chọn `Tag từ Persona` của bạn vẫn tồn tại sau `/reset personal config`, được bao gồm trong `/export personal config` và bị xóa bởi `/personal nuke`.
+- **Cấu hình cá nhân:** lựa chọn `Tag từ Persona` của bạn vẫn tồn tại sau `/personal reset config`, được bao gồm trong `/personal export config` và bị xóa bởi `/personal nuke`.

@@ -176,7 +176,8 @@ export default {
       review_messages: `If earlier messages may have triggered the filter, use \`/refresh\` to reset this channel's conversation context.`,
       nsfw_jailbreaks: `If you have access to age-restricted commands, review the server's prompt settings with \`/nsfw jailbreaks\`. This requires Manage Server by default.`,
       switch_filtered_model: `Try a different model in \`/config\` > Models > Switch Models or ask a server manager to switch it.`,
-      review_memories: `Check your memories and config (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
+      review_memories:
+        "Check your data with `/personal export memories` and `/personal export config`. Server managers can also check `/export memories` and `/export config`.",
       use_personal_providers: `Use your own [personal provider](https://docs.tomoribot.app/en/features/knowledge/personalization/#your-own-providers) with \`/personal providers\` so your requests do not count toward this server's quota.`,
     },
     google: {
@@ -317,9 +318,9 @@ Forgotten:
 \`\`\``,
       server_memory_footer: `Server managers can manage this memory using \`/memories\`.`,
       personal_memory_footer_manage: `You can manage your personal memories using \`/personal memories\`.`,
-      personal_memory_footer_personalization_disabled: `This memory was saved, but personalization features are currently disabled on this server, so it will not have an immediate effect here. Use \`/export personal memories\` to view it. You can opt out with \`/personal config\`.`,
+      personal_memory_footer_personalization_disabled: `This memory was saved, but personalization features are currently disabled on this server, so it will not have an immediate effect here. Use \`/personal export memories\` to view it. You can opt out with \`/personal config\`.`,
       personal_memory_footer_user_blacklisted:
-        "This memory was saved, but the user in question is blacklisted on this server, so I ignore them here and it will not have an effect. Use `/export personal memories` to view it. You can opt out with `/personal config`.",
+        "This memory was saved, but the user in question is blacklisted on this server, so I ignore them here and it will not have an effect. Use `/personal export memories` to view it. You can opt out with `/personal config`.",
       expand_memory_button: `Show Full Memory`,
       expand_memory_title: `Full Memory Content`,
     },

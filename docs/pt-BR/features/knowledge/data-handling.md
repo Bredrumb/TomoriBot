@@ -51,9 +51,9 @@ As exportações de configuração incluem essas definições sem chaves de API 
 As exportações de configurações e memórias são entregues em suas DMs como um arquivo JSON, para que suas DMs mantenham uma cópia que você possa restaurar mais tarde. Se o TomoriBot não puder enviar uma DM para você, o arquivo será anexado a uma resposta privada; salve-o antes que a resposta desapareça.
 
 - `/export config`: valores de configuração do servidor (exclui chaves e credenciais API).
-- `/export personal config`: configurações de perfil pessoal (privacidade, tags de aparência, nomenclatura).
+- `/personal export config`: configurações de perfil pessoal (privacidade, tags de aparência, nomenclatura).
 - `/export memories`: memórias do servidor, com escopo para a persona principal, uma persona ou todas as personas. Os limites de canal não são exportados, então as memórias importadas se aplicam em todos os canais até que você escolha os canais novamente.
-- `/export personal memories`: memórias pessoais, com escopo global ou individual.
+- `/personal export memories`: memórias pessoais, com escopo global ou individual.
 
 `/persona export` é feito para compartilhamento, portanto ele posta a definição da persona, incluindo o
 lorebook da persona, no canal em vez de nas suas DMs. Escolha `Cartão TomoriBot` ou `JSON Bruto` para
@@ -87,9 +87,9 @@ A mídia de expressão carregada é armazenada no host do servidor e está fora 
 Anexe um arquivo exportado para restaurá-lo:
 
 - `/import config`: configuração do servidor (requer Gerenciar Servidor). Escolha quais seções aplicar.
-- `/import personal config`: configurações pessoais. Escolha quais seções detectadas serão aplicadas.
+- `/personal import config`: configurações pessoais. Escolha quais seções detectadas serão aplicadas.
 - `/import memories`: memórias do servidor (requer Gerenciar Servidor). Mesclar ou substituir e mapear personas.
-- `/import personal memories`: memórias pessoais. Mesclar ou substituir e mapear personas.
+- `/personal import memories`: memórias pessoais. Mesclar ou substituir e mapear personas.
 - `/persona import`: restaurar uma persona. Também importa cartões SillyTavern PNG, cartões JSON e arquivos `.charx` (consulte [Suporte SillyTavern](/pt-BR/features/integrations/sillytavern-support/)).
 
 ## Exclua Seus Dados
@@ -109,7 +109,7 @@ Estas ações removem ou redefinem permanentemente os dados armazenados:
   - **Preserva**: atribuições de modelos ativos, chaves API, endpoints personalizados, personas, memórias de servidor e integrações.
   - **Limpas**: substituições de canais, regras de acionamento automático, listas negras de usuários e listas brancas de canais.
   - Requer a permissão Gerenciar Servidor em servidores; também disponível em DMs.
-- `/reset personal config`: restaura as configurações de perfil pessoal e destaques do canal para os padrões.
+- `/personal reset config`: restaura as configurações de perfil pessoal e destaques do canal para os padrões.
   - **Preserva**: identidade do usuário, memórias pessoais, chaves API do provedor salvas, endpoints personalizados e tarefas agendadas.
   - **Clears**: substituições de apelidos, tags de aparência, pronomes, estilo de endereçamento e destaques do canal.
   - Disponível para todos os usuários em servidores e DMs.

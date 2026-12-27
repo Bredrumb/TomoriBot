@@ -1,16 +1,16 @@
 import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
-import { startConfigImport, type ConfigImportDependencies } from "@/commands/import/configImportOperation";
+import { startMemoryImport, type MemoryImportDependencies } from "@/commands/import/memoriesImportOperation";
 import type { UserRow } from "@/types/db/schema";
 import { localizer } from "@/utils/text/localizer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
-    .setName("config")
-    .setDescription(localizer("en-US", "commands.import.personal.config.description"))
+    .setName("memories")
+    .setDescription(localizer("en-US", "commands.personal.import.memories.description"))
     .addAttachmentOption((option) =>
       option
         .setName("file")
-        .setDescription(localizer("en-US", "commands.import.personal.config.file_description"))
+        .setDescription(localizer("en-US", "commands.personal.import.memories.file_description"))
         .setRequired(true),
     );
 
@@ -19,7 +19,7 @@ export async function execute(
   interaction: ChatInputCommandInteraction,
   _userData: UserRow,
   locale: string,
-  deps: Partial<ConfigImportDependencies> = {},
+  deps: Partial<MemoryImportDependencies> = {},
 ): Promise<void> {
-  await startConfigImport(interaction, locale, "personal_config", deps);
+  await startMemoryImport(interaction, locale, "personal_memories", deps);
 }

@@ -1,6 +1,44 @@
 export default {
   personal: {
     description: `Gerencie suas configurações pessoais`,
+    export: {
+      description: "Exporte a configuração ou memórias que sua conta possui.",
+      config: {
+        description: "Exporte sua configuração pessoal como um arquivo portátil.",
+      },
+      memories: {
+        description: "Exporte as memórias que sua conta possui como um arquivo portátil.",
+        scope_description: "Quais das suas memórias exportar.",
+        persona_description: "A persona para qual exportar memórias. Usado apenas no escopo Persona Selecionada.",
+        global_option: "Global",
+        persona_option: "Persona Selecionada",
+        all_option: "Todas as Personas",
+      },
+    },
+    import: {
+      description: "Importar a configuração ou as memórias que sua conta possui.",
+      config: {
+        description: "Importar um arquivo de configuração pessoal.",
+        file_description: "O arquivo de configuração pessoal exportado pelo TomoriBot.",
+      },
+      memories: {
+        description: "Importar um arquivo de memória pessoal.",
+        file_description: "O arquivo de memória pessoal exportado pelo TomoriBot.",
+      },
+    },
+    reset: {
+      description: "Comandos de configuração pessoal.",
+      config: {
+        description: "Redefine sua configuração pessoal para os padrões do banco de dados.",
+        confirm_title: "Redefinir Configuração Pessoal",
+        confirm_description:
+          "> Isso restaura as configurações pessoais para os padrões do banco de dados.\n\n**Seções afetadas:**\n> • Perfil: apelido, aparência, gênero, pronomes\n> • Privacidade: nível de privacidade, adesão entre servidores\n> • Avançado: modo de resposta, imitação, destaques\n> • Modelos: 0 configurações (todas as configurações do provedor preservadas)\n\n**Não modificado:**\n> Provedores: {personal_providers}\n> Memórias: {personal_memories}\n> Tarefas agendadas: {scheduled_task_remove}\nConfigurações de provedor salvas, endpoints personalizados e outros dados pessoais são mantidos intactos.",
+        confirm_button: "Redefinir Configuração",
+        success_title: "Configuração Pessoal Redefinida",
+        success_description:
+          "A configuração pessoal e os destaques de canal foram redefinidos para os padrões do banco de dados.",
+      },
+    },
     language: {
       description: `Escolha o idioma em que a TomoriBot fala com você.`,
       language_description: `O idioma em que a TomoriBot fala com você, em todos os servidores e DMs.`,

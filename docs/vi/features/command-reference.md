@@ -86,8 +86,6 @@ Xuất cấu hình hoặc bộ nhớ thành tệp di động.
 |---|---|
 | `/export config` | Xuất cấu hình máy chủ này thành tệp di động. |
 | `/export memories` | Xuất bộ nhớ thành tệp di động. |
-| `/export personal config` | Xuất cấu hình cá nhân của bạn thành tệp di động. |
-| `/export personal memories` | Xuất bộ nhớ thuộc sở hữu tài khoản bạn thành tệp di động. |
 
 ## `/expressions`
 
@@ -135,8 +133,6 @@ Nhập cấu hình hoặc bộ nhớ từ tệp di động.
 |---|---|
 | `/import config` | Nhập tệp cấu hình máy chủ. |
 | `/import memories` | Nhập tệp bộ nhớ máy chủ. |
-| `/import personal config` | Nhập tệp cấu hình cá nhân. |
-| `/import personal memories` | Nhập tệp bộ nhớ cá nhân. |
 
 ## `/kill`
 
@@ -252,11 +248,16 @@ Quản lý cài đặt cá nhân của bạn
 | Lệnh | Tóm tắt |
 |---|---|
 | `/personal config` | Quản lý tùy chọn cá nhân, quyền riêng tư, model và hồ sơ. |
+| `/personal export config` | Xuất cấu hình cá nhân của bạn thành tệp di động. |
+| `/personal export memories` | Xuất bộ nhớ thuộc sở hữu tài khoản bạn thành tệp di động. |
+| `/personal import config` | Nhập tệp cấu hình cá nhân. |
+| `/personal import memories` | Nhập tệp bộ nhớ cá nhân. |
 | `/personal language` | Chọn ngôn ngữ TomoriBot dùng để nói chuyện với bạn. |
 | `/personal memories` | Quản lý bộ nhớ dài hạn cá nhân và ngữ cảnh hội thoại ngắn hạn. |
 | `/personal message-proxy` | Chọn dịch vụ proxy tin nhắn được hỗ trợ cho tài khoản của bạn. |
 | `/personal nuke` | Xóa dữ liệu của bạn trên mọi máy chủ và thiết lập DM (persona, bộ nhớ, tài liệu, prompt, khóa). |
 | `/personal providers` | Quản lý thông tin xác thực, endpoint và danh mục model cá nhân. |
+| `/personal reset config` | Đặt lại cấu hình cá nhân của bạn về mặc định cơ sở dữ liệu. |
 
 ## `/ping`
 
@@ -306,12 +307,11 @@ Xóa lịch sử trò chuyện (chỉ kênh này).
 
 ## `/reset`
 
-Đặt lại cấu hình máy chủ hoặc cá nhân về mặc định.
+Đặt lại cấu hình máy chủ về mặc định.
 
 | Lệnh | Tóm tắt |
 |---|---|
 | `/reset config` | Đặt lại cấu hình của máy chủ này về mặc định cơ sở dữ liệu. |
-| `/reset personal config` | Đặt lại cấu hình cá nhân của bạn về mặc định cơ sở dữ liệu. |
 
 ## `/respond`
 

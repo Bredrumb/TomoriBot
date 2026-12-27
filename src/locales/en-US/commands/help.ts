@@ -485,7 +485,7 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
       personal_settings: {
         title: `Personal Settings`,
         description:
-          "Your own preferences, which quietly override the server's for replies you trigger.\n> **Who I think you are**: nickname, pronouns, and privacy, in {personalProfile}.\n> **What answers you**: your own provider and model, in {personalProviders}.\n> **How I treat you**: response modes and Personal Spotlight, in {personalConfig}.\n\nEverything here travels with you between servers.",
+          "Your preferences follow you across servers and override server defaults when I reply to you.\n> Set your nickname, pronouns and privacy in {personalProfile}.\n> Choose your provider and model in {personalProviders}.\n> Change response modes and Personal Spotlight in {personalConfig}.\n\nTo export, import or reset personal settings, start with `/personal`. For example, `/personal export config` saves a copy of your settings.",
         footer: "Personal Spotlight lets one persona treat you as its focus, and is set in {personalSpotlight}.",
       },
     },

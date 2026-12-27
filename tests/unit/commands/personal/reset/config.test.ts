@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { ButtonStyle, type ChatInputCommandInteraction, type Client } from "discord.js";
-import { execute, type ResetPersonalConfigDependencies } from "@/commands/reset/personal/config";
+import { execute, type ResetPersonalConfigDependencies } from "@/commands/personal/reset/config";
 import type { UserRow } from "@/types/db/schema";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
 import { ColorCode } from "@/utils/misc/logger";
@@ -59,7 +59,7 @@ function createMockDeps(): {
   return { deps, calls };
 }
 
-describe("/reset personal config handler", () => {
+describe("/personal reset config handler", () => {
   const activeSpies: Array<{ mockRestore(): void }> = [];
 
   afterEach(() => {
@@ -76,11 +76,11 @@ describe("/reset personal config handler", () => {
 
     expect(calls.promptWithConfirmation).toHaveLength(1);
     expect(calls.promptWithConfirmation[0]).toMatchObject({
-      embedTitleKey: "commands.reset.personal.config.confirm_title",
-      embedDescriptionKey: "commands.reset.personal.config.confirm_description",
+      embedTitleKey: "commands.personal.reset.config.confirm_title",
+      embedDescriptionKey: "commands.personal.reset.config.confirm_description",
       embedColor: ColorCode.ERROR,
       continueStyle: ButtonStyle.Danger,
-      continueLabelKey: "commands.reset.personal.config.confirm_button",
+      continueLabelKey: "commands.personal.reset.config.confirm_button",
       cancelLabelKey: "general.pagination.cancel",
       useComponentsV2: true,
     });
@@ -144,8 +144,8 @@ describe("/reset personal config handler", () => {
     expect(calls.executePersonalReset).toEqual([{ userId: USER_ID }]);
     expect(calls.replyInfoEmbed).toHaveLength(1);
     expect(calls.replyInfoEmbed[0]).toMatchObject({
-      titleKey: "commands.reset.personal.config.success_title",
-      descriptionKey: "commands.reset.personal.config.success_description",
+      titleKey: "commands.personal.reset.config.success_title",
+      descriptionKey: "commands.personal.reset.config.success_description",
       color: ColorCode.SUCCESS,
     });
   });
@@ -200,8 +200,8 @@ describe("/reset personal config handler", () => {
     expect(calls.executePersonalReset).toEqual([{ userId: USER_ID }]);
     expect(calls.replyInfoEmbed).toHaveLength(1);
     expect(calls.replyInfoEmbed[0]).toMatchObject({
-      titleKey: "commands.reset.personal.config.success_title",
-      descriptionKey: "commands.reset.personal.config.success_description",
+      titleKey: "commands.personal.reset.config.success_title",
+      descriptionKey: "commands.personal.reset.config.success_description",
       color: ColorCode.SUCCESS,
     });
   });

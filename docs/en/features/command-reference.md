@@ -80,14 +80,12 @@ Support TomoriBot's development and hosting costs.
 
 ## `/export`
 
-Export your configuration or memories as a portable file.
+Export server settings or memories to a file.
 
 | Command | Summary |
 |---|---|
-| `/export config` | Export this server configuration as a portable file. |
-| `/export memories` | Export memories as a portable file. |
-| `/export personal config` | Export your personal configuration as a portable file. |
-| `/export personal memories` | Export the memories your account owns as a portable file. |
+| `/export config` | Export this server's settings to a file. |
+| `/export memories` | Export server memories and lorebooks to a file. |
 
 ## `/expressions`
 
@@ -129,14 +127,12 @@ Impersonate personas, users, or inject system prompts.
 
 ## `/import`
 
-Import configuration or memories from a portable file.
+Import server settings or memories from a file.
 
 | Command | Summary |
 |---|---|
 | `/import config` | Import a server configuration file. |
 | `/import memories` | Import a server memory file. |
-| `/import personal config` | Import a personal configuration file. |
-| `/import personal memories` | Import a personal memory file. |
 
 ## `/kill`
 
@@ -252,11 +248,16 @@ Manage your personal settings
 | Command | Summary |
 |---|---|
 | `/personal config` | Manage your personal preferences, privacy, models, and profile. |
+| `/personal export config` | Export personal settings to a file. |
+| `/personal export memories` | Export personal memories for one persona, all personas or just your global memories. |
+| `/personal import config` | Import personal settings from a file. |
+| `/personal import memories` | Import personal memories from a file. |
 | `/personal language` | Choose the language TomoriBot speaks to you in. |
 | `/personal memories` | Manage your personal long-term memories and short-term conversational context. |
 | `/personal message-proxy` | Choose a supported message proxy service for your account. |
 | `/personal nuke` | Erase your data in every server and your DM setup (personas, memories, documents, prompts, keys). |
 | `/personal providers` | Manage your personal provider credentials, endpoints, and model catalogs. |
+| `/personal reset config` | Reset personal settings and clear channel spotlights. Keep memories and providers. |
 
 ## `/ping`
 
@@ -306,12 +307,11 @@ Clear conversation history (this channel only).
 
 ## `/reset`
 
-Reset server or personal configuration to defaults.
+Reset server configuration to defaults.
 
 | Command | Summary |
 |---|---|
 | `/reset config` | Reset this server's configuration to database defaults. |
-| `/reset personal config` | Reset your personal configuration to database defaults. |
 
 ## `/respond`
 

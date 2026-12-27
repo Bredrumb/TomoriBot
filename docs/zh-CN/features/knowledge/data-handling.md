@@ -51,9 +51,9 @@ sidebar:
 设置与记忆导出以 JSON 文件的形式发送到你的私信，以便你在私信中保留一份日后可用于恢复的副本。若 TomoriBot 无法向你发送私信，文件将改以私密回复形式附加；请在回复消失前及时保存：
 
 - `/export config`：服务器配置值（不包括API密钥和凭据）。
-- `/export personal config`：个人资料设置（隐私、外观标签、命名）。
+- `/personal export config`：个人资料设置（隐私、外观标签、命名）。
 - `/export memories`：服务器记忆，范围为主人格、一个人格或所有人格。频道限制不会被导出，因此导入的记忆会在所有频道生效，直到你重新选取频道。
-- `/export personal memories`：个人记忆，范围全局或每个人格。
+- `/personal export memories`：个人记忆，范围全局或每个人格。
 
 `/persona export` 用于分享，因此会将人格定义（包含人格世界书）直接发到频道中，而不是私信给你。选择 `TomoriBot 卡片` 或 `原始 JSON` 可保留全部人格设置。`兼容 SillyTavern 的 PNG` 包含头像与受支持的角色字段，不包含 TomoriBot 专属设置和世界书频道限制。
 
@@ -70,9 +70,9 @@ sidebar:
 附加导出的文件以将其恢复：
 
 - `/import config`：服务器配置（需要管理服务器）。选择要应用的部分。
-- `/import personal config`：个人设置。选择要应用的检测到的部分。
+- `/personal import config`：个人设置。选择要应用的检测到的部分。
 - `/import memories`：服务器记忆（需要管理服务器）。合并或替换并映射人格。
-- `/import personal memories`：个人回忆。合并或替换并映射人格。
+- `/personal import memories`：个人回忆。合并或替换并映射人格。
 - `/persona import`：恢复人格。还导入SillyTavern PNG卡、JSON卡和`.charx`档案（请参阅 [SillyTavern支持](/zh-CN/features/integrations/sillytavern-support/)）。
 
 ## 删除你的数据
@@ -87,7 +87,7 @@ sidebar:
   - **保留**：活动模型分配、API密钥、自定义端点、人格、服务器记忆和集成。
   - **清除**：频道覆盖、自动触发规则、用户黑名单和频道白名单。
   - 需要服务器中的管理服务器权限； 也可在DM中使用。
-- `/reset personal config`：将个人资料设置和频道聚焦恢复为默认值。
+- `/personal reset config`：将个人资料设置和频道聚焦恢复为默认值。
   - **保留**：用户身份、个人记忆、保存的提供方API密钥、自定义端点和计划任务。
   - **清除**：昵称覆盖、外观标签、代词、称呼风格和频道焦点。
   - 可供服务器和DM中的所有用户使用。

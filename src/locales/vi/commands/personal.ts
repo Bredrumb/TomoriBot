@@ -1,6 +1,43 @@
 export default {
   personal: {
     description: `Quản lý cài đặt cá nhân của bạn`,
+    export: {
+      description: "Xuất cấu hình hoặc bộ nhớ thuộc sở hữu của tài khoản bạn.",
+      config: {
+        description: "Xuất cấu hình cá nhân của bạn thành tệp di động.",
+      },
+      memories: {
+        description: "Xuất bộ nhớ thuộc sở hữu tài khoản bạn thành tệp di động.",
+        scope_description: "Chọn bộ nhớ cá nhân nào cần xuất.",
+        persona_description: "Persona cần xuất bộ nhớ. Chỉ áp dụng cho phạm vi Persona đã chọn.",
+        global_option: "Toàn cục",
+        persona_option: "Persona đã chọn",
+        all_option: "Tất cả persona",
+      },
+    },
+    import: {
+      description: "Nhập cấu hình hoặc bộ nhớ thuộc sở hữu tài khoản của bạn.",
+      config: {
+        description: "Nhập tệp cấu hình cá nhân.",
+        file_description: "Tệp cấu hình cá nhân do TomoriBot xuất.",
+      },
+      memories: {
+        description: "Nhập tệp bộ nhớ cá nhân.",
+        file_description: "Tệp bộ nhớ cá nhân do TomoriBot xuất.",
+      },
+    },
+    reset: {
+      description: "Các lệnh cấu hình cá nhân.",
+      config: {
+        description: "Đặt lại cấu hình cá nhân của bạn về mặc định cơ sở dữ liệu.",
+        confirm_title: "Đặt lại cấu hình cá nhân",
+        confirm_description:
+          "> Khôi phục cài đặt cá nhân về mặc định cơ sở dữ liệu.\n\n**Các phần bị ảnh hưởng:**\n> • Hồ sơ: biệt danh, ngoại hình, giới tính, đại từ\n> • Quyền riêng tư: mức riêng tư, tham gia liên máy chủ\n> • Nâng cao: chế độ phản hồi, mạo danh, spotlight\n> • Model: 0 cài đặt (giữ nguyên cài đặt nhà cung cấp)\n\n**Không bị ảnh hưởng:**\n> Nhà cung cấp: {personal_providers}\n> Bộ nhớ: {personal_memories}\n> Tác vụ đã lên lịch: {scheduled_task_remove}\nCấu hình nhà cung cấp đã lưu và dữ liệu cá nhân được giữ nguyên.",
+        confirm_button: "Đặt lại cấu hình",
+        success_title: "Đã đặt lại cấu hình cá nhân",
+        success_description: "Cấu hình cá nhân và spotlight kênh đã được đặt lại về mặc định cơ sở dữ liệu.",
+      },
+    },
     language: {
       description: `Chọn ngôn ngữ TomoriBot dùng để nói chuyện với bạn.`,
       language_description: `Ngôn ngữ TomoriBot dùng để nói chuyện với bạn trên mọi máy chủ và DM.`,

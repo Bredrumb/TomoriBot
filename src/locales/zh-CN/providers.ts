@@ -176,7 +176,7 @@ export default {
       review_messages: `如果你觉得之前的消息可能触发了过滤器，可以用\`/refresh\`重置这个频道的对话上下文。`,
       nsfw_jailbreaks: `如果你能使用年龄限制指令，可以用\`/nsfw jailbreaks\`查看服务器的提示词设置。默认情况下，这条指令需要\`管理服务器\`权限。`,
       switch_filtered_model: `到\`/config\` > 模型 > 切换模型 里换个模型试试，或请服务器管理员帮你切换。`,
-      review_memories: `检查你的记忆和配置（\`/export personal memories\`、\`/export memories\`、\`/export config\`）。`,
+      review_memories: `检查你的记忆和配置（\`/personal export memories\`、\`/export memories\`、\`/export config\`）。`,
       use_personal_providers: `通过 \`/personal providers\` 使用你自己的[个人提供方](https://docs.tomoribot.app/zh-CN/features/knowledge/personalization/#your-own-providers)，这样你的请求就不会计入这个服务器的配额。`,
     },
     google: {
@@ -312,9 +312,9 @@ export default {
 \`\`\``,
       server_memory_footer: `服务器管理员可以用 \`/memories\` 管理这条记忆。`,
       personal_memory_footer_manage: `你可以用 \`/personal memories\` 管理你的个人记忆。`,
-      personal_memory_footer_personalization_disabled: `这条记忆已经保存，但这个服务器目前关闭了个性化功能，所以它在这里不会立刻生效。用 \`/export personal memories\` 可以查看它。你可以在 \`/personal config\` 里选择退出。`,
+      personal_memory_footer_personalization_disabled: `这条记忆已经保存，但这个服务器目前关闭了个性化功能，所以它在这里不会立刻生效。用 \`/personal export memories\` 可以查看它。你可以在 \`/personal config\` 里选择退出。`,
       personal_memory_footer_user_blacklisted:
-        "这条记忆已经保存，但相关用户目前在这个服务器被列入黑名单，我在这里会忽略他们，所以它不会生效。用 `/export personal memories` 可以查看它。你可以在 `/personal config` 里选择退出。",
+        "这条记忆已经保存，但相关用户目前在这个服务器被列入黑名单，我在这里会忽略他们，所以它不会生效。用 `/personal export memories` 可以查看它。你可以在 `/personal config` 里选择退出。",
       expand_memory_button: `查看完整记忆`,
       expand_memory_title: `完整记忆内容`,
     },

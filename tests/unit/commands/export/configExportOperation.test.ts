@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, mock, setSystemTime } from 
 import type { Client } from "discord.js";
 import { execute as executeConfigExport } from "@/commands/export/config";
 import { runConfigExport, type ConfigExportDependencies } from "@/commands/export/configExportOperation";
-import { execute as executePersonalConfigExport } from "@/commands/export/personal/config";
+import { execute as executePersonalConfigExport } from "@/commands/personal/export/config";
 import {
   EXPORT_V2_VERSION,
   personalConfigExportSchema,

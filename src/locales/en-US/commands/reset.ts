@@ -1,6 +1,6 @@
 export default {
   reset: {
-    description: "Reset server or personal configuration to defaults.",
+    description: "Reset server configuration to defaults.",
     config: {
       description: "Reset this server's configuration to database defaults.",
       confirm_title: "Reset Server Configuration",
@@ -13,18 +13,6 @@ export default {
       no_server_data_description: "No configuration was found for this server.",
       success_title: "Configuration Reset",
       success_description: "Server configuration has been reset to database defaults.",
-    },
-    personal: {
-      description: "Personal configuration commands.",
-      config: {
-        description: "Reset your personal configuration to database defaults.",
-        confirm_title: "Reset Personal Configuration",
-        confirm_description:
-          "> This restores personal settings to database defaults.\n\n**Affected sections:**\n> • Profile: nickname, appearance, gender, pronouns\n> • Privacy: privacy level, cross-server opt-in\n> • Advanced: response mode, impersonation, spotlights\n> • Models: 0 settings (all provider settings preserved)\n\n**Not touched:**\n> Providers: {personal_providers}\n> Memories: {personal_memories}\n> Scheduled tasks: {scheduled_task_remove}\nSaved provider configs, custom endpoints, and other personal data are kept intact.",
-        confirm_button: "Reset Configuration",
-        success_title: "Personal Configuration Reset",
-        success_description: "Personal configuration and channel spotlights have been reset to database defaults.",
-      },
     },
   },
 };

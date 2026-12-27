@@ -8,7 +8,7 @@ import {
   respondWithMemoryExportPersonas,
   runMemoryExport,
 } from "@/commands/export/memoriesExportOperation";
-import { execute as executePersonalMemoriesExport } from "@/commands/export/personal/memories";
+import { execute as executePersonalMemoriesExport } from "@/commands/personal/export/memories";
 import {
   EXPORT_V2_VERSION,
   getPersonalMemoriesV2ExportSchema,

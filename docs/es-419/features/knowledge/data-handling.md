@@ -51,9 +51,9 @@ Las exportaciones de configuración incluyen estos ajustes sin claves de API ni 
 Las exportaciones de ajustes y memorias se envían a tus mensajes directos como un archivo JSON, para que tus mensajes directos conserven una copia que puedas restaurar más tarde. Si TomoriBot no puede enviarte un mensaje directo, el archivo se adjunta a una respuesta privada en su lugar; guárdalo antes de que la respuesta desaparezca.
 
 - `/export config`: valores de configuración del servidor (excluye claves y credenciales de API).
-- `/export personal config`: configuración de perfil personal (privacidad, etiquetas de apariencia, nombres).
+- `/personal export config`: configuración de perfil personal (privacidad, etiquetas de apariencia, nombres).
 - `/export memories`: memorias del servidor, con alcance para la persona principal, una persona o todas las personas. Los límites de canales no se exportan, por lo que las memorias importadas se aplican en todos los canales hasta que vuelvas a elegir canales.
-- `/export personal memories`: recuerdos personales, de alcance global o por persona.
+- `/personal export memories`: recuerdos personales, de alcance global o por persona.
 
 `/persona export` está pensado para compartir, por lo que publica la definición de la persona, incluido
 su lorebook, en el canal en lugar de tus mensajes directos. Elige `Tarjeta de TomoriBot` o `JSON sin procesar`
@@ -86,9 +86,9 @@ Los medios de expresiones cargados se almacenan en el host del servidor y están
 Adjunte un archivo exportado para restaurarlo:
 
 - `/import config`: configuración del servidor (requiere Administrar Servidor). Elige qué secciones aplicar.
-- `/import personal config`: configuración personal. Elige qué secciones detectadas aplicar.
+- `/personal import config`: configuración personal. Elige qué secciones detectadas aplicar.
 - `/import memories`: memorias del servidor (requiere Manage Server). Fusionar o reemplazar y asignar personas.
-- `/import personal memories`: recuerdos personales. Fusionar o reemplazar y asignar personas.
+- `/personal import memories`: recuerdos personales. Fusionar o reemplazar y asignar personas.
 - `/persona import`: restaurar una persona. También importa tarjetas SillyTavern PNG, tarjetas JSON y archivos `.charx` (consulta [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
 
 ## Elimina tus datos
@@ -109,7 +109,7 @@ Estas acciones eliminan o restablecen permanentemente los datos almacenados:
   - **Conservas**: asignaciones de modelos activos, claves API, puntos de conexión personalizados, personas, memorias de servidor e integraciones.
   - **Borrar**: excepciones de canal, reglas de activación automática, listas negras de usuarios y listas blancas de canales.
   - Requiere el permiso Administrar servidor en servidores; también disponible en DM.
-- `/reset personal config`: restaura la configuración del perfil personal y los focos del canal a los valores predeterminados.
+- `/personal reset config`: restaura la configuración del perfil personal y los focos del canal a los valores predeterminados.
   - **Conserva**: identidad del usuario, recuerdos personales, claves API del proveedor guardadas, puntos de conexión personalizados y tareas programadas.
   - **Se borra**: ajuste de apodos, etiquetas de apariencia, pronombres, estilo de dirección y aspectos destacados del canal.
   - Disponible para todos los usuarios en servidores y DM.

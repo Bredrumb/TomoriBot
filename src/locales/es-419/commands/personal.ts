@@ -1,6 +1,44 @@
 export default {
   personal: {
     description: `Administra tus configuraciones personales`,
+    export: {
+      description: "Exporta la configuración o memorias que posee tu cuenta.",
+      config: {
+        description: "Exporta tu configuración personal como un archivo portátil.",
+      },
+      memories: {
+        description: "Exporta las memorias que posee tu cuenta como un archivo portátil.",
+        scope_description: "Cuáles de tus memorias exportar.",
+        persona_description: "La persona de la que se exportarán las memorias. Solo usado por la persona seleccionada.",
+        global_option: "Global",
+        persona_option: "Persona seleccionada",
+        all_option: "Todas las personas",
+      },
+    },
+    import: {
+      description: "Importa la configuración o memorias que posee tu cuenta.",
+      config: {
+        description: "Importa un archivo de configuración personal.",
+        file_description: "El archivo de configuración personal exportado por TomoriBot.",
+      },
+      memories: {
+        description: "Importa un archivo de memoria personal.",
+        file_description: "El archivo de memoria personal exportado por TomoriBot.",
+      },
+    },
+    reset: {
+      description: "Comandos de configuración personal.",
+      config: {
+        description: "Restablece tu configuración personal a los valores predeterminados de la base de datos.",
+        confirm_title: "Restablecer configuración personal",
+        confirm_description:
+          "> Esto restaura la configuración personal a los valores predeterminados de la base de datos.\n\n**Secciones afectadas:**\n> • Perfil: apodo, apariencia, género, pronombres\n> • Privacidad: nivel de privacidad, participación entre servidores\n> • Avanzado: modo de respuesta, suplantación, spotlights\n> • Modelos: 0 configuraciones (toda la configuración de proveedores se conserva)\n\n**No se modifica:**\n> Proveedores: {personal_providers}\n> Memorias: {personal_memories}\n> Tareas programadas: {scheduled_task_remove}\nLas configuraciones de proveedor guardadas, los endpoints personalizados y otros datos personales se mantienen intactos.",
+        confirm_button: "Restablecer configuración",
+        success_title: "Configuración personal restablecida",
+        success_description:
+          "La configuración personal y los spotlights de canal se restablecieron a los valores predeterminados de la base de datos.",
+      },
+    },
     language: {
       description: `Elige el idioma en el que TomoriBot te habla.`,
       language_description: `El idioma en el que TomoriBot te habla, en cada servidor y mensaje directo.`,

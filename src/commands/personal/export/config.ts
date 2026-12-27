@@ -4,7 +4,7 @@ import type { UserRow } from "@/types/db/schema";
 import { localizer } from "@/utils/text/localizer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
-  subcommand.setName("config").setDescription(localizer("en-US", "commands.export.personal.config.description"));
+  subcommand.setName("config").setDescription(localizer("en-US", "commands.personal.export.config.description"));
 
 export async function execute(
   _client: Client,

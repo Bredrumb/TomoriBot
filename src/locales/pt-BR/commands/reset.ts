@@ -1,6 +1,6 @@
 export default {
   reset: {
-    description: "Redefine a configuração do servidor ou pessoal para os padrões.",
+    description: "Redefine a configuração do servidor para os padrões.",
     config: {
       description: "Redefine a configuração deste servidor para os padrões do banco de dados.",
       confirm_title: "Redefinir Configuração do Servidor",
@@ -14,19 +14,6 @@ export default {
       no_server_data_description: "Nenhuma configuração foi encontrada para este servidor.",
       success_title: "Configuração Redefinida",
       success_description: "A configuração do servidor foi redefinida para os padrões do banco de dados.",
-    },
-    personal: {
-      description: "Comandos de configuração pessoal.",
-      config: {
-        description: "Redefine sua configuração pessoal para os padrões do banco de dados.",
-        confirm_title: "Redefinir Configuração Pessoal",
-        confirm_description:
-          "> Isso restaura as configurações pessoais para os padrões do banco de dados.\n\n**Seções afetadas:**\n> • Perfil: apelido, aparência, gênero, pronomes\n> • Privacidade: nível de privacidade, adesão entre servidores\n> • Avançado: modo de resposta, imitação, destaques\n> • Modelos: 0 configurações (todas as configurações do provedor preservadas)\n\n**Não modificado:**\n> Provedores: {personal_providers}\n> Memórias: {personal_memories}\n> Tarefas agendadas: {scheduled_task_remove}\nConfigurações de provedor salvas, endpoints personalizados e outros dados pessoais são mantidos intactos.",
-        confirm_button: "Redefinir Configuração",
-        success_title: "Configuração Pessoal Redefinida",
-        success_description:
-          "A configuração pessoal e os destaques de canal foram redefinidos para os padrões do banco de dados.",
-      },
     },
   },
 };

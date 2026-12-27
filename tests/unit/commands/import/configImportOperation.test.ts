@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import type { Attachment, Client } from "discord.js";
 import { execute as executeImportConfig } from "@/commands/import/config";
 import { startConfigImport, type ConfigImportDependencies } from "@/commands/import/configImportOperation";
-import { execute as executeImportPersonalConfig } from "@/commands/import/personal/config";
+import { execute as executeImportPersonalConfig } from "@/commands/personal/import/config";
 import {
   EXPORT_V2_VERSION,
   getPersonalMemoriesV2ExportSchema,

@@ -54,7 +54,7 @@ describe("/expressions, /matrix, /punish, /reward, /conditioning registration re
     expect(rewardCommand.default_member_permissions).toBeUndefined();
   });
 
-  it("registers /conditioning with correct restrictions and without punish or reward paths", async () => {
+  it("registers /conditioning as guild-only and manager-only without punish or reward paths", async () => {
     const { registrationData, executionMap } = await loadCommandData();
     const conditioningCommand = registrationData.find((cmd) => cmd.name === "conditioning") as unknown as
       | RegistrationPayload
@@ -64,7 +64,7 @@ describe("/expressions, /matrix, /punish, /reward, /conditioning registration re
     if (!conditioningCommand) return;
 
     expect(conditioningCommand.contexts).toEqual([0]);
-    expect(conditioningCommand.default_member_permissions).toBeUndefined();
+    expect(conditioningCommand.default_member_permissions).toBe("32");
 
     const conditioningExec = executionMap.get("conditioning");
     expect(conditioningExec).toBeDefined();

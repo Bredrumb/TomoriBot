@@ -177,7 +177,7 @@ export default {
       review_messages: `Se você acha que mensagens anteriores podem ter ativado o filtro, use \`/refresh\` para limpar o contexto da conversa neste canal.`,
       nsfw_jailbreaks: `Se você tem acesso a comandos com restrição de idade, use \`/nsfw jailbreaks\` para revisar as configurações de prompt do servidor. Por padrão, esse comando exige a permissão Gerenciar Servidor.`,
       switch_filtered_model: `Experimente outro modelo em \`/config\` > Modelos > Trocar Modelos ou peça a quem administra o servidor para trocar o modelo.`,
-      review_memories: `Verifique suas memórias e configurações (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
+      review_memories: `Verifique suas memórias e configurações (\`/personal export memories\`, \`/export memories\`, \`/export config\`).`,
       use_personal_providers: `Use seu próprio [provedor pessoal](https://docs.tomoribot.app/pt-BR/features/knowledge/personalization/#your-own-providers) com \`/personal providers\` para que suas solicitações não contem para a cota deste servidor.`,
     },
     google: {
@@ -319,9 +319,9 @@ Esquecido:
 \`\`\``,
       server_memory_footer: `Os administradores do servidor podem gerenciar essa memória usando \`/memories\`.`,
       personal_memory_footer_manage: `Você pode gerenciar suas memórias pessoais usando \`/personal memories\`.`,
-      personal_memory_footer_personalization_disabled: `Esta memória foi salva, mas os recursos de personalização estão desativados no momento neste servidor, portanto, não terá efeito imediato aqui. Use \`/export personal memories\` para visualizá-la. Você pode desativar as memórias com \`/personal config\`.`,
+      personal_memory_footer_personalization_disabled: `Esta memória foi salva, mas os recursos de personalização estão desativados no momento neste servidor, portanto, não terá efeito imediato aqui. Use \`/personal export memories\` para visualizá-la. Você pode desativar as memórias com \`/personal config\`.`,
       personal_memory_footer_user_blacklisted:
-        "Esta memória foi salva, mas o usuário em questão está na lista negra deste servidor, então eu o ignoro aqui e ela não terá efeito. Use `/export personal memories` para visualizá-la. Você pode desativar as memórias com `/personal config`.",
+        "Esta memória foi salva, mas o usuário em questão está na lista negra deste servidor, então eu o ignoro aqui e ela não terá efeito. Use `/personal export memories` para visualizá-la. Você pode desativar as memórias com `/personal config`.",
       expand_memory_button: `Mostrar a Memória Completa`,
       expand_memory_title: `Conteúdo Completo da Memória`,
     },
