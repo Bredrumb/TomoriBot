@@ -18,6 +18,7 @@ import {
   type CopyAccess,
 } from "@/utils/db/repositories/ProviderOwnershipRepository";
 import { buildCustomProviderName } from "@/utils/provider/customProviderUtils";
+import { CUSTOM_ENDPOINT_PLACEHOLDER_KEY } from "@/utils/provider/legacyCustomProvider";
 import { keyManager } from "@/utils/security/keyManager";
 import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
 
@@ -29,6 +30,7 @@ export interface CopyCandidate {
   backups: number;
   otherBackups: number;
   unverifiedBackups: number;
+  unavailableBackups: number;
   models: number;
   requiresAuth: boolean;
   revision: string;
@@ -68,7 +70,7 @@ async function planCopy(db: SQL, source: string, target: string, user: string, l
   const actor = await resolveProviderActor(db, source, user);
   const destination = servers.find((s) => s.server_disc_id === target)?.server_id;
   if (!actor || servers.length !== 2 || !destination) return null;
-  const groups = await loadProviderGroups(db, actor.server_id, lock);
+  const groups = await loadProviderGroups(db, actor.server_id, { action: "copy", lock });
   const existing = await db<{ id: string }[]>`
     SELECT 'provider:' || provider AS id FROM saved_provider_configs WHERE server_id=${destination}
     UNION SELECT 'endpoint:' || lower(label) FROM custom_endpoint_connections WHERE server_id=${destination}
@@ -114,16 +116,18 @@ async function planCopy(db: SQL, source: string, target: string, user: string, l
     const conflict = existing.some(
       (row) => row.id === (group.kind === "endpoint" ? `endpoint:${group.name.toLowerCase()}` : group.id),
     );
-    const backups = group.backups.filter((b) => b.owner_id === actor.user_id);
-    const unverifiedBackups = group.backups.filter((b) => b.owner_id === null).length;
+    const available = group.backups.filter((b) => b.has_key);
+    const backups = available.filter((b) => b.owner_id === actor.user_id);
+    const unverifiedBackups = available.filter((b) => b.owner_id === null).length;
     const candidate: CopyCandidate = {
       id: group.id,
       name: group.name,
       kind: group.kind,
       reason: conflict ? "existing" : access === "mine" ? null : access,
       backups: backups.length,
-      otherBackups: group.backups.length - backups.length - unverifiedBackups,
+      otherBackups: available.length - backups.length - unverifiedBackups,
       unverifiedBackups,
+      unavailableBackups: group.backups.length - available.length,
       models: registrationsForGroup.length,
       requiresAuth: credentials.some((k) => k.requires_auth),
       revision: createHash("sha256")
@@ -141,9 +145,12 @@ export async function previewProviderCopy(source: string, target: string, user: 
 }
 
 function rewrap(tx: SQL, key: ServerCredential) {
-  return key.has_key
-    ? tx`pgp_sym_encrypt(pgp_sym_decrypt(api_key,${keyManager.getKey(key.key_version)}),${keyManager.getCurrentKey()},'compress-algo=1, cipher-algo=aes256')`
-    : tx`NULL::bytea`;
+  if (!key.has_key) return tx`NULL::bytea`;
+  const value =
+    key.requires_auth === false
+      ? CUSTOM_ENDPOINT_PLACEHOLDER_KEY
+      : tx`pgp_sym_decrypt(api_key,${keyManager.getKey(key.key_version)})`;
+  return tx`pgp_sym_encrypt(${value},${keyManager.getCurrentKey()},'compress-algo=1, cipher-algo=aes256')`;
 }
 
 async function cloneModel(tx: SQL, model: CustomEndpointRow, oldProvider: string, provider: string) {

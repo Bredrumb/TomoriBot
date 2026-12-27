@@ -125,10 +125,16 @@ describe("/copy providers review", () => {
     const source = "100000000000000002";
     const other = "100000000000000003";
     const { interaction } = makeFakeInteraction({ guildId: target, memberPermissions: { has: () => true } });
-    const managed = { id: source, name: "Garden Club", ownerId: interaction.user.id };
+    const managed = { id: source, name: "Garden Club", ownerId: interaction.user.id, available: true };
+    const remote = Array.from({ length: 11 }, (_, index) => ({
+      id: `2000000000000000${10 + index}`,
+      name: index === 10 ? "Willow Hall" : `Room ${index}`,
+      ownerId: interaction.user.id,
+    }));
     const member = {
       id: other,
       name: "Reading Club",
+      available: true,
       ownerId: "100000000000000004",
       members: {
         cache: new Map(),
@@ -142,7 +148,7 @@ describe("/copy providers review", () => {
           [target, { ...managed, id: target }],
           [other, member],
         ]),
-        fetch: async () => member,
+        fetch: async ({ guild }: { guild: string }) => remote.find(({ id }) => id === guild) ?? member,
       },
     } as unknown as Client;
     const ids = spyOn(copies, "providerSourceIds").mockResolvedValue([]);
@@ -160,6 +166,9 @@ describe("/copy providers review", () => {
     try {
       expect(await options("club")).toEqual([source]);
       expect(await options(other)).toEqual([]);
+      ids.mockResolvedValue(remote.map(({ id }) => ({ server_disc_id: id })));
+      expect(await options("willow hall")).toEqual([remote[10].id]);
+      expect(await options(remote[10].id)).toEqual([remote[10].id]);
       interaction.memberPermissions = null;
       expect(await options("club")).toEqual([]);
     } finally {
@@ -214,6 +223,7 @@ describe("/copy providers review", () => {
         backups: 1,
         otherBackups: 1,
         unverifiedBackups: 0,
+        unavailableBackups: 1,
         requiresAuth: false,
         revision: "revision",
       };
@@ -224,6 +234,7 @@ describe("/copy providers review", () => {
         name: `willow${i + 1}`,
         backups: 0,
         otherBackups: 0,
+        unavailableBackups: 0,
       }));
       const read = spyOn(copies, "previewProviderCopy").mockResolvedValue([
         item,
@@ -272,6 +283,9 @@ describe("/copy providers review", () => {
           }
           expect(form.footer).toContain(
             localizedCopy("en-US", "commands.copy.providers.unverified", { source: "Garden Club" }),
+          );
+          expect(form.footer).toContain(
+            localizedCopy("en-US", "commands.copy.providers.unavailable_backup", { name: "OpenRouter" }),
           );
           expect(form.footer).toContain("\n- DeepSeek");
           const review = (modal.edits[0] as { embeds: EmbedBuilder[] }).embeds[0].data;

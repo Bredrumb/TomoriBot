@@ -149,6 +149,33 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     });
   });
 
+  it("skips unreadable backups when verifying and copying a provider", async () => {
+    expect(await addRotationKey(server, "openrouter", "synthetic_backup", user)).toBe(true);
+    await db`UPDATE api_key_rotation SET is_enabled=false WHERE server_id=${server} AND NOT is_main_key_pointer`;
+    const missingVersion = Math.max(...keyManager.getAvailableVersions()) + 1;
+    await db`INSERT INTO api_key_rotation(server_id,provider,api_key,key_version,credential_owner_user_id,is_enabled)
+      VALUES (${server},'openrouter',pgp_sym_encrypt('first','retired_secret'),${missingVersion},NULL,false),
+             (${server},'openrouter',pgp_sym_encrypt('second','retired_secret'),1,NULL,false),
+             (${server},'openrouter',pgp_sym_encrypt('third','retired_secret'),1,${fixture.userId},true)`;
+    expect(await verifyProviderOwnership(source, user, "provider:openrouter", key)).toBe(true);
+    expect((await verifiableProviderIds(source, user)).has("provider:openrouter")).toBe(false);
+    const preview = (await previewProviderCopy(source, target, user)) ?? [];
+    expect(preview[0]).toMatchObject({
+      reason: null,
+      backups: 1,
+      otherBackups: 0,
+      unverifiedBackups: 0,
+      unavailableBackups: 3,
+    });
+    expect(await applyProviderCopy(source, target, user, preview)).toBe(true);
+    expect(
+      await db<
+        { token: string; is_enabled: boolean }[]
+      >`SELECT pgp_sym_decrypt(api_key,${secret}) AS token,is_enabled FROM api_key_rotation
+      WHERE server_id=${fixture.serverId} AND NOT is_main_key_pointer`,
+    ).toEqual([{ token: "synthetic_backup", is_enabled: false }]);
+  });
+
   it("previews host assignment and rejects a stale selection atomically", async () => {
     await db`INSERT INTO saved_provider_configs(server_id,provider,api_key,credential_owner_user_id)
       VALUES(${server},'google',pgp_sym_encrypt(${key},${secret}),${alt}),(${server},'vertex',pgp_sym_encrypt(${key},${secret}),NULL)`;
@@ -193,13 +220,17 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     ).toBe(true);
     expect((await previewProviderCopy(source, target, user))?.[0].reason).toBe("other");
   });
-  it("groups tokenless endpoints for host assignment and leaves legacy destination keys alone", async () => {
+  it("assigns and copies tokenless endpoints with retired placeholders alongside healthy providers", async () => {
     const connections = await db<
       { connection_id: number }[]
     >`INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
       VALUES (${server},'garden','text','openai-compatible','https://models.example.com',false),(${server},'garden','embedding','openai-compatible','https://models.example.com',false)
       RETURNING connection_id`;
-    await db`INSERT INTO saved_provider_configs(server_id,provider) SELECT server_id,'custom:'||connection_id FROM custom_endpoint_connections WHERE server_id=${server}`;
+    const missingVersion = Math.max(...keyManager.getAvailableVersions()) + 1;
+    await db`INSERT INTO saved_provider_configs(server_id,provider,api_key,key_version)
+      SELECT server_id,'custom:'||connection_id,
+        CASE WHEN capability='text' THEN pgp_sym_encrypt(${CUSTOM_ENDPOINT_PLACEHOLDER_KEY},'retired_secret') END,
+        ${missingVersion} FROM custom_endpoint_connections WHERE server_id=${server}`;
     await db`INSERT INTO opt_api_keys(server_id,service_name,api_key) VALUES(${server},'novelai',pgp_sym_encrypt(${key},${secret})),(${fixture.serverId},'novelai',pgp_sym_encrypt(${key},${secret}))`;
     await db`INSERT INTO saved_provider_configs(server_id,provider,api_key) VALUES(${server},'novelai',pgp_sym_encrypt(${key},${secret}))`;
     expect((await previewProviderCopy(source, target, user))?.find((item) => item.kind === "endpoint")?.reason).toBe(
@@ -216,6 +247,24 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     expect(preview.find((item) => item.name === "novelai")?.reason).toBe("existing");
     const [dest] = await db`SELECT credential_owner_user_id FROM opt_api_keys WHERE server_id=${fixture.serverId}`;
     expect(dest.credential_owner_user_id).toBeNull();
+    const selected = preview.filter((item) => !item.reason);
+    const validate = spyOn(remote, "validateRemoteUrl").mockResolvedValue({ valid: true });
+    try {
+      expect(await applyProviderCopy(source, target, user, selected)).toBe(true);
+    } finally {
+      validate.mockRestore();
+    }
+    expect(await llmProviderRepo.loadSavedProviderConfig(fixture.serverId, "openrouter")).not.toBeNull();
+    expect(
+      await db<
+        { capability: string; token: string | null; key_version: number }[]
+      >`SELECT c.capability,pgp_sym_decrypt(s.api_key,${secret}) AS token,s.key_version
+      FROM custom_endpoint_connections c JOIN saved_provider_configs s ON s.provider='custom:'||c.connection_id
+      WHERE c.server_id=${fixture.serverId} ORDER BY c.capability`,
+    ).toEqual([
+      { capability: "embedding", token: null, key_version: 1 },
+      { capability: "text", token: CUSTOM_ENDPOINT_PLACEHOLDER_KEY, key_version: 1 },
+    ]);
   });
   it("keeps an expired endpoint missing when a model is registered and rejects legacy placeholders as proof", async () => {
     const [connection] =
@@ -249,7 +298,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
   it.each([
     "a missing key version",
     "an unreadable token",
-  ])("keeps other providers verifiable and copyable when an endpoint has %s", async (failure) => {
+  ])("isolates providers, Brave and endpoints with %s", async (failure) => {
     const [broken, healthy] = await db<{ connection_id: number }[]>`
       INSERT INTO custom_endpoint_connections(server_id,label,capability,api_style,endpoint_url,requires_auth)
       VALUES (${server},'willow','text','openai-compatible','https://models.example.com/v1',true),
@@ -260,15 +309,20 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("server provider copy", () => {
     const version = failure === "a missing key version" ? Math.max(...keyManager.getAvailableVersions()) + 1 : 1;
     await db`INSERT INTO saved_provider_configs(server_id,provider,api_key,key_version)
       VALUES (${server},${`custom:${broken.connection_id}`},pgp_sym_encrypt(${key},'retired_secret'),${version}),
-             (${server},${`custom:${healthy.connection_id}`},pgp_sym_encrypt(${key},${secret}),1)`;
+             (${server},${`custom:${healthy.connection_id}`},pgp_sym_encrypt(${key},${secret}),1),
+             (${server},'google',pgp_sym_encrypt(${key},'retired_secret'),${version})`;
+    await db`INSERT INTO opt_api_keys(server_id,service_name,api_key,key_version)
+      VALUES (${server},'brave-search',pgp_sym_encrypt(${key},'retired_secret'),${version})`;
 
     const verifiable = await verifiableProviderIds(source, user);
-    expect(verifiable.has(brokenId)).toBe(false);
     expect(verifiable.has(healthyId)).toBe(true);
-    expect(await verifyProviderOwnership(source, user, brokenId, key)).toBe(false);
     expect(await verifyProviderOwnership(source, user, "provider:openrouter", key)).toBe(true);
     const preview = (await previewProviderCopy(source, target, user)) ?? [];
-    expect(preview.find((item) => item.id === brokenId)?.reason).toBe("missing");
+    for (const id of [brokenId, "provider:google", "brave"]) {
+      expect(verifiable.has(id)).toBe(false);
+      expect(await verifyProviderOwnership(source, user, id, key)).toBe(false);
+      expect(preview.find((item) => item.id === id)?.reason).toBe("missing");
+    }
     expect(preview.find((item) => item.id === healthyId)?.reason).toBe("unverified");
     const selected = preview.filter((item) => item.id === "provider:openrouter");
     expect(await applyProviderCopy(source, target, user, selected)).toBe(true);

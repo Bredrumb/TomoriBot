@@ -56,29 +56,6 @@ async function loadCredentials(db: SQL, serverId: number, lock: boolean) {
     WHERE s.server_id = ${serverId} AND s.provider NOT IN ('vertex','custom')
     ORDER BY c.connection_id, s.saved_config_id ${lock ? db`FOR UPDATE OF s` : db``}
   `;
-  const authenticated = primary.filter((k) => k.requires_auth && k.has_key);
-  for (const [version, keys] of Map.groupBy(authenticated, (k) => k.key_version)) {
-    if (!keyManager.hasVersion(version)) {
-      for (const key of keys) key.has_key = false;
-      continue;
-    }
-    const ids = db.array(
-      keys.map((key) => key.id),
-      "int4",
-    );
-    const tokens = await db<{ ids: number[]; usable: boolean }[]>`
-      SELECT array_agg(saved_config_id ORDER BY saved_config_id) AS ids,
-             is_usable_endpoint_token(api_key,${keyManager.getKey(version)},${CUSTOM_ENDPOINT_PLACEHOLDER_KEY}) AS usable
-      FROM saved_provider_configs
-      WHERE saved_config_id=ANY(${ids}) AND COALESCE(key_version,1)=${version} AND api_key IS NOT NULL
-      GROUP BY api_key
-    `;
-    for (const key of keys) {
-      const token = tokens.find(({ ids }) => ids.includes(key.id));
-      key.has_key = token?.usable === true;
-      key.shared_token_id = token?.ids[0];
-    }
-  }
   const backups = await db<ServerCredential[]>`
     SELECT 'backup' AS kind, rotation_key_id AS id, provider, credential_owner_user_id AS owner_id,
            true AS has_key, COALESCE(key_version,1) AS key_version, credential_activity_epoch::text AS revision, is_enabled AS enabled
@@ -93,7 +70,42 @@ async function loadCredentials(db: SQL, serverId: number, lock: boolean) {
   return { primary, backups, optional };
 }
 
-export async function loadProviderGroups(db: SQL, serverId: number, lock = false): Promise<ProviderGroup[]> {
+async function checkCredentialKeys(db: SQL, credentials: ServerCredential[]) {
+  const encrypted = credentials.filter((key) => key.has_key && key.requires_auth !== false);
+  for (const [kind, rows] of Map.groupBy(encrypted, (key) => (key.requires_auth ? "endpoint" : key.kind))) {
+    const [table, id] = keyTables[rows[0].kind];
+    const placeholder = kind === "endpoint" ? CUSTOM_ENDPOINT_PLACEHOLDER_KEY : "";
+    for (const [version, keys] of Map.groupBy(rows, (k) => k.key_version)) {
+      if (!keyManager.hasVersion(version)) {
+        for (const key of keys) key.has_key = false;
+        continue;
+      }
+      const ids = db.array(
+        keys.map((key) => key.id),
+        "int4",
+      );
+      const tokens = await db<{ ids: number[]; usable: boolean }[]>`
+        SELECT array_agg(${db(id)} ORDER BY ${db(id)}) AS ids,
+               is_usable_endpoint_token(api_key,${keyManager.getKey(version)},${placeholder}) AS usable
+        FROM ${db(table)}
+        WHERE ${db(id)}=ANY(${ids}) AND COALESCE(key_version,1)=${version} AND api_key IS NOT NULL
+        GROUP BY api_key
+      `;
+      for (const key of keys) {
+        const token = tokens.find(({ ids }) => ids.includes(key.id));
+        key.has_key = token?.usable === true;
+        if (kind === "endpoint") key.shared_token_id = token?.ids[0];
+      }
+    }
+  }
+}
+
+export async function loadProviderGroups(
+  db: SQL,
+  serverId: number,
+  request: { action: "copy"; lock: boolean } | { action: "verify"; entry?: string },
+): Promise<ProviderGroup[]> {
+  const lock = request.action === "copy" ? request.lock : request.entry !== undefined;
   const { primary, backups, optional } = await loadCredentials(db, serverId, lock);
   const search = optional.filter((k) => k.provider === "brave-search");
   const groups = new Map<string, ProviderGroup>();
@@ -123,7 +135,17 @@ export async function loadProviderGroups(db: SQL, serverId: number, lock = false
       });
     }
   }
-  return [...groups.values()];
+  const selected = [...groups.values()].filter(
+    (group) => request.action === "copy" || request.entry === undefined || group.id === request.entry,
+  );
+  const credentials = selected.flatMap((group) => {
+    const keys = [...group.keys, ...group.backups];
+    if (request.action === "copy") return keys;
+    const unowned = keys.filter((key) => key.owner_id === null);
+    return group.kind === "endpoint" && unowned.length ? keys : unowned;
+  });
+  await checkCredentialKeys(db, credentials);
+  return selected;
 }
 
 export type CopyAccess = "mine" | "unverified" | "other" | "host" | "missing";
@@ -149,7 +171,7 @@ export async function verifiableProviderIds(server: string, user: string): Promi
   const actor = await resolveProviderActor(sql, server, user);
   const ids = new Set<string>();
   if (!actor) return ids;
-  for (const group of await loadProviderGroups(sql, actor.server_id)) {
+  for (const group of await loadProviderGroups(sql, actor.server_id, { action: "verify" })) {
     const eligible =
       group.kind === "endpoint"
         ? copyAccess(group, actor.user_id) === "unverified"
@@ -175,7 +197,7 @@ export async function verifyProviderOwnership(
   const result = await sql.begin(async (tx) => {
     const actor = await resolveProviderActor(tx, server, user);
     if (!actor) return false;
-    const group = (await loadProviderGroups(tx, actor.server_id, true)).find((g) => g.id === entry);
+    const [group] = await loadProviderGroups(tx, actor.server_id, { action: "verify", entry });
     if (!group) return false;
     const endpoint = group.kind === "endpoint";
     if (endpoint && copyAccess(group, actor.user_id) !== "unverified") return false;
@@ -203,6 +225,10 @@ export async function assignProviderOwner(server: string, user: string, options:
     const actor = await resolveProviderActor(tx, server, user);
     if (!actor) throw new Error("Unknown server or user");
     const { primary, backups, optional } = await loadCredentials(tx, actor.server_id, options.apply);
+    await checkCredentialKeys(
+      tx,
+      primary.filter((key) => key.requires_auth),
+    );
     const groups = Map.groupBy([...primary, ...backups, ...optional], (key) =>
       key.label ? `endpoint:${key.label}` : `${key.kind}:${key.id}`,
     );

@@ -28,6 +28,8 @@ export default {
       other_backup: "Another user owns 1 {name} backup key.",
       some_backups: "Other users own {count} of the {total} {name} backup keys.",
       one_of_backups: "Another user owns 1 of the {total} {name} backup keys.",
+      unavailable_backup: "I couldn't read 1 {name} backup key.",
+      unavailable_backups: "I couldn't read {count} {name} backup keys.",
       unverified: "These providers have no verified owner. Verify them in `/providers` in **{source}**.",
       unverified_keys: "These keys have no verified owner. Verify them in `/providers` in **{source}**.",
       unverified_backup: "{name} ({count} unverified backup keys)",

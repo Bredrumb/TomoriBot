@@ -15,6 +15,7 @@ import {
 } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
 import type { ModalCheckboxGroupField } from "@/types/discord/modal";
+import { mapWithConcurrency } from "@/utils/async/bounded";
 import {
   applyProviderCopy,
   previewProviderCopy,
@@ -43,14 +44,22 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     );
 
 const SERVER_ID = /^[1-9]\d{16,19}$/;
+const SOURCE_FETCH_CONCURRENCY = 4;
+const MAX_AUTOCOMPLETE_CHOICES = 25;
 const PAGE_SIZE = 20;
 const GROUP_SIZE = 10;
 const REVIEW_MS = 120_000;
 
-async function managedSource(client: Client, id: string, user: string): Promise<Guild | null> {
+async function managedSource(
+  client: Client,
+  id: string,
+  user: string,
+  matchesQuery?: (guild: Guild) => boolean,
+): Promise<Guild | null> {
   if (!SERVER_ID.test(id)) return null;
   try {
     const guild = await client.guilds.fetch({ guild: id, force: true, cache: false, withCounts: false });
+    if (matchesQuery && !matchesQuery(guild)) return null;
     if (guild.ownerId === user) return guild;
     const member = await guild.members.fetch({ user, force: true, cache: false });
     if (member.guild.ownerId !== guild.ownerId) return null;
@@ -66,33 +75,35 @@ export async function autocomplete(client: Client, interaction: AutocompleteInte
   const query = interaction.options.getFocused().trim().toLowerCase();
   const user = interaction.user.id;
   const matches = new Map<string, string>();
-  const add = (guild: Guild) => {
-    if (guild.id !== target && (guild.name.toLowerCase().includes(query) || guild.id.includes(query)))
-      matches.set(guild.id, guild.name);
-  };
+  const matchesQuery = (guild: Guild) => guild.name.toLowerCase().includes(query) || guild.id.includes(query);
   for (const guild of client.guilds.cache.values()) {
-    if (guild.ownerId === user || guild.members.cache.get(user)?.permissions.has("ManageGuild")) add(guild);
+    if (matches.size >= MAX_AUTOCOMPLETE_CHOICES) break;
+    if (guild.id === target || !guild.available || !matchesQuery(guild)) continue;
+    if (guild.ownerId === user || guild.members.cache.get(user)?.permissions.has("ManageGuild"))
+      matches.set(guild.id, guild.name);
   }
+  let stopped = false;
+  const needsMore = () => !stopped && matches.size < MAX_AUTOCOMPLETE_CHOICES;
   try {
     await loadForPanelModal(interaction, async () => {
+      if (!needsMore()) return;
       const ids = SERVER_ID.test(query)
         ? [query]
         : (await providerSourceIds(user, target)).map((row) => row.server_disc_id);
-      const pending = ids.filter((id) => id !== target && !matches.has(id)).slice(0, 10);
-      await Promise.all(
-        pending.map(async (id) => {
-          const guild = await managedSource(client, id, user);
-          if (guild) add(guild);
-        }),
-      );
+      await mapWithConcurrency(ids, SOURCE_FETCH_CONCURRENCY, async (id) => {
+        if (!needsMore() || id === target || matches.has(id)) return;
+        const cached = client.guilds.cache.get(id);
+        if (cached?.available && !matchesQuery(cached)) return;
+        const guild = await managedSource(client, id, user, (source) => needsMore() && matchesQuery(source));
+        if (guild && needsMore()) matches.set(guild.id, guild.name);
+      });
     });
   } catch {
+    stopped = true;
     log.warn("Provider source autocomplete incomplete", { metadata: { target } });
   }
   await interaction.respond(
-    [...matches]
-      .slice(0, 25)
-      .map(([value, name]) => ({ value, name: safeSelectOptionText(`${name} (${value})`, 100) })),
+    [...matches].map(([value, name]) => ({ value, name: safeSelectOptionText(`${name} (${value})`, 100) })),
   );
 }
 
@@ -145,7 +156,7 @@ function findings(locale: string, items: CopyCandidate[], source: string, target
     else if (item.reason === "unverified") verify.push(name);
     if (item.reason) continue;
     if (item.otherBackups) {
-      const total = item.backups + item.otherBackups + item.unverifiedBackups;
+      const total = item.backups + item.otherBackups + item.unverifiedBackups + item.unavailableBackups;
       omitted.push(
         localizer(
           locale,
@@ -158,6 +169,16 @@ function findings(locale: string, items: CopyCandidate[], source: string, target
         ),
       );
     }
+    if (item.unavailableBackups)
+      omitted.push(
+        localizer(
+          locale,
+          item.unavailableBackups === 1
+            ? "commands.copy.providers.unavailable_backup"
+            : "commands.copy.providers.unavailable_backups",
+          { name, count: item.unavailableBackups },
+        ),
+      );
     if (item.unverifiedBackups)
       verify.push(
         localizer(
