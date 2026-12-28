@@ -53,7 +53,7 @@ Claude models listed in the profile table in `thinkingControl.ts` map to adaptiv
 - `auto`: `thinking: { type: "adaptive" }`
 - `low` / `medium` / `high`: `thinking: { type: "adaptive" }` paired with `output_config: { effort }`
 - `minimal` uses low effort. `xhigh` uses the profile's accepted `output_config.effort`: `xhigh` on newer families, or `max` on the 4.6 families and Mythos Preview. [Anthropic documents different supported effort levels by model](https://platform.claude.com/docs/en/build-with-claude/effort); the existing profile table owns this mapping.
-- `none`: `thinking: { type: "disabled" }` on most models. Sonnet 5.5 uses `{ type: "between_tools" }` instead, and Opus 5.5 and Fable cannot stop thinking, so they get adaptive thinking at `effort: "low"`.
+- `none`: `thinking: { type: "disabled" }` on most models. Sonnet 5.5 uses `{ type: "between_tools" }` instead, and Opus 5.5, Opus 5.6, Sonnet 5.6, and Fable cannot stop thinking, so they get adaptive thinking at `effort: "low"`.
 - `temperature` and `top_p` are omitted whenever thinking is on. Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5 reject them in every mode, so those models never receive them.
 
 ### OpenRouter
