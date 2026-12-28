@@ -52,7 +52,13 @@ describe("buildAnthropicThinkingRequest", () => {
   it("turns thinking off only with the switch each model accepts", () => {
     // `disabled` is a 400 on these; Sonnet 5.5 names its own off switch and the rest cannot stop thinking.
     expect(buildAnthropicThinkingRequest("claude-sonnet-5-5", "none").thinking).toEqual({ type: "between_tools" });
-    for (const model of ["claude-opus-5-5", "claude-fable-5", "claude-fable-5-1"])
+    for (const model of [
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-opus-5-5",
+      "claude-fable-5",
+      "claude-fable-5-1",
+    ])
       expect(buildAnthropicThinkingRequest(model, "none")).toMatchObject({
         thinking: { type: "adaptive" },
         output_config: { effort: "low" },

@@ -121,6 +121,8 @@ interface AnthropicThinkingProfile {
 // mismatched switches or sampling fields.
 const ANTHROPIC_THINKING_PROFILES: ReadonlyArray<readonly [prefix: string, profile: AnthropicThinkingProfile]> = [
   ["claude-fable-", { off: null, samplingLocked: true, extraHighEffort: "xhigh" }],
+  ["claude-opus-5-6", { off: null, samplingLocked: true, extraHighEffort: "xhigh" }],
+  ["claude-sonnet-5-6", { off: null, samplingLocked: true, extraHighEffort: "xhigh" }],
   ["claude-opus-5-5", { off: null, samplingLocked: true, extraHighEffort: "xhigh" }],
   ["claude-sonnet-5-5", { off: "between_tools", samplingLocked: true, extraHighEffort: "xhigh" }],
   ["claude-haiku-5-5", { off: "disabled", samplingLocked: true, extraHighEffort: "xhigh" }],
