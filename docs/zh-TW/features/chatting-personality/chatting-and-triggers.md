@@ -41,6 +41,8 @@ TomoriBot被召喚時會回應。
 伺服器管理員使用`/config` > `人格` > `觸發`來新增或移除特定人格的觸發詞。「存取限制」區塊會顯示哪些頻道和身分組能觸發所選人格。
 如需變更這些限制，請前往`/config` > `行為` > [觸發權限](/features/setup-administration/server-moderation/#trigger-access)。
 
+每個觸發詞在同一個伺服器中只能屬於一個人格。若沒有其他人格使用預設觸發詞（例如 `tomori`），alter人格就能使用它。
+
 ## 伺服器技能
 <!-- anchor: server-skills -->
 

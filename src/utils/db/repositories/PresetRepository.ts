@@ -1151,31 +1151,41 @@ class PresetRepository {
         .map((item: string) => `"${item.replace(/(["\\])/g, "\\$1")}"`)
         .join(",")}}`;
 
-      const triggerWordsArrayLiteral = `{${validatedImportData.trigger_words
-        .map((item: string) => `"${item.replace(/(["\\])/g, "\\$1")}"`)
-        .join(",")}}`;
-
       let resolvedLineageId: number | null = null;
       try {
-        const [updated] = await sql`
-          UPDATE personas
-          SET
-            persona_nickname = ${validatedImportData.tomori_nickname},
-            attribute_list = ${attributeArrayLiteral}::text[],
-            sample_dialogues_in = ${dialoguesInArrayLiteral}::text[],
-            sample_dialogues_out = ${dialoguesOutArrayLiteral}::text[],
-            persona_lineage_id = CASE
-              WHEN ${outcome} = 'kept' THEN COALESCE(${lineageId}::bigint, persona_lineage_id)
-              ELSE nextval('persona_lineage_id_seq')
-            END,
-            is_pointer = false,
-            preset_lineage_id = ${importedPresetLineageId},
-            preset_language = NULL,
-            is_nsfw = ${validatedImportData.is_nsfw === true}
-          WHERE persona_id = ${mainTomoriId}
-          RETURNING persona_lineage_id
-        `;
-        resolvedLineageId = normalizeLineageId(updated?.persona_lineage_id);
+        resolvedLineageId = await sql.transaction(async (tx) => {
+          const claim = await personaRepository.claimPersonaTriggers(
+            tx,
+            serverId,
+            validatedImportData.trigger_words,
+            mainTomoriId,
+          );
+          const [updated] = await tx`
+            UPDATE personas
+            SET
+              persona_nickname = ${validatedImportData.tomori_nickname},
+              attribute_list = ${attributeArrayLiteral}::text[],
+              sample_dialogues_in = ${dialoguesInArrayLiteral}::text[],
+              sample_dialogues_out = ${dialoguesOutArrayLiteral}::text[],
+              persona_lineage_id = CASE
+                WHEN ${outcome} = 'kept' THEN COALESCE(${lineageId}::bigint, persona_lineage_id)
+                ELSE nextval('persona_lineage_id_seq')
+              END,
+              is_pointer = false,
+              preset_lineage_id = ${importedPresetLineageId},
+              preset_language = NULL,
+              is_nsfw = ${validatedImportData.is_nsfw === true}
+            WHERE persona_id = ${mainTomoriId}
+            RETURNING persona_lineage_id
+          `;
+          await tx`
+            INSERT INTO persona_configs (persona_id, trigger_words, persona_prompt)
+            VALUES (${mainTomoriId}, ${sql.array(claim.triggers, "TEXT")}, ${validatedImportData.persona_prompt ?? null})
+            ON CONFLICT (persona_id) DO UPDATE SET
+              trigger_words = EXCLUDED.trigger_words, persona_prompt = EXCLUDED.persona_prompt
+          `;
+          return normalizeLineageId(updated?.persona_lineage_id);
+        });
         invalidateTomoriStateCache(serverDiscId);
       } catch (error) {
         if (this.isUniqueViolation(error)) {
@@ -1213,21 +1223,6 @@ class PresetRepository {
         return { success: false, error: "commands.persona.import.error_import_failed" };
       }
 
-      const importedPersonaPrompt =
-        typeof validatedImportData.persona_prompt === "string" ? validatedImportData.persona_prompt : null;
-
-      await sql`
-        INSERT INTO persona_configs (persona_id, trigger_words, persona_prompt)
-        VALUES (
-          ${mainTomoriId},
-          ${triggerWordsArrayLiteral}::text[],
-          ${importedPersonaPrompt}
-        )
-        ON CONFLICT (persona_id) DO UPDATE
-        SET
-          trigger_words = EXCLUDED.trigger_words,
-          persona_prompt = EXCLUDED.persona_prompt
-      `;
       await userNamingRepository.savePersonaConfig(
         mainTomoriId,
         validatedImportData.naming_config ?? EMPTY_PERSONA_NAMING_CONFIG,

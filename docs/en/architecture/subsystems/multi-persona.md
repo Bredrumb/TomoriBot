@@ -60,18 +60,15 @@ Incoming messages route through these priorities:
 - **Direct bot replies** with the bot user in the reply's user mentions route to the main persona in server channels.
 - **Webhook replies** trigger regardless of the reply ping, because Discord never adds a webhook author to a reply's user mentions. `webhookIdentity.ts` verifies the webhook ID against the managed webhook cache or repository for that guild and channel before matching a persona nickname. Threads use the parent channel's registration. A temporary user-impersonation webhook is never persisted, so it is trusted from the in-memory relay cache (24 hours) when its guild and channel match, which means replies to its messages stop triggering after a restart or the TTL. Copied render names resolve only after this check. A failed lookup grants no persona identity.
 - **Bot mentions**: Mentioning the bot routes to the main persona.
-- **Explicit trigger words**: Matching strings in `persona_configs.trigger_words` activate the matching personas.
+- **Explicit trigger words**: A match activates the persona that owns the word after resolving stored or live preset triggers.
 
 Direct replies and mentions can combine with trigger words in the same message, scheduling multiple personas to respond.
 
 ### Single-owner trigger resolution
 
-Because official character presets include the shared base name (`tomori`), pointer personas resolving triggers live would all match the same name simultaneously. `PersonaRepository.applyTriggerWordOwnership()` prevents collisions by assigning single ownership whenever a server's persona set is assembled:
+When loading a server's personas, `PersonaRepository.applyTriggerWordOwnership()` gives each configured trigger word one owner. The main persona claims its own words first, followed by alters in ascending `persona_id` order. This resolves duplicates in stored data and live preset triggers.
 
-1. **Main persona**: Reserves the locale's base trigger words from `getAllBaseTriggerWords()`, preventing alter personas from claiming the bot's core name.
-2. **Alters in creation order**: Evaluated in ascending `persona_id` order. The oldest alter claims contested words; later alters drop them.
-
-This deduplication runs at read time, so routing remains consistent across imports, materialization, and preset updates.
+A default name such as `tomori` can belong to any persona. Trigger edits and imports lock the server row before resolving ownership and keep the lock until the write commits. An edit that conflicts with another persona fails before a preset is materialized. Imports and preset changes keep the available words and report which ones were skipped. An alter needs at least one free word to be created.
 
 ### Persona selection for generation and calls
 

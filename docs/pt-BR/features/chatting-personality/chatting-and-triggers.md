@@ -41,6 +41,8 @@ Uma mensagem mais longa, como `wait, I meant tomorrow`, não a interrompe. Ela c
 Os gerentes de servidor usam `/config` > `Persona` > `Gatilhos` para adicionar ou remover palavras-gatilho para uma persona. A seção Restrições de acesso mostra quais canais e cargos podem acionar a persona selecionada.
 Altere esses limites em `/config` > `Comportamento` > [Acesso aos Gatilhos](/features/setup-administration/server-moderation/#trigger-access).
 
+Cada palavra-gatilho pertence a uma única persona no servidor. Um alter pode usar uma palavra-gatilho padrão, como `tomori`, se nenhuma outra persona a estiver usando.
+
 ## Habilidades do servidor
 <!-- anchor: server-skills -->
 

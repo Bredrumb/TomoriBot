@@ -65,6 +65,8 @@ PluralKit cannot stop a reply, so use `/kill` instead.
 Server managers use `/config` > `Persona` > `Triggers` to add or remove trigger words for a persona. The Access Restrictions section shows which channels and roles can trigger the selected persona.
 Change those limits under `/config` > `Behavior` > [Trigger Access](/features/setup-administration/server-moderation/#trigger-access).
 
+Each trigger word belongs to one persona in the server. An alter can use a default trigger like `tomori` when no other persona uses it.
+
 :::tip
 Trigger words ignore case and allow repeated letters, so `Mirri` also catches `Mirrriii`. Short or
 common words can fire by accident; choose distinctive triggers, or use Deliberate Trigger Mode when

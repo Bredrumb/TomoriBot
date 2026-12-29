@@ -1,11 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import {
-  formatLocaleInteger,
-  getAllBaseTriggerWords,
-  getBaseTriggerWords,
-  getSupportedLocales,
-  initializeLocalizer,
-} from "@/utils/text/localizer";
+import { formatLocaleInteger, initializeLocalizer } from "@/utils/text/localizer";
 import { formatDurationUnits, formatLocalizedDuration, formatTimeRemaining } from "@/utils/text/processors/formatters";
 import { formatTimeWithOffset } from "@/utils/text/timezoneHelper";
 
@@ -60,18 +54,5 @@ describe("localized absolute times and counts", () => {
   it("groups integers with the resolved authored locale", () => {
     expect(formatLocaleInteger(4120, "ja")).toBe("4,120");
     expect(formatLocaleInteger(4120.4, "en-US")).toBe("4,120");
-  });
-});
-
-describe("base trigger-word reservation", () => {
-  it("reserves the words of every authored locale it is given", () => {
-    const reserved = getAllBaseTriggerWords();
-    for (const locale of getSupportedLocales()) {
-      for (const word of getBaseTriggerWords(locale)) {
-        expect(reserved).toContain(word);
-      }
-    }
-    expect(getAllBaseTriggerWords(["ja"])).toContain("トモリ");
-    expect(getAllBaseTriggerWords([])).toEqual(getBaseTriggerWords("en-US"));
   });
 });

@@ -13,6 +13,7 @@ import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
+import { PersonaTriggerConflictError } from "@/utils/db/repositories/PersonaRepository";
 import { invalidatePersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { convertToPNG } from "@/utils/image/imageProcessor";
@@ -79,6 +80,7 @@ type ConfigRenameResult =
   | { status: "unchanged"; nickname: string }
   | { status: "name-conflict"; nickname: string }
   | { status: "write-failed" }
+  | { status: "trigger-conflict"; newNickname: string; word: string; owner: string }
   | { status: "trigger-write-failed"; oldNickname: string; newNickname: string };
 
 type ConfigNamingResult =
@@ -92,6 +94,7 @@ type ConfigTriggerAddResult =
   | { status: "too-short" }
   | { status: "content-too-long"; maxLength: number }
   | { status: "already-exists"; attempted: string[] }
+  | { status: "trigger-conflict"; word: string; owner: string }
   | { status: "limit-exceeded"; currentCount: number; maxAllowed: number }
   | { status: "write-failed" };
 
@@ -557,15 +560,21 @@ export const configPersonaOperations: ConfigPersonaOperations = {
       return { status: "write-failed" };
     }
 
+    invalidateTomoriStateCache(serverDiscId);
     const currentTriggers = persona.trigger_words ?? [];
     const needsTrigger = !currentTriggers.some(
       (trigger) => normalizeTriggerWord(trigger) === normalizeTriggerWord(trimmed),
     );
-    if (needsTrigger && !(await personaRepository.addTrigger(personaId, [trimmed]))) {
-      // The rename itself already committed, so the caller reports a partial success rather than a
-      // failure that would suggest the old name survived.
-      invalidateTomoriStateCache(serverDiscId);
-      return { status: "trigger-write-failed", oldNickname, newNickname: trimmed };
+    let triggerAdded = false;
+    let triggerConflict: PersonaTriggerConflictError | undefined;
+    if (needsTrigger) {
+      try {
+        triggerAdded = await personaRepository.addTrigger(personaId, [trimmed]);
+        if (triggerAdded) invalidateTomoriStateCache(serverDiscId);
+      } catch (error) {
+        if (error instanceof PersonaTriggerConflictError) triggerConflict = error;
+        else log.warn("Could not add trigger after persona rename", { personaId, error });
+      }
     }
 
     // Only the main persona speaks through the bot, so only its rename syncs the guild nickname non-fatally.
@@ -574,12 +583,20 @@ export const configPersonaOperations: ConfigPersonaOperations = {
       guildNicknameSynced = await guildIdentity.setNickname(trimmed);
     }
 
-    invalidateTomoriStateCache(serverDiscId);
+    if (triggerConflict) {
+      return {
+        status: "trigger-conflict",
+        newNickname: trimmed,
+        word: triggerConflict.word,
+        owner: triggerConflict.owner,
+      };
+    }
+    if (needsTrigger && !triggerAdded) return { status: "trigger-write-failed", oldNickname, newNickname: trimmed };
     return {
       status: "success",
       oldNickname,
       newNickname: trimmed,
-      triggerAdded: needsTrigger,
+      triggerAdded,
       guildNicknameSynced,
     };
   },
@@ -644,8 +661,13 @@ export const configPersonaOperations: ConfigPersonaOperations = {
       };
     }
 
-    if (!(await personaRepository.addTrigger(personaId, newTriggers))) {
-      return { status: "write-failed" };
+    try {
+      if (!(await personaRepository.addTrigger(personaId, newTriggers))) return { status: "write-failed" };
+    } catch (error) {
+      if (error instanceof PersonaTriggerConflictError) {
+        return { status: "trigger-conflict", word: error.word, owner: error.owner };
+      }
+      throw error;
     }
 
     invalidateTomoriStateCache(serverDiscId);
@@ -659,10 +681,9 @@ export const configPersonaOperations: ConfigPersonaOperations = {
     const currentTriggers = persona.trigger_words ?? [];
     const removedIndexSet = new Set(removedIndices);
     const removedTriggers = currentTriggers.filter((_, index) => removedIndexSet.has(index));
-    const remainingTriggers = currentTriggers.filter((_, index) => !removedIndexSet.has(index));
     if (removedTriggers.length === 0) return { status: "no-removals" };
 
-    if (!(await personaRepository.removeTrigger(personaId, remainingTriggers))) {
+    if (!(await personaRepository.removeTrigger(personaId, removedTriggers))) {
       return { status: "write-failed" };
     }
 

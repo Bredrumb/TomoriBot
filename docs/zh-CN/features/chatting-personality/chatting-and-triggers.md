@@ -40,6 +40,8 @@ TomoriBot被召唤时响应。
 
 服务器管理员可以在 `/config` > `人格` > `触发设置` 中为某个人格添加或移除触发词。「访问限制」部分会显示哪些频道和身份组可以触发所选人格。如需调整这些限制，请前往 `/config` > `行为` > [触发权限](/features/setup-administration/server-moderation/#trigger-access)。
 
+每个触发词在同一服务器内只能归属于一个人格。如果没有其他人格使用默认触发词（如 `tomori`），副人格也可以使用。
+
 ## 服务器技能
 <!-- anchor: server-skills -->
 

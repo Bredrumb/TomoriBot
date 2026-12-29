@@ -11,7 +11,7 @@ import { configRepository, personaRepository, personaSpriteRepository } from "@/
 import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
 import { invalidatePersonaSpriteCache } from "@/utils/cache/personaSpriteCache";
 import { getCachedTomoriState, invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
-import { localizer, getAllBaseTriggerWords, getBaseTriggerWords, getDefaultBotName } from "../../utils/text/localizer";
+import { localizer, getBaseTriggerWords, getDefaultBotName } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
 import { replyInfoEmbed, promptWithRawModal, safeSelectOptionText } from "../../utils/discord/interactionHelper";
 import { type UserRow, type ErrorContext, tomoriSchema, type TomoriPresetRow } from "../../types/db/schema";
@@ -24,7 +24,11 @@ import { deleteCharRef } from "@/utils/storage/charrefStorage";
 import { dedupeTriggerWords, normalizeTriggerWord, parseTriggerWordListInput } from "@/utils/text/triggerWords";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { formatPersonaImportSummary, formatTriggerList } from "@/utils/persona/importSummary";
-import { buildNoAlterTriggersRefusal, claimAlterTriggerWords } from "@/utils/persona/alterTriggerClaims";
+import {
+  buildNoAlterTriggersRefusal,
+  claimAvailableTriggerWords,
+  NoAlterTriggersError,
+} from "@/utils/persona/alterTriggerClaims";
 import { presetExportDataSchema } from "@/types/preset/presetExport";
 
 function isUniqueViolation(error: unknown): boolean {
@@ -432,18 +436,28 @@ export async function applyPresetDefault(
         }
       }
 
-      const triggerSummary =
-        requestedTriggerWords.length > 0 ? formatTriggerList(locale, requestedTriggerWords) : "N/A";
+      const { triggers, taken } = updatedTomoriResult.triggerClaim;
+      const triggerSummary = triggers.length > 0 ? formatTriggerList(locale, triggers) : "N/A";
       const detailedSuccessDescription = localizer(locale, "commands.persona.default.success_details_description", {
         preset_name: selectedPreset.persona_preset_name,
         nickname: resolvedPersonaName,
         attribute_count: selectedPreset.preset_attribute_list.length,
         dialogue_count: selectedPreset.preset_sample_dialogues_in.length,
-        trigger_word_count: requestedTriggerWords.length,
+        trigger_word_count: triggers.length,
         triggers: triggerSummary,
       });
 
       const descriptionLines = [detailedSuccessDescription];
+      if (taken.length) {
+        descriptionLines.push(
+          localizer(locale, "commands.persona.import.summary_skipped_triggers", {
+            triggers: formatTriggerList(
+              locale,
+              taken.map(({ trigger }) => trigger),
+            ),
+          }),
+        );
+      }
       if (nicknameUpdateFailed) {
         descriptionLines.push(localizer(locale, "commands.persona.import.nickname_update_failed"));
       }
@@ -523,12 +537,7 @@ export async function applyPresetDefault(
       return;
     }
 
-    // Drops triggers already claimed by existing personas so the new alter stays unambiguous, matching the loader's
-    // single-owner priority.
-    const { triggers: uniqueAlterTriggers, taken } = claimAlterTriggerWords(requestedTriggerWords, allPersonas, {
-      nickname: mainPersona.persona_nickname,
-      baseTriggerWords: getAllBaseTriggerWords(),
-    });
+    const { triggers: uniqueAlterTriggers, taken } = claimAvailableTriggerWords(requestedTriggerWords, allPersonas);
     if (uniqueAlterTriggers.length === 0) {
       await replyInfoEmbed(modalSubmitInteraction, locale, {
         ...buildNoAlterTriggersRefusal(locale, taken, "commands.persona.import.alter_no_triggers_retry"),
@@ -558,11 +567,11 @@ export async function applyPresetDefault(
       nickname: resolvedAlterName,
       preset: selectedPreset,
       personaLineageId: shouldUseResolvedLineageId ? resolvedLineageId : null,
-      triggerWords: uniqueAlterTriggers,
+      triggerWords: requestedTriggerWords,
       personaPrompt: presetPersonaPrompt,
       preservedNamingConfig,
     });
-    invalidateTomoriStateCache(serverDiscId);
+    if (insertedAlterRow) invalidateTomoriStateCache(serverDiscId);
 
     const insertedValidation = tomoriSchema.safeParse(insertedAlterRow);
     if (!insertedValidation.success) {
@@ -593,7 +602,7 @@ export async function applyPresetDefault(
     }
 
     const newAlterId = insertedValidation.data.persona_id;
-    if (!newAlterId) {
+    if (!newAlterId || !insertedAlterRow) {
       await replyInfoEmbed(modalSubmitInteraction, locale, {
         titleKey: "general.errors.update_failed_title",
         descriptionKey: "general.errors.update_failed_description",
@@ -608,8 +617,8 @@ export async function applyPresetDefault(
         formatPersonaImportSummary(locale, {
           nickname: resolvedAlterName,
           personaType: "alter",
-          triggers: uniqueAlterTriggers,
-          skippedTriggers: taken.map(({ trigger }) => trigger),
+          triggers: insertedAlterRow.triggerClaim.triggers,
+          skippedTriggers: insertedAlterRow.triggerClaim.taken.map(({ trigger }) => trigger),
         }),
       )
       .setColor(ColorCode.SUCCESS);
@@ -648,7 +657,7 @@ export async function applyPresetDefault(
     // deduplicated and catalog avatar updates fan out until the persona is forked.
 
     log.success(
-      `Applied preset "${selectedPreset.persona_preset_name}" to alter persona "${resolvedAlterName}" with ${uniqueAlterTriggers.length} unique triggers for server ${tomoriState.server_id} by user ${userData.user_disc_id}`,
+      `Applied preset "${selectedPreset.persona_preset_name}" to alter persona "${resolvedAlterName}" with ${insertedAlterRow.triggerClaim.triggers.length} unique triggers for server ${tomoriState.server_id} by user ${userData.user_disc_id}`,
     );
 
     await replyInfoEmbed(modalSubmitInteraction, locale, {
@@ -658,6 +667,13 @@ export async function applyPresetDefault(
       color: ColorCode.SUCCESS,
     });
   } catch (error) {
+    if (error instanceof NoAlterTriggersError) {
+      await replyInfoEmbed(modalSubmitInteraction ?? interaction, locale, {
+        ...buildNoAlterTriggersRefusal(locale, error.taken, "commands.persona.import.alter_no_triggers_retry"),
+        color: ColorCode.ERROR,
+      });
+      return;
+    }
     if (isUniqueViolation(error)) {
       await replyInfoEmbed(modalSubmitInteraction ?? interaction, locale, {
         titleKey: "commands.persona.name_conflict_title",

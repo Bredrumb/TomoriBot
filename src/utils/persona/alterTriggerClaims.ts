@@ -9,24 +9,26 @@ export interface TakenTriggerWord {
   ownerNickname: string;
 }
 
-export interface AlterTriggerClaim {
+export interface TriggerClaim {
   triggers: string[];
   taken: TakenTriggerWord[];
 }
 
-// Base trigger words belong to the main persona even when its own list omits them, because the loader keeps them
-// on main.
-export function claimAlterTriggerWords(
+export class NoAlterTriggersError extends Error {
+  constructor(readonly taken: TakenTriggerWord[]) {
+    super("All requested triggers are in use");
+  }
+}
+
+export function claimAvailableTriggerWords(
   candidates: readonly string[],
   personas: readonly Pick<TomoriState, "persona_nickname" | "trigger_words">[],
-  main: { nickname: string; baseTriggerWords: readonly string[] },
-): AlterTriggerClaim {
+): TriggerClaim {
   const ownerByKey = new Map<string, string>();
   const claim = (trigger: string, ownerNickname: string) => {
     const key = normalizeTriggerWord(trigger);
     if (key.length > 0 && !ownerByKey.has(key)) ownerByKey.set(key, ownerNickname);
   };
-  for (const trigger of main.baseTriggerWords) claim(trigger, main.nickname);
   for (const persona of personas) {
     for (const trigger of persona.trigger_words ?? []) claim(trigger, persona.persona_nickname);
   }
