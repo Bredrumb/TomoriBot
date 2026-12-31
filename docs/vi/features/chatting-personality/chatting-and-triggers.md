@@ -41,6 +41,10 @@ Tin nhắn dài hơn như `wait, I meant tomorrow` không dừng bot. Bot coi đ
 Người quản lý máy chủ dùng `/config` > `Persona` > `Từ kích hoạt` để thêm hoặc xóa từ kích hoạt cho một persona. Mục `Giới hạn truy cập` hiển thị những kênh và vai trò nào có thể kích hoạt persona đang chọn.
 Bạn có thể đổi các giới hạn đó trong `/config` > `Hành vi` > [Quyền kích hoạt](/features/setup-administration/server-moderation/#trigger-access).
 
+Mỗi từ kích hoạt chỉ thuộc về một persona trong máy chủ. Alter có thể dùng từ kích hoạt mặc định như `tomori` nếu chưa persona nào khác dùng từ đó.
+
+Nếu bạn chỉ thay đổi từ kích hoạt, persona vẫn nhận được các bản cập nhật về nhân vật từ preset. Máy chủ giữ nguyên danh sách bạn đã lưu, kể cả khi bạn xóa hết các từ hoặc preset thay đổi từ kích hoạt.
+
 ## Kỹ năng của máy chủ
 <!-- anchor: server-skills -->
 

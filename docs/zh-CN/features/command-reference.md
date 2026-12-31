@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**48**。可执行的斜杠指令：**100**。
+顶层指令组：**48**。可执行的斜杠指令：**101**。
 
 ## `/booru`
 
@@ -248,6 +248,7 @@ Copy your connections between servers you manage.
 | `/persona generate` | 用 AI 生成人格（需要兼容的提供方） |
 | `/persona import` | 从 PNG、JSON、CHARX 或 TomoriBot ZIP 压缩包导入人格 |
 | `/persona remove` | 从服务器移除一个副人格 |
+| `/persona replace` | 更换人格的角色设定，同时保留其身份和记忆 |
 
 ## `/personal`
 

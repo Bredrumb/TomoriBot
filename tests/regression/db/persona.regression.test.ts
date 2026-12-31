@@ -29,6 +29,8 @@ import {
   personaSpriteRepository,
   personaRepository,
 } from "@/utils/db/repositories";
+import { encryptApiKey } from "@/utils/security/crypto";
+import { PersonaTriggerConflictError } from "@/utils/db/repositories/PersonaRepository";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
@@ -961,6 +963,136 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
     }
   });
 
+  it("replaces a character in place, retires old voice bindings and keeps assignments and memories", async () => {
+    const naming = { prefixes: { neutral: "Dear" }, suffixes: {}, addressTerms: {} };
+    const [preset] = await testSql<TomoriPresetRow[]>`
+      INSERT INTO persona_presets (persona_preset_name, persona_preset_desc, preset_lineage_id,
+        preset_language, preset_trigger_words, preset_avatar_shared_url, preset_naming_config)
+      VALUES ('_rt_linked', '_rt_live', 900110, 'ja', ARRAY['_rt_linked'], 'data/avatars/presets/900110/ja.png', ${naming}::jsonb)
+      RETURNING *
+    `;
+    const source = await personaRepository.createAlterPersona({
+      serverId: refs.serverId,
+      nickname: "_rt_original",
+      attributes: [],
+      sampleDialoguesIn: [],
+      sampleDialoguesOut: [],
+    });
+    if (!source?.persona_id) throw new Error("Missing replacement fixture");
+    const personaId = source.persona_id;
+    const lineage = Number(source.persona_lineage_id);
+    const target = {
+      personaId,
+      serverId: refs.serverId,
+      guildId: FIXTURE_IDS.serverDiscId,
+      expectedLineageId: lineage,
+      expectedIsAlter: true,
+      expectedNickname: source.persona_nickname,
+    };
+    const key = await encryptApiKey("fixture-google");
+    const [provider] = await testSql`INSERT INTO saved_provider_configs (server_id,provider,api_key,key_version)
+      VALUES (${refs.serverId},'google',${key.encrypted},${key.version}) RETURNING saved_config_id,credential_revision`;
+    try {
+      await testSql`INSERT INTO speech_voice_bindings
+        (persona_id,saved_config_id,credential_revision,transport,prompt_hash,voice_id)
+        VALUES (${personaId},${provider.saved_config_id},${provider.credential_revision},'google','_rt_voice','_rt_voice')`;
+      await personaRepository.setVoiceConfig(personaId, {
+        speech_voice_sample_id: null,
+        speech_voice_id: "_rt_old",
+        speech_voice_name: "Old",
+        speech_voice_design_prompt: "Old",
+        voice_source_priority: "design",
+        gemini_live_voice_name: "Kore",
+        inherited_voice_design_prompt: "Old",
+        keep_preset_voice_reference: true,
+      });
+      await personaRepository.setContextNote(personaId, "_rt_context", 3);
+      await personaRepository.updateNamingConfig(personaId, { ...naming, prefixes: { neutral: "Old" } });
+      await testSql`INSERT INTO channel_persona_whitelist (server_id,channel_disc_id,persona_id)
+        VALUES (${refs.serverId},'_rt_selected',${personaId})`;
+      await testSql`INSERT INTO server_memories (server_id,persona_id,persona_lineage_id,user_id,content)
+        VALUES (${refs.serverId},${personaId},${lineage},${refs.userId},'_rt_bound')`;
+      await testSql`INSERT INTO personal_memories (user_id,persona_lineage_id,content)
+        VALUES (${refs.userId},${lineage},'_rt_bound')`;
+      await getCachedAllPersonas(FIXTURE_IDS.serverDiscId);
+
+      expect(await personaRepository.replaceCharacter({ ...target, expectedIsAlter: false, preset })).toBeNull();
+      expect(
+        await personaRepository.replaceCharacter({ ...target, expectedLineageId: lineage + 1, preset }),
+      ).toBeNull();
+      expect(await personaRepository.replaceCharacter({ ...target, guildId: "_rt_other", preset })).toBeNull();
+      expect(await personaRepository.replaceCharacter({ ...target, preset })).not.toBeNull();
+      const linked = (await getCachedAllPersonas(FIXTURE_IDS.serverDiscId)).find((p) => p.persona_id === personaId);
+      expect(linked?.is_pointer).toBe(true);
+      expect(linked?.persona_nickname).toBe(preset.persona_preset_name);
+      expect(linked?.naming_config).toEqual(naming);
+      const [storedNaming] = await testSql`SELECT prefixes FROM persona_naming_configs WHERE persona_id=${personaId}`;
+      expect(storedNaming.prefixes).toEqual(naming.prefixes);
+      const [voice] = await testSql`SELECT v.*, b.pending_delete FROM persona_voice_configs v
+        JOIN speech_voice_bindings b USING(persona_id) WHERE persona_id=${personaId}`;
+      expect(voice).toMatchObject({
+        pending_delete: true,
+        speech_voice_id: null,
+        gemini_live_voice_name: null,
+        inherited_voice_design_prompt: null,
+        keep_preset_voice_reference: false,
+        speech_voice_design_prompt: null,
+      });
+
+      expect(await personaRepository.addTrigger(personaId, ["_rt_local"])).toBe(true);
+      const linkedTarget = { ...target, expectedNickname: preset.persona_preset_name };
+      expect(await personaRepository.replaceCharacter({ ...linkedTarget, preset })).not.toBeNull();
+      await testSql`UPDATE persona_presets SET preset_trigger_words = ARRAY['_rt_updated']
+        WHERE persona_preset_id = ${preset.persona_preset_id}`;
+      const refreshed = (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId)).find(
+        (p) => p.persona_id === personaId,
+      );
+      expect(refreshed?.trigger_words).toEqual(["_rt_updated"]);
+
+      const card = {
+        tomori_nickname: "_rt_new",
+        attribute_list: ["_rt_private", "_rt_public"],
+        attribute_public_flags: [false, true],
+        sample_dialogues_in: ["Hello"],
+        sample_dialogues_out: ["Hi"],
+        trigger_words: ["_rt_trigger", "_rt_unique"],
+        persona_prompt: "_rt_new_prompt",
+        speech_voice_design_prompt: "Bright",
+        voice_source_priority: "design" as const,
+        natural_nudge_interests: [{ label: "Stars", description: "The night sky." }],
+        natural_nudge_talkativeness: 3,
+        persona_lineage_id: 12345,
+      };
+      const replaced = await personaRepository.replaceCharacter({ ...linkedTarget, card });
+      expect(replaced?.skippedTriggers).toEqual(["_rt_trigger"]);
+      const resolved = (await getCachedAllPersonas(FIXTURE_IDS.serverDiscId)).find((p) => p.persona_id === personaId);
+      expect(resolved).toMatchObject({
+        is_pointer: false,
+        is_alter: true,
+        persona_nickname: card.tomori_nickname,
+        trigger_words: ["_rt_unique"],
+        context_note: "_rt_context",
+        webhook_avatar_url: preset.preset_avatar_shared_url,
+        speech_voice_design_prompt: "Bright",
+        voice_source_priority: "design",
+      });
+      expect(Number(resolved?.persona_lineage_id)).toBe(lineage);
+      expect(resolved?.persona_attributes?.map((row) => row.is_public)).toEqual([false, true]);
+      const [linkedRows] = await testSql`SELECT count(*)::int AS n FROM channel_persona_whitelist w
+        JOIN server_memories m USING(persona_id) JOIN personal_memories u USING(persona_lineage_id)
+        WHERE w.persona_id=${personaId} AND w.channel_disc_id='_rt_selected'
+        AND m.content='_rt_bound' AND u.content='_rt_bound' AND m.persona_lineage_id=${lineage}`;
+      expect(linkedRows.n).toBe(1);
+    } finally {
+      await testSql`DELETE FROM saved_provider_configs WHERE saved_config_id=${provider.saved_config_id}`;
+      await testSql`DELETE FROM server_memories WHERE persona_lineage_id=${lineage}`;
+      await testSql`DELETE FROM personal_memories WHERE persona_lineage_id=${lineage}`;
+      await testSql`DELETE FROM personas WHERE persona_id=${personaId}`;
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_id=${preset.persona_preset_id}`;
+      invalidateTomoriStateCache(FIXTURE_IDS.serverDiscId);
+    }
+  });
+
   it("preset pointers resolve live preset content and fork on first content edit", async () => {
     const presetLineageId = 900_001;
     const presetName = "_rt_pointer_preset";
@@ -1032,6 +1164,36 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       expect(persona?.trigger_words).toEqual(["_rt_pointer_trigger_v2"]);
       expect(persona?.persona_prompt).toBe("_rt_pointer_prompt_v2");
 
+      const triggerWords = ["_rt_pointer_trigger_v2", "_rt_local_alias"];
+      expect(await personaRepository.addTrigger(refs.personaId, ["_rt_local_alias"])).toBe(true);
+      const naming = { prefixes: { neutral: "Dear" }, suffixes: {}, addressTerms: {} };
+      await testSql`
+        UPDATE persona_presets
+        SET persona_preset_desc = '_rt_live_update',
+            preset_trigger_words = ARRAY['_rt_changed_alias'],
+            preset_naming_config = ${naming}::jsonb
+        WHERE persona_preset_name = ${presetName}
+      `;
+
+      const expected = {
+        is_pointer: true,
+        trigger_words: triggerWords,
+        naming_config: naming,
+        persona_prompt: "_rt_live_update",
+      };
+      expect(await personaRepository.loadState(FIXTURE_IDS.serverDiscId)).toMatchObject(expected);
+      expect(
+        (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId)).find(
+          (p) => p.persona_id === refs.personaId,
+        ),
+      ).toMatchObject(expected);
+      const exported = await presetRepository.exportPresetData(FIXTURE_IDS.serverDiscId, refs.personaId);
+      expect(exported.success).toBe(true);
+      if (exported.success) {
+        expect(exported.data.data.trigger_words).toEqual(triggerWords);
+        expect(exported.data.data.naming_config).toEqual(naming);
+      }
+
       expect(await personaRepository.addAttributes(refs.personaId, ["_rt_after_fork"], false)).toBe(true);
 
       const [forkedRow] = await testSql<Array<{ is_pointer: boolean; persona_lineage_id: number | string | bigint }>>`
@@ -1051,6 +1213,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
       persona = personas.find((item) => item.persona_id === refs.personaId);
       expect(persona?.attribute_list).toEqual(["_rt_pointer_attr_v2", "_rt_after_fork"]);
+      expect(persona?.trigger_words).toEqual(triggerWords);
+      expect(persona?.naming_config).toEqual(naming);
     } finally {
       await testSql`
         UPDATE personas
@@ -1429,9 +1593,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
   });
 
   it("trigger config writes strip surrounding quote characters", async () => {
-    const originalConfig = await personaRepository.loadPersonaConfig(refs.personaId);
-    const originalTriggers = [...(originalConfig?.trigger_words ?? [])];
-
     try {
       const added = await personaRepository.addTrigger(refs.personaId, [
         '"_rt_quoted_trigger"',
@@ -1446,7 +1607,99 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       expect(config?.trigger_words).not.toContain('"_rt_quoted_trigger"');
       expect(config?.trigger_words).not.toContain("`_rt_quoted_trigger`");
     } finally {
-      await personaRepository.removeTrigger(refs.personaId, originalTriggers);
+      await personaRepository.removeTrigger(refs.personaId, ["_rt_quoted_trigger", "_rt_second_quoted_trigger"]);
+    }
+  });
+
+  it("validates live preset ownership without forking rejected edits and frees explicitly removed aliases", async () => {
+    const [main] = await testSql`SELECT persona_nickname FROM personas WHERE persona_id = ${refs.personaId}`;
+    const [preset] = await testSql<TomoriPresetRow[]>`
+      INSERT INTO persona_presets (persona_preset_name, persona_preset_desc, preset_lineage_id, preset_language, preset_trigger_words)
+      VALUES ('_rt_trigger_pointer', '_rt_live_prompt', 900109, 'en-US', ARRAY['_rt_trigger', '_rt_live_alias'])
+      RETURNING *
+    `;
+    let pointerId: number | undefined;
+    try {
+      const pointer = await personaRepository.createPresetPointerAlterPersona({
+        serverId: refs.serverId,
+        nickname: "_rt_linked_alter",
+        preset,
+      });
+      if (!pointer?.persona_id) throw new Error("Missing pointer fixture");
+      pointerId = pointer.persona_id;
+      const before = await personaRepository.loadPersonaConfig(pointerId);
+      await expect(personaRepository.addTrigger(pointerId, ["_rt_new", '"_RT_TRIGGER"'])).rejects.toMatchObject({
+        word: "_RT_TRIGGER",
+        owner: main.persona_nickname,
+      });
+      expect(await personaRepository.loadPersonaConfig(pointerId)).toEqual(before);
+      const [stored] = await testSql`SELECT is_pointer FROM personas WHERE persona_id = ${pointerId}`;
+      expect(stored.is_pointer).toBe(true);
+
+      const serverDiscId = FIXTURE_IDS.serverDiscId;
+      const loadPointer = async () => {
+        const persona = (await personaRepository.loadAllForServer(serverDiscId)).find(
+          (p) => p.persona_id === pointerId,
+        );
+        if (!persona) throw new Error("Missing trigger pointer");
+        return persona;
+      };
+      expect(await personaRepository.addTrigger(pointerId, ["_rt_live_alias"])).toBe(true);
+      await testSql`UPDATE persona_presets SET preset_trigger_words = ARRAY['_rt_fresh_alias'] WHERE persona_preset_id = ${preset.persona_preset_id}`;
+      await expect(personaRepository.addTrigger(refs.personaId, ["_RT_FRESH_ALIAS"])).rejects.toMatchObject({
+        word: "_RT_FRESH_ALIAS",
+        owner: pointer.persona_nickname,
+      });
+      const removed = await configPersonaOperations.removeTriggers({
+        persona: await loadPointer(),
+        serverDiscId,
+        removedIndices: [0],
+      });
+      expect(removed.status).toBe("success");
+      await testSql`UPDATE persona_presets SET preset_trigger_words = ARRAY['_rt_updated_alias'] WHERE persona_preset_id = ${preset.persona_preset_id}`;
+      const empty = await loadPointer();
+      expect(empty).toMatchObject({ is_pointer: true, trigger_words: [] });
+      expect(await personaRepository.addTrigger(refs.personaId, ["_rt_fresh_alias"])).toBe(true);
+      const added = await configPersonaOperations.addTriggers({ persona: empty, serverDiscId, rawInput: "_rt_new" });
+      expect(added.status).toBe("success");
+      expect(await loadPointer()).toMatchObject({ is_pointer: true, trigger_words: ["_rt_new"] });
+      await expect(personaRepository.addTrigger(refs.personaId, ["_rt_new"])).rejects.toMatchObject({
+        owner: pointer.persona_nickname,
+      });
+    } finally {
+      if (pointerId) await testSql`DELETE FROM personas WHERE persona_id = ${pointerId}`;
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_id = ${preset.persona_preset_id}`;
+      await personaRepository.removeTrigger(refs.personaId, ["_rt_fresh_alias"]);
+    }
+  });
+
+  it("accepts only one competing claim for a word on the same server", async () => {
+    const alter = await personaRepository.createAlterPersona({
+      serverId: refs.serverId,
+      nickname: "_rt_competing_alter",
+      attributes: [],
+      sampleDialoguesIn: [],
+      sampleDialoguesOut: [],
+    });
+    if (!alter?.persona_id) throw new Error("Missing competing alter fixture");
+    try {
+      const results = await Promise.allSettled([
+        personaRepository.addTrigger(refs.personaId, ["_rt_shared_claim"]),
+        personaRepository.addTrigger(alter.persona_id, ["_RT_SHARED_CLAIM"]),
+      ]);
+      expect(results.filter((result) => result.status === "fulfilled" && result.value)).toHaveLength(1);
+      const rejection = results.find((result) => result.status === "rejected");
+      expect(rejection?.reason).toBeInstanceOf(PersonaTriggerConflictError);
+      const winners = await testSql<Array<{ persona_nickname: string }>>`
+        SELECT persona_nickname FROM personas JOIN persona_configs USING (persona_id)
+        WHERE server_id = ${refs.serverId} AND EXISTS (
+          SELECT FROM unnest(trigger_words) AS word WHERE lower(word) = '_rt_shared_claim'
+        )
+      `;
+      expect(winners.map((row) => row.persona_nickname)).toEqual([rejection?.reason.owner]);
+    } finally {
+      await testSql`DELETE FROM personas WHERE persona_id = ${alter.persona_id}`;
+      await personaRepository.removeTrigger(refs.personaId, ["_rt_shared_claim"]);
     }
   });
 
@@ -1471,12 +1724,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       ) VALUES (
         '_rt_resync_preset', '_rt_preset_prompt', ${presetLineageId}, ARRAY['_rt_preset_attribute']::TEXT[],
         ARRAY[true]::BOOLEAN[], ARRAY['_rt_input']::TEXT[], ARRAY['_rt_output']::TEXT[],
-        'en-US', ARRAY['_rt_preset_trigger']::TEXT[]
+        'en-US', ARRAY['_rt_preset_trigger', '_rt_other_owner']::TEXT[]
       ) RETURNING *
     `;
     const alter = await personaRepository.createAlterPersona({
       serverId: refs.serverId,
       nickname: "_rt_resync_alter",
+      triggerWords: ["_rt_other_owner"],
       attributes: [],
       sampleDialoguesIn: [],
       sampleDialoguesOut: [],
@@ -1493,8 +1747,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
           preset,
           personaLineageId: lineageId,
         });
+        if (personaId === refs.personaId) {
+          const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+          expect(personas.find((p) => !p.is_alter)?.trigger_words).toEqual(["_rt_preset_trigger"]);
+          expect(personas.find((p) => p.persona_id === alter.persona_id)?.trigger_words).toEqual(["_rt_other_owner"]);
+        }
         await personaRepository.addAttributes(personaId, ["_rt_local_attribute"], false);
-        await personaRepository.removeTrigger(personaId, [`_rt_local_${personaId}`, `_rt_second_${personaId}`]);
+        await personaRepository.removeTrigger(personaId, ["_rt_preset_trigger"]);
+        await personaRepository.addTrigger(personaId, [`_rt_local_${personaId}`, `_rt_second_${personaId}`]);
         const naming = { prefixes: { neutral: "Dear" }, suffixes: {}, addressTerms: { neutral: "friend" } };
         await personaRepository.updateNamingConfig(personaId, naming);
         await personaRepository.setContextNote(personaId, "_rt_keep_note", 4);

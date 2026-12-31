@@ -23,7 +23,8 @@ The canonical preset catalog stores character definitions keyed by `(preset_line
 When a server adopts an official preset via `/setup` or `/persona default`, the database creates a pointer persona with `personas.is_pointer = true`:
 
 - **Live content resolution**: Runtime state loading resolves prompt text, attributes, public attribute flags, and sample dialogues directly from `persona_presets`.
-- **Trigger deduplication**: Trigger words normally resolve live from `persona_presets` and pass through `applyTriggerWordOwnership()` to prevent collisions on shared keywords (see [Multi-Persona System](/architecture/subsystems/multi-persona/)). Resynced pointers, and pointers created by `/persona default` with its `triggers` option, keep their local trigger words and naming habits through `persona_configs.preserve_preset_identity`. Adding an alter (`/persona default`, `/persona import`, or Import Now) is refused when every trigger it would use already belongs to another persona.
+- **Trigger deduplication**: Trigger words normally resolve live from `persona_presets` and pass through `applyTriggerWordOwnership()` to prevent collisions on shared keywords (see [Multi-Persona System](/architecture/subsystems/multi-persona/)). A pointer keeps local triggers and naming habits through `persona_configs.preserve_preset_identity` after a resync, when `/persona default` adds extra triggers, or when a main preset change skips words another persona owns. Adding an alter (`/persona default`, `/persona import`, or Import Now) is refused when every trigger it would use already belongs to another persona.
+- **Trigger edits**: Changing only the trigger list sets `persona_configs.preserve_preset_triggers`. The pointer uses the stored list, including an empty one, and continues to inherit the preset's naming habits unless `preserve_preset_identity` already applies. Saving an unchanged list keeps the current inheritance rules. A later content edit copies the local triggers into the independent persona.
 - **Natural Nudges defaults**: Talkativeness, interests, and authored idle nudges resolve live from `persona_presets` until the persona has its own `persona_natural_nudge_configs` row. Editing them on the Nudges page writes that row without forking the pointer, which makes `Resync with Preset` available to delete just that row. The first idle nudge content edit copies the whole preset list into the row; switching an entry on or off only records local availability and copies nothing. `Restore Preset Nudges` returns just the list to live resolution. Materializing copies the preset values into the row, and re-pointing deletes it. See [Natural Nudges](/architecture/subsystems/natural-nudges/#pointer-personas).
 - **Lineage separation**: `preset_lineage_id` identifies the official preset row, while `persona_lineage_id` scopes server memories, personal memories, and conditioning history. Applying a preset stamps `persona_lineage_id` with the preset lineage, but memory updates never fork the pointer.
 
@@ -170,6 +171,25 @@ Anthropic requests omit unsupported array constraints.
 The shared schema used by other providers stays unchanged. Local validation still rejects
 noncompliant output without exporting a card; validation receipts preserve the inputs and show the
 failed requirement without suggesting an API-key problem.
+
+## Character replacement
+
+`/persona replace` requires Administrator on both the initial interaction and the confirmation.
+The command accepts an SFW preset or a PNG or JSON card. `replacePersonaCharacter` handles the
+avatar upload and Discord profile updates. `PersonaRepository.replaceCharacter` locks the server
+and checks the persona's ID, lineage, name and main or alter role inside the transaction. An
+explicit lorebook change also requires the same entries the manager reviewed.
+
+The write replaces the character and its selected lorebook together. The persona ID and lineage
+stay in place, so channel assignments, personal and server memories, and other settings such as
+the context note stay attached. Cards provide their own attributes, voice description, naming,
+triggers, nudges and generation settings. A JSON card keeps the avatar current at the time of the
+write. An official preset restores its shared sprites and reference. Old voice bindings are
+marked for deletion. Stored samples and provider credentials remain available.
+
+The bot invalidates caches after commit. It removes the previous character's own images and
+reports a Discord profile update failure separately, so a failed nickname or avatar update
+does not repeat the database write.
 
 ## Source pointers
 

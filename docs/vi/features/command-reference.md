@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **48**. Các lệnh slash có thể thực thi: **100**.
+Các nhóm lệnh cấp cao nhất: **48**. Các lệnh slash có thể thực thi: **101**.
 
 ## `/booru`
 
@@ -248,6 +248,7 @@ Quản lý các preset persona
 | `/persona generate` | Tạo persona bằng AI (yêu cầu nhà cung cấp tương thích) |
 | `/persona import` | Nhập persona từ tệp PNG, JSON, CHARX hoặc gói ZIP TomoriBot |
 | `/persona remove` | Xóa một persona alter khỏi máy chủ |
+| `/persona replace` | Thay nhân vật của persona, đồng thời giữ lại danh tính và bộ nhớ |
 
 ## `/personal`
 

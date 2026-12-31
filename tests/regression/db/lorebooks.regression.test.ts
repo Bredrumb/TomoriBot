@@ -9,7 +9,8 @@ import {
   lorebookEntryToInput,
   type LorebookEntryInput,
 } from "@/modules/lorebooks/db/types";
-import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
+import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
+import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 function input(overrides: Partial<LorebookEntryInput> = {}): LorebookEntryInput {
@@ -62,6 +63,69 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("lorebook storage contracts", () => {
     if (typeof result !== "number") throw new Error(`Fixture insert failed: ${result}`);
     return result;
   }
+
+  it("keeps a replacement and its confirmed lorebook change atomic within one lineage", async () => {
+    const [alter] = await testSql`INSERT INTO personas (server_id,persona_nickname,is_alter,persona_lineage_id)
+      VALUES (${refs.serverId},'_rt_lore_alter',true,${lineage}) RETURNING persona_id`;
+    const target = {
+      personaId: alter.persona_id,
+      serverId: refs.serverId,
+      guildId: FIXTURE_IDS.serverDiscId,
+      expectedLineageId: lineage,
+      expectedIsAlter: true,
+      expectedNickname: "_rt_lore_alter",
+    };
+    const card = {
+      tomori_nickname: "_rt_replaced",
+      attribute_list: [],
+      sample_dialogues_in: [],
+      sample_dialogues_out: [],
+      trigger_words: ["_rt_card"],
+      lorebook_entries: [input({ title: "Incoming" })],
+    };
+    const scope = async () => (await lorebookRepository.listScope(refs.serverId, lineage)).entries;
+    try {
+      const shared = await add(lineage);
+      const serverwide = await add(null);
+      const snapshot = await scope();
+      await add(lineage, { title: "Changed", keys: ["changed"] });
+      expect(
+        await personaRepository.replaceCharacter({ ...target, card, lorebook: { expected: snapshot, entries: [] } }),
+      ).toBeNull();
+      const current = await scope();
+      expect(current).toHaveLength(2);
+      expect(
+        await personaRepository.replaceCharacter({
+          ...target,
+          card,
+          lorebook: { expected: current, entries: [input({ trigger_chance: 101 })] },
+        }),
+      ).toBeNull();
+      expect(await scope()).toEqual(current);
+      expect(await personaRepository.replaceCharacter({ ...target, card })).not.toBeNull();
+      expect((await scope()).some((row) => row.entry_id === shared)).toBe(true);
+
+      const next = { ...target, expectedNickname: card.tomori_nickname };
+      expect(
+        await personaRepository.replaceCharacter({
+          ...next,
+          card,
+          lorebook: { expected: current, entries: card.lorebook_entries },
+        }),
+      ).not.toBeNull();
+      const imported = await scope();
+      expect(imported.map((entry) => entry.title)).toEqual(["Incoming"]);
+      expect(
+        await personaRepository.replaceCharacter({ ...next, card, lorebook: { expected: imported, entries: [] } }),
+      ).not.toBeNull();
+      expect(await scope()).toEqual([]);
+      expect((await lorebookRepository.listScope(refs.serverId, null)).entries.map((row) => row.entry_id)).toEqual([
+        serverwide,
+      ]);
+    } finally {
+      await testSql`DELETE FROM personas WHERE persona_id=${alter.persona_id}`;
+    }
+  });
 
   it("wipes only Serverwide lore and its pending scopes when personas are preserved", async () => {
     const discId = "_rt_lorebook_nuke";

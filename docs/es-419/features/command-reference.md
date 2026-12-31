@@ -11,7 +11,7 @@ sidebar:
 
 Todos los comandos de barra que TomoriBot tiene registrados actualmente, generados a partir de los mismos constructores de comandos y descripciones en español que se usan para el registro en Discord (las descripciones sin traducir aparecen en inglés).
 
-Grupos de comandos de nivel superior: **48**. Comandos de barra ejecutables: **100**.
+Grupos de comandos de nivel superior: **48**. Comandos de barra ejecutables: **101**.
 
 ## `/booru`
 
@@ -248,6 +248,7 @@ Administra los preajustes de personalidad
 | `/persona generate` | Generación de personalidad con IA (requiere un proveedor compatible) |
 | `/persona import` | Importa una persona desde un PNG, JSON, CHARX o paquete ZIP de TomoriBot |
 | `/persona remove` | Elimina un alter del servidor |
+| `/persona replace` | Reemplaza el personaje de una persona y conserva su identidad y memorias |
 
 ## `/personal`
 

@@ -361,7 +361,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     await insertCardPreset("_rt_bundle_alter_preset", presetLineageId, []);
     await testSql`UPDATE persona_presets SET preset_trigger_words = ARRAY[${CARD_PRESET_TRIGGER}, ${uniqueTrigger}]::text[],
       preset_naming_config = ${naming}::jsonb WHERE preset_lineage_id = ${presetLineageId}`;
-    await personaRepository.setPersonaConfig(refs.personaId, [CARD_PRESET_TRIGGER], null);
+    await personaRepository.addTrigger(refs.personaId, [CARD_PRESET_TRIGGER]);
     const upload = spyOn(avatarStorage, "uploadPersonaSpriteToStorage").mockResolvedValue(
       "_rt_bundle_alter_sprite.png",
     );
@@ -1090,6 +1090,41 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
       for (const personaId of createdPersonaIds) {
         await testSql`DELETE FROM personas WHERE persona_id = ${personaId}`;
       }
+      await resetMainPersona(refs.personaId);
+    }
+  });
+
+  it("lets a single alter claim a free default name and keeps it through a main import", async () => {
+    await resetMainPersona(refs.personaId);
+    const candidates = ["_rt_first_claim", "_rt_second_claim"];
+    try {
+      const results = await Promise.all(
+        candidates.map((nickname) =>
+          importAlterPreset({
+            client: {} as Client,
+            guild: null,
+            serverDiscId: FIXTURE_IDS.serverDiscId,
+            presetData: cardData(nickname, { trigger_words: ["Tomori"] }),
+            identityMode: "fork",
+            avatarImageBuffer: null,
+          }),
+        ),
+      );
+      const winner = results.find((result) => result.ok);
+      if (!winner) throw new Error("Neither import acquired the free trigger");
+      expect(results.filter((result) => !result.ok && result.reason === "no_triggers")).toHaveLength(1);
+      const main = await presetRepository.importPresetData(
+        FIXTURE_IDS.serverDiscId,
+        cardData("_rt_new_main", { trigger_words: ["TOMORI", "_rt_other"], persona_lineage_id: refs.personaLineageId }),
+        "preserve",
+      );
+      expect(main.success).toBe(true);
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      expect(personas.filter((p) => candidates.includes(p.persona_nickname))).toHaveLength(1);
+      expect(personas.find((p) => p.persona_id === winner.personaId)?.trigger_words).toEqual(["Tomori"]);
+      expect(personas.find((p) => !p.is_alter)?.trigger_words).toEqual(["_rt_other"]);
+    } finally {
+      await testSql`DELETE FROM personas WHERE server_id = ${refs.serverId} AND persona_nickname = ANY(${testSql.array(candidates, "TEXT")})`;
       await resetMainPersona(refs.personaId);
     }
   });

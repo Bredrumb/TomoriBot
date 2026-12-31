@@ -19,6 +19,7 @@ import {
   personaSpriteRepository,
   serverMemoryRepository,
 } from "@/utils/db/repositories";
+import { PersonaTriggerConflictError } from "@/utils/db/repositories/PersonaRepository";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { execute as executeConditioningManage } from "@/commands/conditioning/manage";
 import * as panelController from "@/utils/discord/interactions/panelController";
@@ -1485,6 +1486,84 @@ describe("config route authorization", () => {
 });
 
 describe("config route write behavior", () => {
+  it("reports the conflicting word and its owner when adding a trigger", async () => {
+    using addSpy = spyOn(personaRepository, "addTrigger").mockRejectedValue(
+      new PersonaTriggerConflictError("hey wren", "Wren"),
+    );
+    const owner = makePersona({ ...ALTER, trigger_words: ["hey wren"] });
+    const harness = makeHarness({ personas: [MAIN, owner] });
+
+    await dispatch(
+      harness,
+      makeInteraction({
+        customId: buildConfigRouteId({
+          action: "trigger-add-submit",
+          locale: "en-US",
+          personaId: 55,
+          nonce: "nonce1234567",
+        }),
+        kind: "modal",
+        harness,
+        fields: { [buildConfigModalFieldId("triggers", "nonce1234567")]: "hello, hey Wren" },
+      }),
+    );
+
+    expect(addSpy).toHaveBeenCalledWith(55, ["hello", "hey wren"]);
+    expect(JSON.stringify(harness.edits.at(-1))).toMatch(
+      localizedProse("en-US", "commands.config.panel.trigger_add_conflict_detail", { word: "hey wren", owner: "Wren" }),
+    );
+    expect(harness.telemetry).toEqual([]);
+  });
+
+  it("syncs a renamed main persona when its new name is taken as a trigger", async () => {
+    using _conflictSpy = spyOn(personaRepository, "hasNicknameConflict").mockResolvedValue(false);
+    using _renameSpy = spyOn(personaRepository, "renamePersona").mockResolvedValue(true);
+    const observed: string[] = [];
+    using _invalidateSpy = spyOn(tomoriStateCacheStore, "invalidateTomoriStateCache").mockImplementation(() => {
+      observed.push("invalidated");
+    });
+    using _addSpy = spyOn(personaRepository, "addTrigger").mockImplementation(async () => {
+      observed.push("addTrigger");
+      throw new PersonaTriggerConflictError("Renamed", "Wren");
+    });
+    const renamed = makePersona({ ...MAIN, persona_nickname: "Renamed" });
+    const owner = makePersona({ ...ALTER, trigger_words: ["Renamed"] });
+    const harness = makeHarness({ personas: [MAIN, owner], refreshedPersonas: [renamed, owner] });
+    harness.dependencies.createGuildIdentity = () => ({
+      setNickname: async (nickname) => {
+        observed.push(nickname);
+        return true;
+      },
+      setAvatar: async () => ({ ok: true, rateLimited: false }),
+      currentAvatarReference: async () => null,
+    });
+
+    await dispatch(
+      harness,
+      makeInteraction({
+        customId: buildConfigRouteId({
+          action: "rename-submit",
+          locale: "en-US",
+          personaId: 55,
+          nonce: "nonce1234567",
+        }),
+        kind: "modal",
+        harness,
+        fields: { [buildConfigModalFieldId("nickname", "nonce1234567")]: "Renamed" },
+      }),
+    );
+
+    expect(observed).toEqual(["invalidated", "addTrigger", "Renamed"]);
+    expect(harness.telemetry).toEqual(["server-config.workspace.persona.rename"]);
+    expect(JSON.stringify(harness.edits.at(-1))).toMatch(
+      localizedProse("en-US", "commands.config.panel.rename_trigger_conflict_detail", {
+        name: "Renamed",
+        word: "Renamed",
+        owner: "Wren",
+      }),
+    );
+  });
+
   it("reports a nickname conflict when a concurrent rename wins the write race", async () => {
     const conflictSpy = spyOn(personaRepository, "hasNicknameConflict")
       .mockResolvedValueOnce(false)
@@ -1859,7 +1938,7 @@ describe("config trigger removal", () => {
       }),
     );
 
-    expect(removeSpy).toHaveBeenCalledWith(55, ["one", "three"]);
+    expect(removeSpy).toHaveBeenCalledWith(55, ["two"]);
     expect(harness.telemetry).toEqual(["server-config.workspace.persona-trigger.remove"]);
     removeSpy.mockRestore();
   });
@@ -1942,7 +2021,7 @@ describe("config trigger removal", () => {
       }),
     );
 
-    expect(removeSpy).toHaveBeenCalledWith(55, ["word-10"]);
+    expect(removeSpy).toHaveBeenCalledWith(55, triggerWords.slice(0, 10));
     expect(harness.telemetry).toEqual(["server-config.workspace.persona-trigger.remove"]);
     removeSpy.mockRestore();
   });
@@ -5606,7 +5685,9 @@ describe("config preset resync side effects", () => {
     });
     const writeSpy = spyOn(personaRepository, "applyPresetPointerToPersona").mockImplementation(async () => {
       events.push("write");
-      return writeOk ? { ...RESYNC_PERSONA, is_pointer: true } : null;
+      return writeOk
+        ? { ...RESYNC_PERSONA, is_pointer: true, triggerClaim: { triggers: RESYNC_PERSONA.trigger_words, taken: [] } }
+        : null;
     });
     const stateCacheSpy = spyOn(tomoriStateCacheStore, "invalidateTomoriStateCache").mockImplementation(() => {
       events.push("state-cache");

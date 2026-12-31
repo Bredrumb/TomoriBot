@@ -1,7 +1,13 @@
 import { LOREBOOK_ENTRIES_PER_SCOPE_MAX, isLorebookRegexKey } from "@/modules/lorebooks/db/types";
 
 import { convertCharacterBook, extractCharacterBook } from "@/modules/lorebooks/imports/characterBook";
-import type { ChatInputCommandInteraction, Client, Guild, SlashCommandSubcommandBuilder } from "discord.js";
+import type {
+  ChatInputCommandInteraction,
+  Client,
+  Guild,
+  ModalSubmitInteraction,
+  SlashCommandSubcommandBuilder,
+} from "discord.js";
 import { MessageFlags, EmbedBuilder, AttachmentBuilder } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
@@ -12,8 +18,11 @@ import { memoryGuard, IMPORT_LIMITS, reserveImportQuota } from "../../utils/secu
 import { invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
 import { presetRepository } from "@/utils/db/repositories/PresetRepository";
 import type { LineageOutcome, PresetExportData } from "@/types/preset/presetExport";
-import { extractMetadataFromPNG, extractSillyTavernMetadataFromPNG } from "../../utils/image/pngMetadata";
-import { validatePNGBuffer } from "../../utils/image/avatarHelper";
+import {
+  resolvePersonaCardFile,
+  buildSillyTavernDebugText,
+  type PersonaCardResolution,
+} from "@/utils/persona/resolvePersonaCardFile";
 import { personaRepository, serverMemoryRepository } from "@/utils/db/repositories";
 import {
   formatPersonaImportSummary,
@@ -22,7 +31,7 @@ import {
 } from "@/utils/persona/importSummary";
 import { buildExportFilename } from "@/utils/discord/attachmentFilename";
 import { safeDownload } from "@/utils/security/safeDownload";
-import { dedupeTriggerWords, parseTriggerWordListInput } from "@/utils/text/triggerWords";
+import { dedupeTriggerWords, parseTriggerWordListInput, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
 import { uploadPersonaAvatarToStorage } from "../../utils/storage/avatarStorage";
 import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
 import { buildNoAlterTriggersRefusal } from "@/utils/persona/alterTriggerClaims";
@@ -36,7 +45,6 @@ import {
 import { readPersonaBundle, type PersonaBundle } from "@/utils/persona/personaBundleArchive";
 import { restorePersonaBundleAssets, restorePersonaBundleExpressions } from "@/utils/persona/personaBundleOperations";
 
-const MAX_FILE_SIZE = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
 const MAX_CHARX_CARD_BYTES = IMPORT_LIMITS.MAX_CHARX_CARD_SIZE_MB * 1024 * 1024;
 const MAX_CHARX_ASSET_TOTAL_BYTES = IMPORT_LIMITS.MAX_CHARX_ASSET_TOTAL_MB * 1024 * 1024;
 
@@ -77,72 +85,18 @@ function truncateBufferForAttachment(buffer: Buffer, maxBytes: number, noticeTex
   return Buffer.concat([buffer.subarray(0, safeMax), notice]);
 }
 
-function buildSillyTavernDebugText(options: {
-  conversionError?: string;
-  decodedFromBase64?: boolean;
-  decodedValueLength?: number;
-  metadataKey?: string;
-  parsedJson: unknown;
-  rawValueLength?: number;
-  sourceLabel: string;
-}): string {
-  const parsedPretty = JSON.stringify(options.parsedJson, null, 2) ?? String(options.parsedJson);
-  const parsedRootKeys =
-    options.parsedJson && typeof options.parsedJson === "object" && !Array.isArray(options.parsedJson)
-      ? Object.keys(options.parsedJson as Record<string, unknown>)
-      : [];
-
-  return [
-    "TomoriBot Persona Import - SillyTavern Debug Decode",
-    `Source: ${options.sourceLabel}`,
-    ...(options.metadataKey ? [`Detected metadata key: ${options.metadataKey}`] : []),
-    ...(typeof options.decodedFromBase64 === "boolean"
-      ? [`Decoded from base64: ${options.decodedFromBase64 ? "yes" : "no"}`]
-      : []),
-    ...(options.conversionError
-      ? [`Conversion error: ${options.conversionError}`]
-      : ["Conversion error: (none - decode only mode)"]),
-    ...(typeof options.rawValueLength === "number" ? [`Raw metadata length: ${options.rawValueLength}`] : []),
-    ...(typeof options.decodedValueLength === "number" ? [`Decoded text length: ${options.decodedValueLength}`] : []),
-    `Parsed root keys: ${parsedRootKeys.length > 0 ? parsedRootKeys.join(", ") : "(none/object not detected)"}`,
-    "",
-    "=== Parsed JSON ===",
-    parsedPretty,
-  ].join("\n");
-}
-
-function parseJsonAttachment(buffer: Buffer): unknown {
-  const rawText = buffer
-    .toString("utf8")
-    .replace(/^\uFEFF/, "")
-    .trim();
-  return JSON.parse(rawText);
-}
-
 function parseCommaSeparatedTriggers(input: string): string[] {
   return parseTriggerWordListInput(input, { lowercase: false });
 }
 
 async function replyCardConversionFailure(options: {
-  interaction: ChatInputCommandInteraction;
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction;
   locale: string;
-  parsedJson: unknown;
-  conversionError: string;
   sourceLabel: string;
   attachmentName: string;
-  debugContext?: {
-    metadataKey: string;
-    rawValueLength: number;
-    decodedValueLength: number;
-    decodedFromBase64: boolean;
-  };
+  debugText: string;
 }): Promise<void> {
-  const debugText = buildSillyTavernDebugText({
-    conversionError: options.conversionError,
-    parsedJson: options.parsedJson,
-    sourceLabel: options.sourceLabel,
-    ...options.debugContext,
-  });
+  const { debugText } = options;
   const debugBuffer = truncateBufferForAttachment(
     Buffer.from(debugText, "utf8"),
     MAX_SILLY_TAVERN_DEBUG_BYTES,
@@ -193,7 +147,7 @@ async function replyInvalidCharx(
 }
 
 async function replyInvalidFile(
-  interaction: ChatInputCommandInteraction,
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
   locale: string,
   validationError: string | undefined,
 ): Promise<void> {
@@ -202,6 +156,40 @@ async function replyInvalidFile(
     description: localizeError(locale, validationError ?? "commands.persona.import.invalid_file_description"),
     color: ColorCode.ERROR,
   });
+}
+
+export async function replyPersonaCardError(
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+  locale: string,
+  card: Extract<PersonaCardResolution, { ok: false }>,
+): Promise<void> {
+  if (card.reason === "conversion_failed" && card.debugText) {
+    await replyCardConversionFailure({
+      interaction,
+      locale,
+      sourceLabel: card.source === "png" ? "PNG metadata" : "JSON attachment",
+      attachmentName: `sillytavern-${card.source}-decode`,
+      debugText: card.debugText,
+    });
+  } else if (card.reason === "invalid_png" || card.reason === "missing_metadata") {
+    await replyInfoEmbed(interaction, locale, {
+      titleKey:
+        card.reason === "invalid_png"
+          ? "commands.persona.import.invalid_png_title"
+          : "commands.persona.import.no_metadata_title",
+      descriptionKey:
+        card.reason === "invalid_png"
+          ? "commands.persona.import.invalid_png_description"
+          : "commands.persona.import.no_metadata_description",
+      color: ColorCode.ERROR,
+    });
+  } else {
+    await replyInvalidFile(
+      interaction,
+      locale,
+      card.reason === "invalid_json" ? "commands.persona.import.error_not_json" : card.validationError,
+    );
+  }
 }
 
 async function replyUnknownError(interaction: ChatInputCommandInteraction, locale: string): Promise<void> {
@@ -619,8 +607,11 @@ export async function importPersona(
         await replyCardConversionFailure({
           interaction,
           locale,
-          parsedJson: archive.card,
-          conversionError: conversion.error,
+          debugText: buildSillyTavernDebugText({
+            parsedJson: archive.card,
+            conversionError: conversion.error,
+            sourceLabel: "CHARX card.json",
+          }),
           sourceLabel: "CHARX card.json",
           attachmentName: "sillytavern-charx-decode",
         });
@@ -637,118 +628,27 @@ export async function importPersona(
       log.info(
         `[Persona Import] Converted Character Card V3 archive to preset format for "${conversion.data.tomori_nickname}" (ignored ${archive.ignoredAssetCount} embedded asset(s))`,
       );
-    } else if (isPngImport) {
-      const pngValidation = validatePNGBuffer(importFileBuffer, MAX_FILE_SIZE);
-      if (!pngValidation.isValid) {
-        log.warn(`Invalid PNG buffer during preset import: ${pngValidation.error}`);
-        await replyInfoEmbed(interaction, locale, {
-          titleKey: "commands.persona.import.invalid_png_title",
-          descriptionKey: "commands.persona.import.invalid_png_description",
-          color: ColorCode.ERROR,
-        });
-        return;
-      }
-
-      const metadata = extractMetadataFromPNG(importFileBuffer);
-      if (metadata) {
-        const validation = presetRepository.validatePresetFile(metadata);
-
-        if (!validation.valid || !validation.data) {
-          await replyInvalidFile(interaction, locale, validation.error);
-          return;
-        }
-
-        resolvedImport = {
-          avatarImageBuffer: importFileBuffer,
-          presetData: validation.data,
-          source: "tomori-png",
-        };
-      } else {
-        const sillyTavernData = extractSillyTavernMetadataFromPNG(importFileBuffer);
-        if (!sillyTavernData) {
-          await replyInfoEmbed(interaction, locale, {
-            titleKey: "commands.persona.import.no_metadata_title",
-            descriptionKey: "commands.persona.import.no_metadata_description",
-            color: ColorCode.ERROR,
-          });
-          return;
-        }
-
-        const conversion = presetRepository.convertSillyTavernMetadataToPresetData(sillyTavernData);
-        if (!conversion.success) {
-          await replyCardConversionFailure({
-            interaction,
-            locale,
-            parsedJson: sillyTavernData.parsedJson,
-            conversionError: conversion.error,
-            sourceLabel: "PNG metadata",
-            attachmentName: "sillytavern-decode",
-            debugContext: {
-              metadataKey: sillyTavernData.metadataKey,
-              rawValueLength: sillyTavernData.rawValue.length,
-              decodedValueLength: sillyTavernData.decodedValue.length,
-              decodedFromBase64: sillyTavernData.decodedFromBase64,
-            },
-          });
-          return;
-        }
-
-        resolvedImport = {
-          avatarImageBuffer: importFileBuffer,
-          presetData: conversion.data,
-          source: "sillytavern-png",
-          unmappedCardFields: describeUnmappedCardFields(sillyTavernData.parsedJson),
-        };
-        log.info(
-          `[Persona Import] Converted SillyTavern PNG card to preset format for "${conversion.data.tomori_nickname}"`,
-        );
-      }
     } else {
-      let parsedJson: unknown;
-      try {
-        parsedJson = parseJsonAttachment(importFileBuffer);
-      } catch (error) {
-        log.warn("Persona import JSON parse failed", error);
-        await replyInvalidFile(interaction, locale, "commands.persona.import.error_not_json");
-        return;
-      }
-
-      const validation = presetRepository.validatePresetFile(parsedJson);
-      if (validation.valid && validation.data) {
-        resolvedImport = {
-          avatarImageBuffer: null,
-          presetData: validation.data,
-          source: "tomori-json",
-        };
-      } else if (presetRepository.looksLikeSillyTavernCardJson(parsedJson)) {
-        const conversion = presetRepository.convertSillyTavernJsonToPresetData(parsedJson);
-        if (!conversion.success) {
-          await replyCardConversionFailure({
-            interaction,
-            locale,
-            parsedJson,
-            conversionError: conversion.error,
-            sourceLabel: "JSON attachment",
-            attachmentName: "sillytavern-json-decode",
-          });
-          return;
+      const card = resolvePersonaCardFile(attachment.name, importFileBuffer, maxFileSize);
+      if (!card.ok) {
+        if (card.reason === "invalid_png" || card.reason === "invalid_json") {
+          log.warn("Persona import rejected an invalid file", { reason: card.reason });
         }
-
-        resolvedImport = {
-          avatarImageBuffer: null,
-          presetData: conversion.data,
-          source: "sillytavern-json",
-          unmappedCardFields: describeUnmappedCardFields(parsedJson),
-        };
-        log.info(
-          `[Persona Import] Converted SillyTavern JSON card to preset format for "${conversion.data.tomori_nickname}"`,
-        );
-      } else {
-        await replyInvalidFile(interaction, locale, validation.error);
+        await replyPersonaCardError(interaction, locale, card);
         return;
       }
+      if (card.source === "sillytavern-png" || card.source === "sillytavern-json") {
+        log.info(
+          `[Persona Import] Converted SillyTavern ${isPngImport ? "PNG" : "JSON"} card to preset format for "${card.presetData.tomori_nickname}"`,
+        );
+      }
+      resolvedImport = {
+        avatarImageBuffer: card.avatarImageBuffer,
+        presetData: card.presetData,
+        source: card.source,
+        unmappedCardFields: card.sourceJson ? describeUnmappedCardFields(card.sourceJson) : undefined,
+      };
     }
-
     const presetDataFromFile = resolvedImport?.presetData ?? null;
     const avatarImageBuffer = resolvedImport?.avatarImageBuffer ?? null;
 
@@ -947,7 +847,10 @@ export async function importPersona(
         formatPersonaImportSummary(locale, {
           nickname: itemsImported.nickname,
           personaType: "main",
-          triggers: presetData.trigger_words,
+          triggers: importedMain?.trigger_words ?? presetData.trigger_words,
+          skippedTriggers: importedMain
+            ? selectUnclaimedTriggerWords(presetData.trigger_words, importedMain.trigger_words, { lowercase: false })
+            : [],
           attributeCount: itemsImported.attributeCount,
           dialogueCount: itemsImported.dialogueCount,
           bundle: resolvedImport.bundle,

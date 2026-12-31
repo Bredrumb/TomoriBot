@@ -625,7 +625,7 @@ export function safeSelectOptionText(text: string, maxLength = 100): string {
 }
 
 export async function promptWithConfirmation(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
+  interaction: ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction,
   locale: string,
   options: ConfirmationOptions,
 ): Promise<ConfirmationResult> {

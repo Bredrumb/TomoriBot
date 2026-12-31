@@ -16,6 +16,7 @@ import {
 } from "@/utils/discord/interactions/responseDraftingOperations";
 import {
   AttachmentBuilder,
+  escapeMarkdown,
   MessageFlags,
   type AutocompleteInteraction,
   type ChannelSelectMenuInteraction,
@@ -2627,6 +2628,21 @@ async function runPersonaWrite(
             ),
             telemetry: "server-config.workspace.persona.rename",
           };
+        case "trigger-conflict":
+          return {
+            receipt: receipt(
+              locale,
+              "warning",
+              "commands.config.panel.rename_success_heading",
+              "commands.config.panel.rename_trigger_conflict_detail",
+              {
+                name: escapeMarkdown(result.newNickname),
+                word: escapeMarkdown(result.word),
+                owner: escapeMarkdown(result.owner),
+              },
+            ),
+            telemetry: "server-config.workspace.persona.rename",
+          };
         case "unchanged":
           return {
             receipt: receipt(
@@ -2747,6 +2763,19 @@ async function runPersonaWrite(
               "commands.config.panel.trigger_add_exists_detail",
               {
                 words: result.attempted.join(", "),
+              },
+            ),
+          };
+        case "trigger-conflict":
+          return {
+            receipt: receipt(
+              locale,
+              "error",
+              "commands.config.panel.trigger_add_conflict_heading",
+              "commands.config.panel.trigger_add_conflict_detail",
+              {
+                word: escapeMarkdown(result.word),
+                owner: escapeMarkdown(result.owner),
               },
             ),
           };

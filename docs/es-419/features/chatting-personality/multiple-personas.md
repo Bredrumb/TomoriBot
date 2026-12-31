@@ -22,7 +22,10 @@ La personalidad de TomoriBot se guarda en una persona: su nombre, avatar, rasgos
 - `/persona generate`: haz que la IA genere una persona a partir de un prompt y una imagen (requiere un proveedor que admita salida estructurada). También puedes proporcionar un preajuste de TomoriBot o una tarjeta de SillyTavern existente (consulta [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
 - `/persona default`: cambia a uno de los caracteres predeterminados integrados.
 - `/persona export` y `/persona import`: realice copias de seguridad o comparta archivos personales. La importación admite la adición de un personaje como personaje alternativo con sus propios activadores y avatar de webhook.
+- `/persona replace`: permite que un administrador del servidor cambie un personaje y conserve sus memorias, su rol de persona principal o alter y las asignaciones de canal. Elige un personaje integrado o sube una tarjeta de personaje apta para todo público en PNG o JSON. Exporta primero el personaje anterior si quieres conservar sus ajustes y sprites. Una tarjeta JSON conserva el avatar actual.
 - `/persona remove`: eliminar una alter persona.
+
+Al reemplazar un personaje, el lorebook permanece igual, a menos que elijas **Importar** o **Borrar**. Importar carga las entradas de la tarjeta. Una lista vacía borra el lorebook. Revisa con atención la confirmación, ya que las personas con el mismo linaje de memoria comparten el lorebook dentro del servidor.
 
 ### Trasladar una persona a otro servidor
 
