@@ -6,7 +6,7 @@ export default {
       message_description: "Optionaler Link zu deiner Nachricht oder zur Antwort von TomoriBot in diesem Kanal.",
       minutes_description: "Vor wie vielen Minuten ist das Problem ungefähr aufgetreten (1-60)?",
       invalid_request_title: "Ungültige Anfrage",
-      choose_one: "Gib entweder einen Nachrichtenlink oder die Anzahl der vergangenen Minuten an.",
+      choose_one: "Gib entweder einen Nachrichtenlink an oder sag, wie viele Minuten die Nachricht zurückliegt.",
       invalid_minutes: "Gib eine Zahl zwischen 1 und 60 Minuten an.",
       invalid_link: "Verwende einen Discord-Nachrichtenlink aus diesem Kanal.",
       no_recent_chat_title: "Keine aktuellen Chatdaten gefunden",

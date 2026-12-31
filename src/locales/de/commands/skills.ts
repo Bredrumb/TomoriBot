@@ -12,7 +12,7 @@ export default {
       manual: "Nur manuell. Führe ihn mit `/skill` aus.",
       unchanged: "Dieser Skill hat bereits diese Einstellungen.",
       stale: "Die Liste hat sich geändert oder das Formular ist abgelaufen. Wähle den Skill erneut aus.",
-      unavailable: "Die Skills für diesen Server konnten nicht geladen werden. Versuche es erneut.",
+      unavailable: "Ich konnte die Skills für diesen Server nicht laden. Versuch es erneut.",
       retry: "Erneut versuchen",
     },
     add: {
@@ -32,12 +32,12 @@ export default {
         "`{name}` wurde entfernt. Um ihn wiederherzustellen, importiere einen Konfigurationsexport, der ihn enthält.",
     },
     name: "Skill-Name",
-    name_placeholder: "Übersetzung",
+    name_placeholder: "Übersetzer",
     purpose: "Wann verwenden",
     purpose_description: "Wann darf ich den Skill selbst wählen? Leer lassen, wenn er nur über `/skill` starten soll.",
     purpose_placeholder: "Wenn jemand um eine Übersetzung ins Englische bittet.",
     prompt: "Auszuführender Prompt",
-    prompt_placeholder: "Übersetze {input} ins Englische.",
+    prompt_placeholder: "Übersetze {input} ins Englische. Behalte den Ton des Originals bei.",
     hint: "Setze `{input}` dort ein, wo der Text aus `/skill` stehen soll. Gibst du `bonjour` ein, wird aus `Übersetze {input} ins Englische.` der Prompt `Übersetze bonjour ins Englische.`\n\nOhne Eingabe bleibt `{input}` leer. Fehlt `{input}` im Prompt, hänge ich deine Eingabe an den Prompt an.",
     server_only_title: "Server-Skills",
     server_only_description: "Verwende diesen Befehl auf einem Server.",
@@ -56,12 +56,12 @@ export default {
     saved_description: "Mitglieder können `{name}` jetzt mit `/skill` ausführen.",
     starters: {
       catch_up: {
-        name: "Was habe ich verpasst?",
+        name: "Bring mich auf den neuesten Stand",
         prompt:
           "Fasse jemanden mit wenigen kurzen Aufzählungspunkten über das jüngste Gespräch auf den aktuellen Stand. Nenne das Hauptthema, getroffene Entscheidungen und offene Punkte. Beschränke dich auf Inhalte, die du in diesem Kanal sehen kannst.",
       },
       explain: {
-        name: "Erklär es mir ganz einfach",
+        name: "Erklär es so, als wäre ich fünf",
         prompt:
           "Erkläre das Thema unten oder, wenn das Feld leer ist, das aktuelle Gesprächsthema. Verwende Alltagssprache, einen vertrauten Vergleich und ein konkretes Beispiel. Setze kein Vorwissen voraus.\n\n{input}",
       },

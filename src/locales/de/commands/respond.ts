@@ -1,19 +1,19 @@
 export default {
   respond: {
-    description: "Lass mich auf die letzte Nachricht in diesem Kanal antworten.",
-    persona_description: "Als welche Persona soll ich antworten? Lass das Feld für die automatische Auswahl leer.",
+    description: "Löst manuell eine Antwort auf die letzte Nachricht in diesem Kanal aus.",
+    persona_description: "Persona, die antworten soll. Leer lassen für automatische Auswahl.",
     reasoning_description: "Nutze das Reasoning-Modell dieses Anbieters mit dem höchsten verfügbaren Denkbudget.",
-    prompt_description: "Optionaler Systemprompt, den ich am Ende des Kontexts einfüge.",
+    prompt_description: "Optionaler Systemprompt, der am Ende des Kontexts eingefügt wird.",
     prefill_description: "Optionaler Antwortanfang, den ich fortsetzen soll.",
     prefill_instruction_notice:
       "Dieses Modell kann keinen vorgegebenen Antwortanfang fortsetzen. Ich habe ihn deshalb als Anweisung weitergegeben.",
     success_title: "Antwort manuell ausgelöst",
-    success_description: "Ich antworte auf die letzte Nachricht in diesem Kanal …",
+    success_description: "Die letzte Nachricht in diesem Kanal wird beantwortet …",
     invalid_persona_description:
       "Wähle eine verfügbare Persona aus den Vorschlägen oder gib ihren vollständigen Namen ein.",
     no_smart_model_title: "Kein Reasoning-Modell gefunden",
     no_smart_model_description:
-      "Bei deinem aktuellen KI-Anbieter habe ich kein Reasoning-Modell gefunden. Wähle unter `/config` > Modelle > Modelle wechseln einen Anbieter, der solche Modelle unterstützt.",
+      "Für deinen aktuellen KI-Anbieter wurde kein Reasoning-Modell gefunden. Wähle unter `/config` > Modelle > Modelle wechseln einen Anbieter, der solche Modelle unterstützt.",
     no_messages_title: "Keine Nachrichten gefunden",
     no_messages_description:
       "In diesem Kanal gibt es noch keine Nachrichten. Sende mindestens eine Nachricht, bevor du `/respond` verwendest.",

@@ -33,16 +33,16 @@ export default {
       "Falls das öfter passiert, hat dein KI-Anbieter vielleicht gerade Probleme. Versuch es später erneut oder aktualisiere den Gesprächskontext mit `/refresh`.",
     empty_response_title: "Leere Antwort",
     empty_response_description:
-      "Die KI hat mir eine leere Antwort geschickt. Falls das öfter passiert, nutze `/refresh`.",
+      "Ich habe eine leere Antwort von der KI erhalten. Falls das öfter passiert, nutze `/refresh`.",
     max_iterations_title: "Gedankenschleife",
     max_iterations_streaming_description:
       "Ich habe mich im Kreis gedreht und konnte die Anfrage nicht abschließen. Falls das öfter passiert, nutze `/refresh`.",
-    still_working_title: "Ich bin noch dran …",
+    still_working_title: "Verarbeitung läuft …",
     still_working_description:
       "Für diese Aufgabe brauche ich mehr Schritte als sonst. Falls du denkst, dass ich feststecke, kannst du mich mit `/kill` stoppen.",
     tool_error_loop_title: "Wiederholte Tool-Fehler",
     tool_error_loop_description:
-      "Wiederholte Tool-Fehler haben mich daran gehindert, die Anfrage abzuschließen. Formuliere sie anders oder nutze `/refresh`, falls das Problem anhält.",
+      "Wegen wiederholter Tool-Fehler konnte ich die Anfrage nicht abschließen. Formuliere sie anders oder nutze `/refresh`, falls das Problem anhält.",
     fallback_used_title: "Ersatzmodell eingesprungen",
     fallback_used_details_description:
       "`{success_model}` hat als Ersatzmodell Nr. {slot} geantwortet. Zuvor sind diese Versuche fehlgeschlagen:\n{failure_list}",
@@ -350,7 +350,7 @@ export default {
     },
     self_teach: {
       memory_forgotten_description:
-        "Um Platz zu schaffen, habe ich eine lange ungenutzte Erinnerung vergessen:\n```\n{forgotten_content}\n```",
+        "Diese lange ungenutzte Erinnerung wurde entfernt, um Platz zu schaffen:\n```\n{forgotten_content}\n```",
       memory_saved_with_eviction_content: "Gespeichert:\n{memory_content}\n\nVergessen:\n{forgotten_content}",
       server_memory_learned_title: "🧠 {persona_nickname} hat etwas Neues gelernt!",
       server_memory_learned_description:

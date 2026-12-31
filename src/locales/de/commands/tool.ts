@@ -11,7 +11,7 @@ export default {
         current_context_description:
           "Kostenschätzung **nur für deinen aktuellen Kontext**. Die API von **{provider}** zählt die Eingabetokens für Modell **{model}** anhand deiner Einstellungen und des jüngsten Kanalverlaufs. Die Ausgabetokens bleiben geschätzt. Preise pro Mio. Tokens: Eingabe {inputPrice}, Ausgabe {outputPrice}.",
         current_context_estimated_description:
-          "Kostenschätzung **nur für deinen aktuellen Kontext**. **{provider}** (Modell **{model}**) bietet keine API zur Live-Zählung. Ich **schätze die Eingabetokens anhand der Zeichenzahl** deiner Einstellungen und des jüngsten Kanalverlaufs (ca. 4 Zeichen pro Token). Die Genauigkeit hängt von der Sprache ab. Für japanischen Text etwa fallen meist mehr Tokens an. Auch die Ausgabetokens sind geschätzt. Preise pro Mio. Tokens: Eingabe {inputPrice}, Ausgabe {outputPrice}.",
+          "Kostenschätzung **nur für deinen aktuellen Kontext**. **{provider}** (Modell **{model}**) bietet keine API zur Live-Zählung. Die **Eingabetokens werden anhand der Zeichenzahl geschätzt** (ca. 4 Zeichen pro Token) auf Basis deiner Einstellungen und des jüngsten Kanalverlaufs. Die Genauigkeit hängt von der Sprache ab. Für japanischen Text etwa fallen meist mehr Tokens an. Auch die Ausgabetokens sind geschätzt. Preise pro Mio. Tokens: Eingabe {inputPrice}, Ausgabe {outputPrice}.",
         current_input_title: "Gezählte Eingabetokens (aktueller Kontext)",
         current_input_estimated_title: "Geschätzte Eingabetokens (aktueller Kontext)",
         current_input_value: "**Eingabe:** {inputTokens} Tokens\n**Nur Eingabekosten:** ca. {inputCost} pro Auslösung",
@@ -23,9 +23,9 @@ export default {
         average_total_cost_value:
           "**Geschätzte Summe:** {totalTokens} Tokens\nCa. {costPerMessage} pro Auslösung (ca. {costPer100} pro 100 Auslösungen)",
         current_footer:
-          "Nur Anbieter mit Live-Zählung messen die Eingabetokens. Die Ausgabetokens sind geschätzt. Der „Persona-Durchschnitt“ berücksichtigt Antworten aus Beispieldialogen und die letzten Beiträge der Persona in diesem Kanal. Fehlt beides, verwende ich einen typischen Schätzwert.",
+          "Nur Anbieter mit Live-Zählung messen die Eingabetokens. Die Ausgabetokens sind geschätzt. Der „Persona-Durchschnitt“ berücksichtigt Antworten aus Beispieldialogen und die letzten Beiträge der Persona in diesem Kanal. Fehlt beides, wird ein typischer Schätzwert verwendet.",
         current_estimated_footer:
-          "Dieser Anbieter hat keine API zur Live-Zählung. Die Eingabetokens sind daher nur grob aus der Zeichenzahl geschätzt, besonders bei Japanisch oder viel JSON im Kontext. Auch die Ausgabetokens sind geschätzt. Der „Persona-Durchschnitt“ berücksichtigt Antworten aus Beispieldialogen und die letzten Beiträge der Persona in diesem Kanal. Fehlt beides, verwende ich einen typischen Schätzwert.",
+          "Dieser Anbieter hat keine API zur Live-Zählung. Die Eingabetokens sind daher nur grob aus der Zeichenzahl geschätzt, besonders bei Japanisch oder viel JSON im Kontext. Auch die Ausgabetokens sind geschätzt. Der „Persona-Durchschnitt“ berücksichtigt Antworten aus Beispieldialogen und die letzten Beiträge der Persona in diesem Kanal. Fehlt beides, wird ein typischer Schätzwert verwendet.",
         no_cost_provider_description: "Keine Kostenangaben für diesen Anbieter",
         unavailable_description:
           "Für den aktuellen Anbieter (**{provider}**) ist keine Live-Kostenschätzung verfügbar.",
@@ -45,7 +45,7 @@ export default {
         breakdown_value:
           "**Eingabetokens (Kontext für die KI):**\n- Absätze zur Persona mit Eigenschaften und Beispieldialogen\n- Servererinnerungen und persönliche Erinnerungen\n- Aktive Tools, falls vorhanden\n- Nutzerstatus und Erinnerungen an Termine\n- Jüngster Gesprächsverlauf mit Bildern, Videos, Stickern, Emojis und Einbettungen, soweit unterstützt\n- Server-Emojis (immer 10)\n\n**Ausgabetokens (KI-Antwort):**\n- Die Antwortlänge hängt von der Komplexität der Anfrage ab\n- Detailliertere Fragen führen zu längeren Antworten und höheren Kosten\n\n**Tipps zum Kostensparen:**\nIch helfe schon dabei, die Kosten durch Missbrauch und Spam auf deinem Server zu begrenzen. Zusätzlich kannst du Folgendes tun:\n- Weniger Absätze für Eigenschaften und Dialoge der Persona verwenden\n- Erinnerungen kurz halten\n- Kostenlose KI-Angebote nutzen (z. B. den Gratistarif von Google Gemini)\n- Automatische Auslöser auf wenige Kanäle beschränken",
         footer:
-          "Der Gratistarif von Google Gemini und einige OpenRouter-Modelle sind kostenlos! Mit einem NovelAI-Abo kannst du den Dienst unbegrenzt nutzen. Mehr erfährst du unter `/help` > Einrichtung > Schritt 1: API-Schlüssel besorgen.",
+          "Google Gemini im kostenlosen Tarif und einige OpenRouter-Modelle kannst du gratis nutzen. Mit einem NovelAI-Abo ist die Nutzung unbegrenzt. Mehr erfährst du unter `/help` > Einrichtung > Erste Schritte > API-Schlüssel besorgen.",
         live_estimate_failed_description: "Ich konnte für **{model}** keine aktuelle Kostenschätzung abrufen.",
       },
     },
@@ -60,23 +60,22 @@ export default {
         already_running_title: "Löschvorgang läuft bereits",
         already_running_description: "In diesem Kanal läuft bereits ein Löschvorgang. Bitte warte.",
         no_persona_found_title: "Kein Persona-Beitrag gefunden",
-        no_persona_found_description:
-          "Ich konnte im jüngsten Verlauf keinen zusammenhängenden Block von Persona-Nachrichten finden.",
-        deleting_title: "⏳ Lösche Beitrag",
-        deleting_description: "Ich lösche Nachrichten von **{persona_name}** (Anzahl: {count}) …",
+        no_persona_found_description: "Im jüngsten Verlauf gibt es keine zusammenhängenden Nachrichten einer Persona.",
+        deleting_title: "⏳ Beitrag wird gelöscht",
+        deleting_description: "Nachrichten von **{persona_name}** werden gelöscht (Anzahl: {count}) …",
         success_title: "✅ Beitrag gelöscht",
         success_description: "Gelöschte Nachrichten von **{persona_name}**: {count}.",
         success_regenerate_description:
-          "Gelöschte Nachrichten von **{persona_name}**: {count}. Ich löse die Persona erneut aus …",
+          "Gelöschte Nachrichten von **{persona_name}**: {count}. Neue Antwort wird angefordert …",
         partial_title: "Nur teilweise gelöscht",
         partial_description:
           "Gelöschte Nachrichten von **{persona_name}**: {deleted_count}/{total_count}. Einige Nachrichten ließen sich nicht löschen.",
         partial_no_manage_messages_description:
-          "Gelöschte Nachrichten von **{persona_name}**: {deleted_count}/{total_count}. Für die übrigen fehlt mir die Berechtigung **Nachrichten verwalten**.",
+          "Gelöschte Nachrichten von **{persona_name}**: {deleted_count}/{total_count}. Ich konnte nicht alle löschen, weil mir die Berechtigung **Nachrichten verwalten** fehlt.",
         bot_no_delete_title: "Nachrichten können nicht gelöscht werden",
         bot_no_delete_description:
           "Mir fehlt hier die Berechtigung **Nachrichten verwalten**. Auch per Webhook konnte ich keine Nachrichten löschen. Gib mir die Berechtigung **Nachrichten verwalten** oder stelle sicher, dass mein Webhook verfügbar ist.",
-        bot_failed_delete_description: "Beim Löschen der Nachrichten ist ein unerwarteter Fehler aufgetreten.",
+        bot_failed_delete_description: "Beim Löschen der Nachrichten bin ich auf einen unerwarteten Fehler gestoßen.",
         persona_description:
           "Persona, deren letzte Antwort gelöscht wird. Standard ist die zuletzt sprechende Persona.",
         persona_not_found_description: "Diese Persona gibt es auf diesem Server nicht. Wähle eine aus der Liste.",
@@ -100,14 +99,14 @@ export default {
         file_title: "Prompt-Momentaufnahme",
         file_description: "Hier ist die Prompt-Momentaufnahme für **{persona_name}** (Format: {format}).",
         file_scope_note:
-          "Diese Datei rekonstruiert den aktuellen Prompt. Der Anbieter kann ihn noch umformatieren oder kürzen, bevor das Modell ihn liest.",
+          "Ich habe den Prompt rekonstruiert. Der Anbieter kann ihn noch anders formatieren oder kürzen.",
         file_txt_headers_note:
-          "Die Anfrageeinstellungen oben in der TXT-Datei und die Überschriften `=== Title (/command) ===` und `== SubTitle ==` zeigen, welcher Befehl den jeweiligen Abschnitt steuert. Sie gehören **nicht** zum Prompt, den das Sprachmodell erhält. „Untagged“ bedeutet, dass eine eigene ST-Vorlage den Abschnitt umsortiert hat oder er aus ihr stammt.",
+          "Der Konfigurationsblock und die Überschriften `=== Section (/command) ===` sind Hinweise für dich und gehören nicht zum Prompt. Abschnitte mit **Untagged** stammen aus einer eigenen ST-Vorlage.",
         file_hint_try_json:
           "Wähle beim nächsten Aufruf ein JSON-Format für die Rohdaten. `JSON mit Tools` enthält auch die Tool-Definitionen.",
         file_hint_try_text: "Für eine besser lesbare Ansicht nutze den Befehl erneut mit `format: Text`.",
         file_privacy_warning:
-          "**Gib diese Datei an niemanden weiter.** Sie kann Serverprompts, Erinnerungen und Gespräche enthalten, auch Dinge, die du mir privat erzählt hast.",
+          "**Gib diese Datei nicht weiter.** Sie kann Serverprompts, Erinnerungen und Dinge enthalten, die du mir privat erzählt hast.",
         no_personas_title: "Keine Personas gefunden",
         no_personas_description: "Für diesen Server wurden keine Personas gefunden.",
         build_failed_title: "Momentaufnahme fehlgeschlagen",
@@ -144,8 +143,7 @@ export default {
       modal: {
         title: "Szenenbild",
         prompt_label: "Weitere Vorgaben (optional)",
-        prompt_description:
-          "Welche Korrekturen, Stimmungen oder Details soll ich bei der Szenenplanung berücksichtigen?",
+        prompt_description: "Was möchtest du an der Szene, der Stimmung oder den Details ändern?",
         prompt_placeholder: "z. B. den Regen betonen, weicher zeichnen, beide Figuren klar zeigen",
         setting_label: "Vorlage für den Bildausschnitt",
         setting_description: "Wähle für dieses einzelne Szenenbild eine Vorlage für Bildausschnitt und Stil",

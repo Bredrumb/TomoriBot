@@ -11,7 +11,7 @@ export default {
       import_unavailable:
         "Eine Auswahl für die Antwortprüfung ist hier nicht verfügbar. Entferne sie aus der Exportdatei oder registriere vor dem Import ein geeignetes lokales Modell oder Prüfprogramm.",
       title: "Antwortprüfung",
-      description: "Vor dem Senden lasse ich Antworten prüfen und überarbeite sie. Das kann Zeit und Geld kosten.",
+      description: "Meine Antworten werden vor dem Senden geprüft und überarbeitet. Das kann Zeit und Geld kosten.",
       off: "Ich antworte und verwende Tools ohne vorherige Prüfung.",
       on: "Ich lasse meine Antworten vor dem Senden prüfen.",
       review_items_title: "Prüfumfang",
@@ -70,15 +70,16 @@ export default {
       idle_nudges_description: "Wenn es in einem Kanal zu ruhig wird, fange ich von mir aus ein Gespräch an.",
       idle_nudges_off: "In ruhigen Kanälen fange ich keine Gespräche von mir aus an.",
       idle_nudges_on_no_channels:
-        "Noch fehlt ein Kanal. Bei automatischer Auswahl zählen Kanäle, in denen ihr mit mir redet.",
+        "Ich habe noch keinen Kanal für Impulse. Kanäle kommen hinzu, sobald ihr dort mit mir sprecht.",
       idle_nudges_on_no_model: "Noch kann kein verfügbares Modell Gesprächseinstiege planen. Daher bleibe ich still.",
-      idle_nudges_studio_hint: "Mit {command} wählst du meine Gesprächseinstiege aus oder schreibst eigene.",
+      idle_nudges_studio_hint:
+        "Mit {command} wählst du aus, welche Gesprächseinstiege ich nutze, oder schreibst eigene.",
       active_nudges_title: "Gesprächsbeteiligung",
       active_nudges_description:
         "Ich beteilige mich, wenn es um ein Thema geht, das eine Persona interessiert. Dafür nutze ich die Interessen unter „Impulse“ bei der jeweiligen Persona.",
       active_nudges_off: "Ich steige nicht von mir aus in laufende Gespräche ein.",
       active_nudges_on_no_channels:
-        "Noch fehlt ein Kanal. Bei automatischer Auswahl zählen Kanäle, in denen ihr mit mir redet.",
+        "Ich habe noch keinen Kanal zum Mitreden. Kanäle kommen hinzu, sobald ihr dort mit mir sprecht.",
       active_nudges_on_no_matcher:
         "Ich kann Gespräche noch nicht mit den Interessen abgleichen und bleibe deshalb still. Wähle unten ein Modell für den Interessenabgleich.",
       active_nudges_on_cold:
@@ -86,12 +87,12 @@ export default {
       active_nudge_frequency_option: "Häufigkeit: {level}",
       channels_title: "Kanäle",
       channels_description:
-        "Hier darf ich mich von mir aus melden. Das gilt für beide Arten von Impulsen. Wähle die Kanäle selbst aus oder leere die Liste für die automatische Auswahl.",
+        "In diesen Kanälen darf ich mich mit beiden Arten von Gesprächsimpulsen melden. Wähle die Kanäle selbst aus oder leere die Liste für die automatische Auswahl.",
       channels_placeholder: "Automatisch: Kanäle, in denen ihr in den letzten 14 Tagen mit mir gesprochen habt",
       model_title: "Modellauswahl",
       model_description: "Ändere die Modelle für Gesprächsimpulse.",
       planner_title: "Planungsmodell",
-      planner_description: "Dieses Modell plant, welches Thema ich in welchem Kanal anspreche.",
+      planner_description: "Dieses Modell wählt für jeden Gesprächseinstieg ein Thema und einen passenden Kanal aus.",
       model_placeholder: "Planungsmodell: aktueller Standard",
       model_same_as_chat: "Planungsmodell: aktueller Standard, {model}",
       model_placeholder_selected: "Planungsmodell: {model}",
@@ -156,7 +157,7 @@ export default {
       generate_no_model_detail:
         "Kein Modell kann Interessen erstellen. Wähle unter „Plugins > Gesprächsimpulse“ ein Planungsmodell.",
       generate_failed_detail:
-        "Mir sind diesmal keine neuen Interessen eingefallen. Versuch es erneut oder füge selbst eines hinzu.",
+        "Ich habe diesmal keine neuen Interessen gefunden. Versuch es erneut oder füge selbst eines hinzu.",
       interests_remove_modal_title: "Interessen entfernen",
       interests_remove_description: "Entferne das Häkchen bei einem Interesse, um es unwiderruflich zu löschen.",
       interest_modal_title: "Interesse",
@@ -276,7 +277,7 @@ export default {
       channels_logs_description: "Hier erscheinen Gedankengänge, Tool-Aktivitäten, Zuordnungen und Diagnosedaten.",
       channels_welcome_title: "Begrüßungen",
       channels_welcome_description:
-        "Hier begrüße ich neue Mitglieder mit der gewählten Persona und dem festgelegten Prompt.",
+        "Neue Mitglieder werden hier mit der gewählten Persona und dem festgelegten Prompt begrüßt.",
       channels_destination_label: "Ziel",
       channels_welcome_persona_value_label: "Persona",
       channels_welcome_prompt_value_label: "Prompt",
@@ -314,7 +315,7 @@ export default {
       channels_collection_hidden: "{shown} von {total} Kanälen sichtbar ({hidden} ausgeblendet).",
       channels_auto_trigger_title: "Kanäle für automatische Antworten",
       channels_auto_trigger_description:
-        "Hier antworte ich nach einer bestimmten Anzahl von Nachrichten auch ohne Erwähnung. Wo ihr mich direkt ansprechen könnt, bleibt davon unberührt.",
+        "Hier antworte ich nach einer bestimmten Anzahl von Nachrichten auch ohne Erwähnung. Das ändert nichts daran, wo ihr mich direkt ansprechen könnt.",
       channels_auto_trigger_enabled_title: "Aktivierte Kanäle",
       channels_auto_trigger_enabled_description: "Nachrichten in diesen Kanälen zählen für automatische Antworten.",
       channels_auto_trigger_none: "Keine Kanäle aktiviert.",
@@ -332,7 +333,8 @@ export default {
       channels_auto_trigger_modal_title: "Kanäle für automatische Antworten verwalten",
       channels_auto_trigger_group_label: "Zu aktivierende Kanäle",
       channels_auto_trigger_group_label_continued: "Zu aktivierende Kanäle (Fortsetzung)",
-      channels_auto_trigger_group_description: "Markiere die Kanäle, in denen ich automatisch antworten soll.",
+      channels_auto_trigger_group_description:
+        "Markiere die Kanäle, in denen automatische Antworten ausgelöst werden sollen.",
       channels_auto_trigger_configure_modal_title: "Automatische Antworten im Kanal einrichten",
       channels_auto_trigger_channel_label: "Kanal",
       channels_auto_trigger_channel_description: "Wähle den Kanal, den du einrichten möchtest.",
@@ -340,7 +342,7 @@ export default {
       channels_auto_trigger_enabled_toggle_description: "Schalte automatische Antworten für diesen Kanal ein oder aus.",
       channels_auto_trigger_persona_label: "Persona",
       channels_auto_trigger_persona_description: "Wähle die Persona, die in diesem Kanal antwortet.",
-      channels_auto_trigger_enabled_required_detail: "Lege fest, ob ich automatisch antworten soll.",
+      channels_auto_trigger_enabled_required_detail: "Lege fest, ob automatische Antworten aktiviert sind.",
       channels_auto_trigger_persona_invalid_detail: "Diese Persona ist nicht mehr verfügbar.",
       channels_auto_trigger_configured_heading: "Kanal für automatische Antworten aktualisiert",
       channels_auto_trigger_configured_detail:
@@ -348,9 +350,9 @@ export default {
       channels_auto_trigger_updated_heading: "Kanäle für automatische Antworten aktualisiert",
       channels_auto_trigger_updated_detail: "Die Kanaleinstellungen für automatische Antworten wurden aktualisiert.",
       channels_auto_trigger_threshold_modal_title: "Aktivitätsschwelle ändern",
-      channels_auto_trigger_threshold_label: "Wie oft soll ich antworten?",
+      channels_auto_trigger_threshold_label: "Wie oft antworten?",
       channels_auto_trigger_threshold_input_description:
-        "0 bedeutet jede Nachricht, 50 jede 50. Nachricht. Bei 50-60 wähle ich jedes Mal eine zufällige Zahl.",
+        "0 bedeutet jede Nachricht, 50 jede 50. Nachricht. Bei 50-60 entscheidet jedes Mal der Zufall.",
       channels_auto_trigger_threshold_placeholder: "0, 50 oder 50-60",
       channels_auto_trigger_threshold_invalid_detail:
         "Gib 0, eine Zahl von 1 bis {max} oder einen Bereich wie 50-60 ein.",
@@ -366,7 +368,7 @@ export default {
       channels_rules_private_manual: "{channel}: als privat markiert",
       channels_rules_roleplay_title: "Rollenspielkanäle",
       channels_rules_roleplay_description:
-        "Ich antworte ohne Emojis und Sticker. Mitglieder können auch /tool delete turn verwenden.",
+        "Antworten enthalten keine Emojis oder Sticker. Mitglieder können auch /tool delete turn verwenden.",
       channels_rules_roleplay_manage_button: "Rollenspielkanäle verwalten",
       channels_rules_blocklist_title: "Sperrliste für kanalübergreifende Tools",
       channels_rules_blocklist_description: "Kanalübergreifende Tools können auf diese Kanäle nicht zugreifen.",
@@ -416,7 +418,8 @@ export default {
       prompt_part_label: "{name} (Teil {index} von {total})",
       prompt_part_first_description:
         "Discord erlaubt 4.000 Zeichen pro Feld. Längere Prompts kannst du in Teil 2 fortsetzen.",
-      prompt_part_continued_description: "Fortsetzung von Teil {previous}. Bei Bedarf ausfüllen.",
+      prompt_part_continued_description:
+        "Fortsetzung von Teil {previous}. Leer lassen, wenn du keinen weiteren Teil brauchst.",
       prompt_part_name_channel: "Kanalprompt",
       prompt_part_name_system: "Systemprompt",
       prompt_part_name_persona: "Persona-Prompt",
@@ -463,7 +466,7 @@ export default {
       permissions_privacy_allowed_button: "Erlaubt",
       permissions_stm_sharing_allowed:
         "Personas können sich auch in anderen Kanälen an Gespräche aus privaten Kanälen erinnern.",
-      permissions_stm_sharing_blocked: "Das Kurzzeitgedächtnis bleibt auf den jeweiligen privaten Kanal beschränkt.",
+      permissions_stm_sharing_blocked: "Jeder private Kanal hat sein eigenes Kurzzeitgedächtnis.",
       permissions_privacy_direction: "Mit /memories kannst du das aktive Kurzzeitgedächtnis ansehen oder leeren.",
       plugins_available_tools_title: "Verfügbare Tools",
       plugins_available_tools_description: "Wähle, welche Tools und Funktionen ich auf diesem Server nutzen darf.",
@@ -478,7 +481,7 @@ export default {
       plugins_available_tools_group_label_continued: "Zu aktivierende Tools (Fortsetzung)",
       plugins_context_additions_title: "Zusätzlicher Kontext",
       plugins_context_additions_description:
-        "Wähle meinen Zusatzkontext für diesen Server. Das funktioniert auch bei deaktivierter Tool-Nutzung.",
+        "Wähle, welchen Zusatzkontext ich auf diesem Server nutzen darf. Das geht auch ohne aktive Tools.",
       plugins_context_additions_state_title: "Aktueller Zusatzkontext",
       plugins_context_additions_state_description: "Hier siehst du, welche Kontextergänzungen gerade aktiviert sind.",
       plugins_context_additions_manage_title: "Kontextergänzungen verwalten",
@@ -498,7 +501,7 @@ export default {
       behavior_trigger_title: "Reaktion auf Auslöser",
       behavior_trigger_description: "Lege fest, wann und wie Gespräche Antworten auslösen.",
       behavior_experimental_title: "Experimentelles Verhalten",
-      behavior_experimental_description: "Diese Einstellungen können mein Antwortverhalten stark verändern.",
+      behavior_experimental_description: "Diese Einstellungen können das Antwortverhalten stark verändern.",
       deliberate_tool_mode_title: "Gezielte Tool-Auswahl",
       deliberate_tool_mode_description: "Lege fest, ob Tools bei jeder Nachricht oder nur bei Bedarf angeboten werden.",
       deliberate_tool_mode_on: "Meine Tools werden nur angeboten, wenn sie zum Gespräch passen.",
@@ -602,7 +605,7 @@ export default {
         "Nach einer festgelegten Anzahl von Antworten kann ich die letzten Nachrichten zusammenfassen.",
       stm_enabled_on: "Ich aktualisiere das Kurzzeitgedächtnis automatisch.",
       stm_enabled_off:
-        "Ich fasse nichts automatisch zusammen. Manuelle Änderungen und Originalnachrichten sehe ich weiter.",
+        "Ich aktualisiere das Kurzzeitgedächtnis nicht automatisch. Manuelle Änderungen und die letzten Nachrichten sehe ich weiterhin.",
       stm_parameters_title: "Parameter für das Kurzzeitgedächtnis",
       stm_parameters_description:
         "Hier legst du fest, wie oft ich zusammenfasse und wie ich das Kurzzeitgedächtnis lese.",
@@ -619,13 +622,13 @@ export default {
       stm_render_mode_value: "Darstellungsmodus: {mode}",
       stm_crude_messages_value: "Originalnachrichten: {count}",
       stm_content_depth_value: "Einfügetiefe: {count}",
-      stm_parameters_auto_off_note: "Das Intervall gilt nur, wenn die automatische Zusammenfassung aktiv ist.",
+      stm_parameters_auto_off_note: "Ich nutze das Intervall nur, wenn die automatische Zusammenfassung aktiv ist.",
       stm_parameters_invalid_detail: "Gib für das Kurzzeitgedächtnis Werte innerhalb der zulässigen Bereiche ein.",
       edit_stm_parameters_button: "Kurzzeitgedächtnis einstellen",
       stm_categories_title: "Kategorien des Kurzzeitgedächtnisses",
       stm_categories_description: "Mit diesen Kategorien ordne ich meine Erinnerungen.",
       stm_categories_auto_off_note:
-        "Auch ohne automatische Zusammenfassung erscheinen diese Kategorien als Felder unter „Kurzzeitgedächtnis bearbeiten“.",
+        "Auch ohne automatische Zusammenfassung nutze ich diese Kategorien als Felder unter „Kurzzeitgedächtnis bearbeiten“.",
       edit_stm_categories_button: "Kategorien bearbeiten",
       stm_categories_disclosure_modal: "Achtung! Speichern leert das aktive Kurzzeitgedächtnis in {scope}.",
       stm_prompt_title: "Prompt für das Kurzzeitgedächtnis",
@@ -652,7 +655,7 @@ export default {
         "Inaktiv. Bei aktiver Tool-Nutzung kann {model} den Text nicht fortsetzen. Ich überspringe ihn.",
       set_prefill_button: "Antwortanfang festlegen",
       global_response_style_description:
-        "Lege fest, wie menschlich Antworten klingen und wie viel Chatverlauf ich lese.",
+        "Legt fest, wie menschlich Antworten klingen und wie viel Chatverlauf gelesen wird.",
       humanizer_label: "Humanizer",
       message_fetch_limit_label: "Abruflimit für Nachrichten",
       server_timezone_title: "Serverzeitzone",
@@ -675,8 +678,8 @@ export default {
       deliberate_trigger_mode_title:
         "[Gezielte Ansprache](https://docs.tomoribot.app/en/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)",
       deliberate_trigger_mode_description: "Lege fest, wann ich auch ohne direkte Ansprache antworte.",
-      deliberate_trigger_mode_on: "Ich reagiere nur auf @Erwähnungen, Antworten oder /respond.",
-      deliberate_trigger_mode_off: "Ich reagiere auch auf meinen Namen.",
+      deliberate_trigger_mode_on: "Nur eine @Erwähnung, eine Antwort oder /respond erreicht mich.",
+      deliberate_trigger_mode_off: "Du kannst mich auch mit meinem Namen ansprechen.",
       always_reply_title:
         "[Immer antworten](https://docs.tomoribot.app/en/features/chatting-personality/chatting-and-triggers/#how-to-trigger-her)",
       always_reply_description: "Lege fest, ob die Hauptpersona auch ohne Auslöser antwortet.",
@@ -738,7 +741,7 @@ export default {
       response_prefill_cleared_detail: "Ich beginne meine Antworten nicht mehr mit einem vorgegebenen Text.",
       response_prefill_unsupported_heading: "Antwortanfang nicht unterstützt",
       response_prefill_unsupported_detail:
-        "Nicht gespeichert. {model} kann den Text nicht fortsetzen. Wähle zuerst ein passendes Modell.",
+        "{model} kann den Text nicht fortsetzen. Ich habe ihn deshalb nicht gespeichert. Wechsle zuerst zu einem Modell, das vorgegebene Antwortanfänge unterstützt.",
       context_note_updated_heading: "Kontextnotiz aktualisiert",
       context_note_updated_detail: "Die globale Kontextnotiz wurde mit Tiefe {depth} gespeichert.",
       context_note_cleared_heading: "Kontextnotiz entfernt",
@@ -812,7 +815,7 @@ export default {
         "Wenn ich Bilder dieser Persona erstelle, nutze ich diese Referenz anstelle ihres Avatars.",
       character_reference_image_label: "Bild",
       character_reference_uploaded: "Hochgeladen und gespeichert",
-      character_reference_upload_description: "Lade einen Charakterbogen als Referenz für mich hoch.",
+      character_reference_upload_description: "Lade einen Charakterbogen hoch, den ich als Referenz nutzen kann.",
       appearance_title: "Aussehen",
       appearance_description: "Lege visuelle Details für die Bilderstellung fest.",
       upload_reference_button: "Referenz hochladen",
@@ -888,7 +891,7 @@ export default {
       sprite_invalid_image_heading: "Bild abgelehnt",
       sprite_invalid_image_detail: "Lade ein PNG-, JPG- oder GIF-Bild hoch.",
       sprite_image_too_large_detail: "Das Bild darf höchstens {max_size} MB groß sein.",
-      sprite_download_failed_detail: "Ich konnte das hochgeladene Bild nicht herunterladen. Versuch es erneut.",
+      sprite_download_failed_detail: "Das hochgeladene Bild konnte nicht heruntergeladen werden. Versuch es erneut.",
       sprite_conversion_failed_detail: "Das hochgeladene Bild ließ sich nicht in PNG umwandeln.",
       sprite_imported_heading: "Sprites importiert",
       sprite_imported_detail:
@@ -1044,7 +1047,7 @@ export default {
       naming_invalid_heading: "Ungültige Anrede",
       naming_invalid_detail: "Diese Angaben zur Anrede sind für die Persona ungültig.",
       trigger_add_success_heading: "Triggerwörter hinzugefügt",
-      trigger_add_success_detail: "Neu hinzugefügt: {words}. Insgesamt hat diese Persona jetzt {total} Triggerwörter.",
+      trigger_add_success_detail: "Hinzugefügt: {words}. Diese Persona hat jetzt {total} Triggerwörter.",
       trigger_add_exists_detail: "Diese Persona reagiert bereits auf {words}.",
       trigger_add_limit_heading: "Limit für Auslöser erreicht",
       trigger_add_limit_detail: "Diese Persona hat {current} von {max} Triggerwörtern.",
@@ -1191,7 +1194,7 @@ export default {
       model_updated_heading: "Modell aktualisiert",
       model_updated_detail: "{model} von {provider} ist jetzt der Serverstandard.",
       model_updated_reembedded_detail:
-        "{model} von {provider} ist Serverstandard. Die Dokument-Embeddings wurden neu erstellt.",
+        "{model} von {provider} ist jetzt das Standardmodell für diesen Server. Die Embeddings der gespeicherten Dokumente wurden neu erstellt.",
       model_already_selected_detail: "Dieses Modell ist bereits der Serverstandard.",
       model_cleared_heading: "Modellauswahl aufgehoben",
       model_cleared_detail: "Für diese Funktion ist kein Serverstandard mehr festgelegt.",
@@ -1306,7 +1309,7 @@ export default {
       logit_upload_invalid_detail: "Die Datei ist keine gültige Logit-Bias-Liste.",
       fallbacks_title: "Ersatzmodelle & Zufallsauswahl",
       fallbacks_description: "Lege Ersatzmodelle und Zufallsauswahl für die Texterstellung fest.",
-      fallback_order_description: "Ich probiere die Ersatzmodelle von oben nach unten durch.",
+      fallback_order_description: "Die Ersatzmodelle werden von oben nach unten ausprobiert.",
       fallback_provider_placeholder: "Anbieter wählen, um Ersatzmodelle hinzuzufügen oder zu ändern …",
       fallback_provider_page_placeholder: "Seite mit Modellen von {provider} auswählen …",
       fallback_modal_title: "Ersatzmodelle bearbeiten",
@@ -1321,7 +1324,7 @@ export default {
       fallback_conflict_detail: "{model} ist bereits das Hauptmodell und kann daher kein Ersatzmodell sein.",
       randomizer_title: "Zufällige Modellauswahl",
       randomizer_description:
-        "Ist diese Option aktiv, wähle ich für jede Antwort zufällig aus Haupt- und Ersatzmodellen. Bei Fehlern probiere ich weitere Modelle aus dieser Auswahl.",
+        "Ist diese Option aktiv, wird für jede Antwort zufällig ein Modell aus Haupt- und Ersatzmodellen gewählt. Bei Fehlern werden weitere Modelle aus dieser Auswahl ausprobiert.",
       randomizer_state_on: "Ich wähle zufällig eines der Modelle aus.",
       randomizer_state_off: "Ich versuche es zuerst mit dem Hauptmodell.",
       randomizer_requires_fallback: "Zum Aktivieren brauchst du mindestens ein Ersatzmodell.",
@@ -1410,7 +1413,7 @@ export default {
         cleared_title: "Stimme der Persona entfernt",
         cleared_description: "Die Stimme von **{persona}** wurde entfernt.",
         sample_added_description:
-          "**{persona}** verwendet die neue Stimmprobe **{name}** jetzt für Sprachnachrichten. Referenztext: {ref_text_hint}",
+          "**{persona}** verwendet die neue Stimmprobe **{name}** jetzt für Sprachnachrichten.\n\nReferenztext: {ref_text_hint}",
         sample_added_unassigned_description:
           "Die Stimmprobe **{name}** wurde zur Bibliothek hinzugefügt, konnte aber dieser Persona nicht zugewiesen werden.",
       },
@@ -1565,7 +1568,7 @@ export default {
       image_style_invalid:
         "Fülle alle drei Felder aus. Name und Zweck müssen jeweils einzeilig sein. Gib keine API-Schlüssel ein.",
       image_style_name_description:
-        "Nenne diesen Namen im Chat, damit ich den Stil verwende. Leerzeichen und Groß- oder Kleinschreibung sind erlaubt.",
+        "Nenne mir diesen Namen im Chat, um den Stil zu nutzen. Leerzeichen und Großbuchstaben sind erlaubt.",
       image_style_name_label: "Name der Stilvorlage",
       image_style_name_placeholder: "Regnerischer Nachmittag",
       image_style_placeholder: "Stilvorlage auswählen …",
@@ -1616,7 +1619,7 @@ export default {
       trigger_access_persona_roles: "Nur Mitglieder mit einer dieser Rollen können {persona} auslösen.",
       trigger_access_personas: "Beschränkte Personas: {count}",
       trigger_access_roles: "Freigegebene Rollen: {count}",
-      trigger_access_unavailable: "Die Zugriffsbeschränkungen konnten nicht geladen werden.",
+      trigger_access_unavailable: "Ich konnte die Zugriffsbeschränkungen nicht laden.",
       trigger_list_more: "Und {count} weitere",
       triggers_navigation:
         "Öffne {behavior} > {access}, um diese Einschränkungen zu ändern, oder {behavior} > {trigger}, um festzulegen, wann ich antworte.",
@@ -1639,7 +1642,7 @@ export default {
         too_many_description:
           "Es sind {count} Hinweisarten eingerichtet. Das Formular erlaubt höchstens {max_entries} Einträge in {max_groups} Gruppen.",
         notice_web_search_label: "Websuche",
-        notice_web_search_description: "Hinweise zur laufenden Websuche anzeigen.",
+        notice_web_search_description: "Anzeigen, wonach ich im Web suche.",
         notice_image_search_label: "Bildersuche",
         notice_image_search_description: "Fortschritt der Bildersuche anzeigen.",
         notice_video_search_label: "Videosuche",
@@ -1647,7 +1650,7 @@ export default {
         notice_news_search_label: "Nachrichtensuche",
         notice_news_search_description: "Fortschritt der Nachrichtensuche anzeigen.",
         notice_web_fetch_label: "Webseiten abrufen",
-        notice_web_fetch_description: "Hinweise beim Abrufen und Lesen von Webseiten anzeigen.",
+        notice_web_fetch_description: "Anzeigen, welche Webseite ich lese.",
         notice_document_reading_label: "Dokumente lesen",
         notice_document_reading_description: "Hinweise beim Lesen von Dokumenten anzeigen.",
         notice_image_generation_label: "Bilderstellung",
@@ -1682,7 +1685,7 @@ export default {
         notice_user_info_update_description: "Anzeigen, wenn sich das gespeicherte Profil eines Nutzers ändert.",
         notice_danbooru_tags_label: "Danbooru-Tag-Suche",
         notice_danbooru_tags_description:
-          "Einen Hinweis bei einer Tagsuche auf Danbooru anzeigen. Mit „Ausführlich“ werden auch die Tags angezeigt.",
+          "Anzeigen, wenn ich auf Danbooru nach Tags suche. „Ausführlich“ zeigt auch die Tags an.",
         notice_user_block_label: "Nutzersperren durch Personas",
         notice_user_block_description: "Anzeigen, wenn eine Persona einen Nutzer stummschaltet, sperrt oder entsperrt.",
       },
@@ -1696,16 +1699,17 @@ export default {
       group_other_label: "Sonstiges",
       group_other_description: "Diese Optionen funktionieren auch ohne Live-Streaming.",
       toggle_streaming_label: "Live-Streaming",
-      toggle_streaming_description: "Ich sende schon beim Schreiben jede Zeile als eigene Nachricht.",
+      toggle_streaming_description:
+        "Ich sende jede Zeile schon beim Schreiben einzeln statt der ganzen Antwort auf einmal.",
       toggle_pacing_label: "Nachrichten mit Tipp-Pausen",
-      toggle_pacing_description: "Vor jeder weiteren Nachricht warte ich wie beim Tippen, manchmal etwas länger.",
+      toggle_pacing_description: "Wartet vor jeder weiteren Nachricht wie beim Tippen, manchmal etwas länger.",
       toggle_sentence_split_label: "Sätze aufteilen",
-      toggle_sentence_split_description: "Ich sende jeden Satz einzeln und lasse den Schlusspunkt weg.",
+      toggle_sentence_split_description: "Sendet jeden Satz einzeln und lässt den Schlusspunkt weg.",
       toggle_lowercase_label: "Kleinschreibung erzwingen",
-      toggle_lowercase_description: "Ich schreibe alles klein, außer Akronymen.",
+      toggle_lowercase_description: "Schreibt alles außer Akronymen klein.",
       toggle_punctuation_split_label: "An Satzzeichen aufteilen",
       toggle_punctuation_split_description:
-        "Ich lasse Semikolons und manche Kommas weg. An manchen Kommas, ! oder ? trenne ich Nachrichten.",
+        "Lässt Semikolons und manche Kommas weg und trennt Nachrichten an manchen Kommas, ! oder ?.",
       all_off_label: "Alles aus",
       dependency_invalid_description: "Für **{toggle}** musst du auch **{requires}** einschalten.",
       already_set_title: "Humanizer bereits eingestellt",
@@ -1737,7 +1741,7 @@ export default {
       limit_description: "Weitere Auslöser nach dem ersten (0-10, 0 = nur der erste Auslöser, Standard: 3).",
     },
     sendlimit: {
-      description: "Begrenze die Anzahl meiner Nachrichten pro Antwort (Standard: 0 = unbegrenzt).",
+      description: "Begrenze, wie viele Nachrichten ich pro Antwort sende (Standard: 0 = unbegrenzt).",
     },
     "message-fetch-limit": {
       limit_description: "Anzahl der letzten Nachrichten für den Kontext (20-100, Standard: 80).",
@@ -1778,7 +1782,7 @@ export default {
       set: {
         modal_title: "Kontextnotiz festlegen",
         text_label: "Kontextnotiz",
-        text_placeholder: "Kurzer Prompt im Chatverlauf, damit ich beim Thema bleibe. Leer lassen zum Entfernen.",
+        text_placeholder: "Kurzer Prompt im Chatverlauf, damit der Bot beim Thema bleibt. Leer lassen zum Entfernen.",
         depth_label: "Tiefe (0 = nah an der Antwort, max. 100)",
         depth_placeholder: "0 = direkt vor der neuesten Nachricht",
         success_set_title: "Kontextnotiz aktualisiert",

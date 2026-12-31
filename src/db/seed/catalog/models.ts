@@ -571,7 +571,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview tuned for agentic workflows that use custom tools and bash",
-        i18n: { de: "Schlanke Version über Vertex AI, auf Tempo und Effizienz optimiert" },
+        i18n: { de: "Gemini 3.1 Pro Preview für KI-Agenten, die eigene Tools und Bash verwenden" },
       },
       {
         provider: "google",
@@ -671,7 +671,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 3,
         outputPricePerMillion: 15,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis",
-        i18n: { de: "Gemini 4 Neon für Programmieren mit KI-Agenten, Tools und Analysen" },
+        i18n: {
+          de: "Gemini 4 Neon, Reasoning-Modell für Programmieraufgaben mit KI-Agenten, Tool-Nutzung und Analysen",
+        },
       },
     ],
   },
@@ -1070,7 +1072,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview via Vertex AI tuned for agentic workflows that use custom tools and bash",
-        i18n: { de: "Gemini 2.0 Flash über Vertex AI Express" },
+        i18n: { de: "Gemini 3.1 Pro Preview über Vertex AI für KI-Agenten, die eigene Tools und Bash verwenden" },
       },
       {
         provider: "vertex",
@@ -1150,7 +1152,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 3,
         outputPricePerMillion: 15,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis via Vertex AI",
-        i18n: { de: "Gemini 4 Neon über Vertex AI für Programmieren mit KI-Agenten, Tools und Analysen" },
+        i18n: {
+          de: "Gemini 4 Neon, Reasoning-Modell über Vertex AI für Programmieraufgaben mit KI-Agenten, Tool-Nutzung und Analysen",
+        },
       },
     ],
   },
@@ -1549,7 +1553,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         seesImages: true,
         supportsStructoutput: true,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis via Vertex AI Express",
-        i18n: { de: "Neuestes Rollenspielmodell von NovelAI mit mehr Kreativität und stimmigeren Charakteren" },
+        i18n: {
+          de: "Gemini 4 Neon, Reasoning-Modell über Vertex AI Express für Programmieraufgaben mit KI-Agenten, Tool-Nutzung und Analysen",
+        },
       },
     ],
   },
@@ -1876,7 +1882,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isUncensored: true,
         supportsStructoutput: true,
         desc: "Uncensored reasoning model great at roleplaying; does not use tools",
-        i18n: { de: "Leistungsstarkes Chimera DeepSeek, besonders gut für Rollenspiel geeignet" },
+        i18n: { de: "Unzensiertes Reasoning-Modell, besonders gut für Rollenspiele geeignet. Verwendet keine Tools" },
       },
       {
         provider: "openrouter",
@@ -2736,7 +2742,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Z.ai GLM Flash family",
         i18n: {
-          de: "Schnelles, günstiges Standardmodell DeepSeek Flash mit Bildanalyse, Tools und strukturierter Ausgabe",
+          de: "Verweist immer auf das neueste Modell der GLM-Flash-Reihe von Z.ai",
         },
       },
       {
@@ -2854,7 +2860,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and cost-efficient default DeepSeek Flash model with image vision, tool support, and structured output",
         i18n: {
-          de: "Schnelles und kostengünstiges DeepSeek Flash mit Bildverständnis, Tools und strukturierter Ausgabe",
+          de: "Schnelles, günstiges Standardmodell DeepSeek Flash mit Bildverständnis, Tools und strukturierter Ausgabe",
           ja: "画像認識、ツール利用、構造化出力に対応した、高速でコスト効率の良いデフォルトのDeepSeek Flashモデル",
           "pt-BR": "Modelo padrão DeepSeek Flash rápido e econômico com visão e ferramentas",
           "es-419":
@@ -3415,7 +3421,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0,
         outputPricePerMillion: 0,
         desc: "Moonshot AI Kimi K3 via NVIDIA NIM for multimodal reasoning, image understanding, and tool use",
-        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
+        i18n: {
+          de: "Kimi K3 von Moonshot AI über NVIDIA NIM für multimodales Reasoning, Bildanalyse und Tool-Nutzung",
+        },
       },
     ],
   },
@@ -3649,7 +3657,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship GLM 5.3 model for complex coding, reasoning, and long-horizon agent tasks",
-        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
+        i18n: {
+          de: "GLM 5.3, Spitzenmodell für komplexe Programmieraufgaben, logisches Denken und längere Aufgaben mit KI-Agenten",
+        },
       },
       {
         provider: "zaicoding",
@@ -3666,7 +3676,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship reasoning model for long coding tasks with image and video input",
-        i18n: { de: "Spitzenmodell für komplexe Programmieraufgaben mit Bild- und Videoeingabe" },
+        i18n: { de: "Reasoning-Spitzenmodell für längere Programmieraufgaben mit Bild- und Videoeingabe" },
       },
     ],
   },
@@ -3902,7 +3912,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.37,
         outputPricePerMillion: 1.25,
         desc: "GLM 5.3 FlashX model for multimodal reasoning, coding, and tool use",
-        i18n: { de: "Schnelles, günstiges Claude-Modell für alltägliche Aufgaben" },
+        i18n: { de: "GLM 5.3 FlashX für multimodales Reasoning, Programmierung und Tool-Nutzung" },
       },
 
       {
@@ -3917,7 +3927,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship GLM 5.3 model for complex coding, reasoning, and long-horizon agent tasks",
-        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
+        i18n: {
+          de: "GLM 5.3, Spitzenmodell für komplexe Programmieraufgaben, logisches Denken und längere Aufgaben mit KI-Agenten",
+        },
       },
       {
         provider: "zai",
@@ -3934,7 +3946,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship reasoning model for long coding tasks with image and video input",
-        i18n: { de: "Spitzenmodell für komplexe Programmieraufgaben mit Bild- und Videoeingabe" },
+        i18n: { de: "Reasoning-Spitzenmodell für längere Programmieraufgaben mit Bild- und Videoeingabe" },
       },
     ],
   },
@@ -4118,7 +4130,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Claude model for long-running agentic coding, complex systems work, and knowledge tasks",
-        i18n: { de: "Selbst gehosteter, OpenAI-kompatibler Endpunkt (Ollama, KoboldCPP, vLLM, LocalAI)" },
+        i18n: {
+          de: "Claude für längere Programmieraufgaben mit KI-Agenten, Arbeiten an komplexen Systemen und Wissensaufgaben",
+        },
       },
       {
         provider: "anthropic",
@@ -4213,7 +4227,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Claude model for long-running coding tasks, complex visualizations, and dense charts",
-        i18n: { de: "Claude für längere Programmieraufgaben, komplexe Visualisierungen und dichte Diagramme" },
+        i18n: {
+          de: "Claude für längere Programmieraufgaben, komplexe Visualisierungen und Diagramme mit vielen Daten",
+        },
       },
     ],
   },
@@ -5289,7 +5305,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         outputPricePerMillion: 0,
         desc: "Low-latency checks over long documents, with Korean-language support.",
         i18n: {
-          de: "Günstiges 4B-Decision-Modell für Klassifizierung, Routing und Moderation von Texten und Bildern.",
+          de: "Prüft lange Dokumente mit geringer Verzögerung. Unterstützt auch Koreanisch.",
         },
       },
       {
@@ -5368,7 +5384,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.042,
         outputPricePerMillion: 0,
         desc: "Higher-accuracy Jev Decision model for structured text/image classification, routing, and tool-call checks",
-        i18n: { de: "Klassifiziert Texte, Bilder und Dokumente in langen Kontexten und gibt Wahrscheinlichkeiten an" },
+        i18n: {
+          de: "Präziseres Jev-Entscheidungsmodell für strukturierte Text- und Bildklassifikation, Routing und die Prüfung von Tool-Aufrufen",
+        },
       },
       {
         provider: "openrouter",
@@ -5444,7 +5462,7 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "design",
         desc: "Voice Design with Qwen-Audio-3.1-TTS Next. Best in English and Chinese.",
         i18n: {
-          de: "Stimmendesign mit Qwen-Audio-3.1-TTS Next. Am besten auf Englisch und Chinesisch.",
+          de: "Stimmen gestalten mit Qwen-Audio-3.1-TTS Next. Am besten auf Englisch und Chinesisch.",
           ja: "Qwen-Audio-3.1-TTS Next による音声デザイン。英語と中国語が最適。",
         },
       },
@@ -5459,7 +5477,7 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "clone",
         isDefault: true,
         desc: "Voice cloning with Fish S3 Pro.",
-        i18n: { de: "Klonen von Stimmen mit Fish S3 Pro.", ja: "Fish S3 Pro による音声クローン。" },
+        i18n: { de: "Stimmen klonen mit Fish S3 Pro.", ja: "Fish S3 Pro による音声クローン。" },
       },
       {
         provider: "openrouter",
@@ -5467,7 +5485,7 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "clone",
         desc: "Free Fish S3 Pro voice cloning when available.",
         i18n: {
-          de: "Kostenloses Klonen von Stimmen mit Fish S3 Pro, sofern verfügbar.",
+          de: "Stimmen kostenlos mit Fish S3 Pro klonen, sofern verfügbar.",
           ja: "利用可能な場合に使える無料版 Fish S3 Pro の音声クローン。",
         },
       },

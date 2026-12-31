@@ -12,9 +12,10 @@ export default {
       persona_description: "Für welche Persona möchtest du die Statistik sehen?",
       timeframe_description: "Welchen Zeitraum soll die Statistik abdecken?",
       no_personas_title: "Keine Personas vorhanden",
-      no_personas_description: "Auf diesem Server gibt es noch keine Personas, für die ich Statistiken anzeigen kann.",
+      no_personas_description:
+        "Auf diesem Server gibt es noch keine Personas, für die Statistiken angezeigt werden können.",
       not_found_title: "Persona nicht gefunden",
-      not_found_description: "Ich konnte die ausgewählte Persona auf diesem Server nicht finden.",
+      not_found_description: "Die ausgewählte Persona konnte auf diesem Server nicht gefunden werden.",
     },
     server: {
       description: "Sieh dir die Nutzungsstatistik des gesamten Servers an.",
@@ -23,7 +24,7 @@ export default {
 
     empty: "(Keine)",
     footer:
-      "Wenn der Anbieter den Tokenverbrauch meldet, zeige ich seine Angaben an. Die Kosten schätze ich anhand der Listenpreise.",
+      "Wenn der Anbieter den Tokenverbrauch meldet, werden seine Angaben angezeigt. Die Kosten werden anhand der Listenpreise geschätzt.",
     unknown_persona: "Unbekannte Persona #{id}",
     days: "Tage in Folge: {count}",
     local_suffix: "Ortszeit",
@@ -155,7 +156,7 @@ export default {
         timeframe_description: "Welchen Zeitraum soll die Statistik abdecken?",
         no_personas_title: "Keine Personas vorhanden",
         no_personas_description:
-          "Auf diesem Server gibt es noch keine Personas, für die ich eine Statistikkarte erstellen kann.",
+          "Auf diesem Server gibt es noch keine Personas, für die eine Statistikkarte erstellt werden kann.",
       },
       server: {
         description: "Erstelle eine Karte mit der Rangliste dieses Servers.",

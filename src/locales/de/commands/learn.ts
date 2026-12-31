@@ -33,15 +33,15 @@ export default {
       no_permission_description: "Um den Kanalverlauf auszuwerten, brauchst du die Berechtigung **Server verwalten**.",
       model_incompatible_title: "Modell nicht geeignet",
       model_incompatible_description:
-        "Das aktuelle Modell unterstützt keine strukturierten Ausgaben. Die brauche ich für die Auswertung des Chatverlaufs. Wähle unter `/config` > Modelle > Modelle wechseln ein geeignetes Modell.",
+        "Für die Auswertung des Chatverlaufs sind strukturierte Ausgaben erforderlich. Das aktuelle Modell unterstützt sie nicht. Wähle unter `/config` > Modelle > Modelle wechseln ein geeignetes Modell.",
       no_embedding_model_title: "Kein Embedding-Modell eingerichtet",
       no_embedding_model_description: "Wähle unter `/config` > Modelle > Modelle wechseln ein Embedding-Modell aus.",
       invalid_start_id_title: "Ungültige ID der ersten Nachricht",
       invalid_start_id_description:
-        "Ich finde in diesem Kanal keine Nachricht mit der ID `{start_message_id}`. Prüfe, ob die ID stimmt und aus diesem Kanal stammt (Rechtsklick auf die Nachricht → Nachrichten-ID kopieren).",
+        "In diesem Kanal wurde keine Nachricht mit der ID `{start_message_id}` gefunden. Prüfe, ob die ID stimmt und aus diesem Kanal stammt (Rechtsklick auf die Nachricht → Nachrichten-ID kopieren).",
       invalid_end_id_title: "Ungültige ID der letzten Nachricht",
       invalid_end_id_description:
-        "Ich finde in diesem Kanal keine Nachricht mit der ID `{end_message_id}`. Prüfe, ob die ID stimmt und aus diesem Kanal stammt (Rechtsklick auf die Nachricht → Nachrichten-ID kopieren).",
+        "In diesem Kanal wurde keine Nachricht mit der ID `{end_message_id}` gefunden. Prüfe, ob die ID stimmt und aus diesem Kanal stammt (Rechtsklick auf die Nachricht → Nachrichten-ID kopieren).",
       end_not_after_start_title: "Die letzte Nachricht muss später sein",
       end_not_after_start_description:
         "Die Nachricht mit der ID `end_message_id` muss nach der Nachricht mit der ID `start_message_id` gesendet worden sein. Prüfe beide IDs und versuche es erneut.",
@@ -59,7 +59,7 @@ export default {
         "Die KI konnte in diesem Abschnitt keine relevanten Fakten finden. Vielleicht war das Gespräch zu kurz oder bestand nur aus belanglosen Nachrichten.",
       extraction_failed_title: "Auswertung fehlgeschlagen",
       extraction_failed_description:
-        "Das Modell konnte keine strukturierten Daten ausgeben. Deshalb konnte ich keine Fakten gewinnen ({failed_windows} von {total_windows} Abschnitten fehlgeschlagen). Meist unterstützt das Modell keine Ausgabe nach JSON-Schema. Probiere ein anderes Modell. Meldung des Anbieters:",
+        "Das Modell konnte keine strukturierten Daten ausgeben, daher konnten keine Fakten gewonnen werden ({failed_windows} von {total_windows} Abschnitten fehlgeschlagen). Meist unterstützt das Modell keine Ausgabe nach JSON-Schema. Probiere ein anderes Modell. Meldung des Anbieters:",
       duplicate_title: "Dokumentname bereits vergeben",
       duplicate_description:
         "In diesem Bereich gibt es bereits ein Dokument namens `{name}`. Wähle einen anderen Namen.",
@@ -68,18 +68,18 @@ export default {
         "In diesem Bereich ({scope}) gibt es bereits {current_count} von maximal {max_allowed} Dokumenten. Entferne mit `/memories` einige davon, bevor du weitere hinzufügst.",
       server_chunk_limit_title: "Limit für Textabschnitte erreicht",
       server_chunk_limit_description:
-        "Limit für {scope}: {max_chunks} Textabschnitte. Entferne zuerst einige Dokumente.",
-      progress_fetching: "Ich rufe die Nachrichten im Kanal ab …",
-      progress_extracting: "Ich werte {message_count} Nachrichten aus (Abschnitt {current}/{total}) …",
+        "Damit wären es zu viele Textabschnitte für {scope}. Das Limit liegt bei {max_chunks}. Entferne zuerst einige Dokumente.",
+      progress_fetching: "Kanalnachrichten werden abgerufen …",
+      progress_extracting: "{message_count} Nachrichten werden ausgewertet (Abschnitt {current}/{total}) …",
       success_title: "Chatverlauf ausgewertet",
       success_description:
-        "Aus **{message_count}** Nachrichten habe ich **{fact_count}** Fakten gewonnen und unter **{name}** gespeichert ({chunk_count} Textabschnitte). Geltungsbereich: {scope}.",
+        "Aus **{message_count}** Nachrichten wurden **{fact_count}** Fakten gewonnen und unter **{name}** gespeichert ({chunk_count} Textabschnitte). Geltungsbereich: {scope}.",
       success_automatic_description:
-        "Aus **{message_count}** Nachrichten habe ich **{fact_count}** Fakten gewonnen.\n\n  {persona_list}",
+        "Aus **{message_count}** Nachrichten wurden **{fact_count}** Fakten gewonnen.\n\n  {persona_list}",
       success_automatic_persona_line:
         "**{persona_name}**: als **{doc_name}** gespeichert ({chunk_count} Textabschnitte)",
       success_automatic_global_fallback:
-        "Keine Persona erkannt. Ich habe das Wissen als **{name}** für den ganzen Server gespeichert.",
+        "Keine Persona erkannt. Das Wissen wurde unter **{name}** für den ganzen Server gespeichert.",
       scope_label_persona: "Persona „{persona_name}“",
       scope_label_global: "gesamter Server",
       success_footer:

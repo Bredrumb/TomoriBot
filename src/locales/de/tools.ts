@@ -49,7 +49,7 @@ export default {
       incompatible: "Prüfe {parameter} für das ausgewählte Modell. Korrigiere die Anfrage und versuche es erneut.",
       invalid: "Prüfe die Bildparameter und versuche es erneut. {details}",
       invalid_reference:
-        "Das angeforderte Bild konnte nicht verwendet werden. Prüfe Name, Quelle, Medien-ID und Bildnummer.",
+        "Ich konnte das Bild nicht verwenden. Prüfe den Namen, die Quelle, die Medien-ID und die Bildnummer.",
       missing_media: "Wähle für `edit.media_id` eine Medien-ID aus diesem Gespräch.",
       missing_requester: "Ich konnte nicht feststellen, wer das Bild angefordert hat.",
       nai_identity_blend:
@@ -59,11 +59,10 @@ export default {
       references_too_large:
         "Die ausgewählten Bilder überschreiten das Größenlimit. Versuche es mit weniger oder kleineren Referenzen.",
       select_model: "Wähle eines dieser verfügbaren Bildmodelle aus: {models}",
-      style_read_failed: "Die gespeicherten Bildstile konnten nicht geladen werden. Versuche es erneut.",
+      style_read_failed: "Ich konnte die gespeicherten Bildstile nicht laden. Versuch es erneut.",
       style_unavailable:
         "Diese Stilvorlage ist nicht verfügbar. Wähle eine gespeicherte Stilvorlage oder lasse `style_snippet` weg.",
-      unavailable:
-        "Es konnte kein verfügbares Bildmodell geladen werden. Prüfe die verfügbaren Bildmodelle unter **Modelle**.",
+      unavailable: "Ich konnte kein Bildmodell laden. Prüfe unter **Modelle**, welche Bildmodelle verfügbar sind.",
     },
     generate_video: {
       disabled: "Die Videoerstellung ist auf diesem Server deaktiviert.",
@@ -95,7 +94,7 @@ export default {
         "Wähle ein Modell mit aktivierter Funktion Precise Reference. Für Outfit-Referenzen ist NovelAI V5 erforderlich.",
     },
     search: {
-      category_search_title: "🔍 Suche in „{category}“ nach `{query}` …",
+      category_search_title: "🔍 In „{category}“ wird nach `{query}` gesucht …",
       category_labels: {
         text: "Web",
         image: "Bilder",
@@ -109,10 +108,10 @@ export default {
       disclaimer_description:
         "KI-Antworten und Suchergebnisse können fehlerhaft oder unvollständig sein. **Prüfe wichtige Angaben bitte nach.**",
       category_unavailable_description:
-        "Die Suche in `{category}` ist gerade nicht verfügbar. Versuch es später erneut oder bitte mich um eine Textsuche.",
+        "Die Suche in `{category}` ist gerade nicht verfügbar. Versuch es später erneut oder nutze stattdessen eine Textsuche.",
     },
     mcp: {
-      tool_invoke_title: "🔧 Nutze `{function}` von **{server}** …",
+      tool_invoke_title: "🔧 `{function}` von **{server}** wird ausgeführt …",
       tool_invoke_description: "Parameter:",
       tool_invoke_no_params: "Keine Parameter.",
       execution_failed:
@@ -154,7 +153,7 @@ export default {
       category_copyright: "Serie",
       category_artist: "Künstler",
       category_meta: "Meta",
-      post_title: "🖼️  Lese Danbooru-Beitrag Nr. {id}",
+      post_title: "🖼️  Danbooru-Beitrag Nr. {id} wird gelesen",
       post_description: "{url}",
       gallery_footer: "Danbooru: {query}",
       gallery_resolved_tag: "`{typed}` → `{tag}`",
@@ -198,12 +197,12 @@ export default {
       field_timezone_offset: "Zeitzone",
     },
     video: {
-      youtube_processing_title: "👁️  Sehe mir das YouTube-Video an …",
+      youtube_processing_title: "👁️  YouTube-Video wird analysiert …",
       youtube_processing_description: "Ich sehe mir gerade dieses YouTube-Video an: {video_url}",
       youtube_processing_footer: "Je nach Videolänge kann das einen Moment dauern",
-      generating_title: "🎬 Erstelle Video …",
-      generating_description: "Ich erstelle ein Video mit dem aktuellen Prompt",
-      generating_with_references_description: "Ich erstelle ein Video mit dem aktuellen Prompt und dem Referenzbild",
+      generating_title: "🎬 Video wird erstellt …",
+      generating_description: "Video wird aus dem aktuellen Prompt erstellt",
+      generating_with_references_description: "Video wird aus dem aktuellen Prompt und dem Referenzbild erstellt",
       notice_model_line: "**Modell:** {model}",
       notice_prompt_line: "**Prompt:** {prompt}",
       notice_reference_line: "Referenz: {message_url}",
@@ -212,18 +211,18 @@ export default {
       generated_after_seconds_line: "In {seconds} Sekunden erstellt",
     },
     document: {
-      reading_title: "📄 Lese Datei …",
-      reading_description: "Ich lese den Text in `{filename}`",
+      reading_title: "📄 Datei wird gelesen …",
+      reading_description: "Text in `{filename}` wird gelesen",
       truncated_title: "Datei gekürzt",
       truncated_description:
         "`{filename}` war zu lang und wurde von {original} auf {limit} Zeichen gekürzt. Die Antwort könnte unvollständig sein. Teile die Datei am besten in kleinere Abschnitte und sende sie nacheinander.",
     },
     image: {
-      generating_title: "🖼️  Erstelle Bild …",
-      generating_description: "Ich erstelle ein Bild mit dem aktuellen Prompt",
-      generating_with_references_description: "Ich erstelle ein Bild mit dem aktuellen Prompt und den Referenzbildern",
-      editing_title: "🖌️  Bearbeite Bild …",
-      editing_description: "Ich bearbeite im Referenzbild gezielt `{edit_target}`",
+      generating_title: "🖼️  Bild wird erstellt …",
+      generating_description: "Bild wird aus dem aktuellen Prompt erstellt",
+      generating_with_references_description: "Bild wird aus dem aktuellen Prompt und den Referenzbildern erstellt",
+      editing_title: "🖌️  Bild wird bearbeitet …",
+      editing_description: "Im Referenzbild wird gezielt `{edit_target}` bearbeitet",
       notice_model_line: "**Modell:** {model}",
       notice_prompt_line: "**Prompt:** {prompt}",
       notice_mode_line: "**Modus:** {mode}",
@@ -264,25 +263,26 @@ export default {
       style_snippet: "Stilvorlage: {name}",
     },
     vision: {
-      analyzing_title: "🖼️  Analysiere Bild …",
+      analyzing_title: "🖼️  Bild wird analysiert …",
       analyzing_description:
-        "Das aktuelle Modell kann keine Bilder verarbeiten. Ich nutze dafür das unter `/config` > Modelle > Modelle wechseln gewählte Bildanalysemodell ({model}).",
+        "Das aktuelle Modell kann keine Bilder verarbeiten. Für die Bildanalyse kommt {model} zum Einsatz. Du findest das Modell unter `/config` > Modelle > Modelle wechseln.",
       analyzing_footer: "Je nach Anzahl der Bilder kann das einen Moment dauern",
     },
     gif: {
-      processing_title: "🎞️  Ich verarbeite das GIF …",
-      processing_description: "Ich wähle einzelne Bilder aus dem GIF aus, um sie genauer anzusehen.",
+      processing_title: "🎞️  GIF wird verarbeitet …",
+      processing_description:
+        "Einzelbilder werden aus dem angeforderten GIF extrahiert, um sie genauer zu analysieren.",
       processing_footer: "Bei großen GIFs kann das etwas länger dauern.",
     },
     fetch: {
-      fetch_url_title: "🌐  Lese Webseite …",
+      fetch_url_title: "🌐  Webseite wird gelesen …",
       fetch_failed_description: "Ich konnte die Seite nicht abrufen: {error}",
       private_network_blocked_description:
         "Ich konnte die Seite nicht abrufen, weil sie auf eine private oder interne Netzwerkadresse verweist. TomoriBot blockiert solche Adressen standardmäßig. Um sie zuzulassen, kann der Host `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` in `.env` eintragen und TomoriBot neu starten. {error}",
-      reading_title_page: "🌐  Lese Webseite (Seite {page}) …",
-      reading_url_title: "🌐 Lese `{url}` …",
-      reading_url_title_page: "🌐 Lese `{url}` (Seite {page}) …",
-      reading_description: "Ich rufe diese Seite ab und lese sie: {url}",
+      reading_title_page: "🌐  Webseite wird gelesen (Seite {page}) …",
+      reading_url_title: "🌐 `{url}` wird gelesen …",
+      reading_url_title_page: "🌐 `{url}` wird gelesen (Seite {page}) …",
+      reading_description: "Seite wird abgerufen und gelesen: {url}",
       reading_offset_line: "Ab Zeichen {start_index}",
       reading_footer: "Je nach Seitengröße kann das einen Moment dauern",
     },
@@ -569,8 +569,7 @@ export default {
       bot_no_permission: "Ich darf die Nachrichten in diesem Kanal nicht lesen.",
       channel_not_found: "Ich konnte keinen Kanal mit diesem Namen finden. Wie heißt er genau?",
       history_unavailable: "Ich kann gerade keine aktuellen Beiträge abrufen.",
-      no_cached_channel:
-        "Ich bin mir nicht sicher, in welchem Kanal du zuletzt geschrieben hast. In welchem soll ich nachsehen?",
+      no_cached_channel: "Ich weiß nicht, wo du zuletzt geschrieben hast. In welchem Kanal soll ich nachsehen?",
       nothing_recent: "Ich habe keine aktuellen Beiträge gefunden, die ich lesen kann.",
       private_to_call: "Ich kann diesen Kanal nur lesen, wenn alle im Anruf Zugriff darauf haben.",
       send_failed: "Ich konnte die Nachricht nicht posten.",
@@ -592,7 +591,7 @@ export default {
     use_skill: {
       invalid_input:
         "Prüfe den Skill-Namen und versuche es mit einer kürzeren Eingabe. Wenn der Skill eine Eingabe braucht, gib sie mit an.",
-      read_failed: "Der Server-Skill konnte nicht geladen werden.",
+      read_failed: "Ich konnte den Server-Skill nicht laden.",
       unavailable: "Dieser Server-Skill ist für diese Antwort nicht verfügbar.",
     },
   },

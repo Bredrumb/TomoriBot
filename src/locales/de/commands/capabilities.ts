@@ -7,7 +7,7 @@ export default {
       crosschannelmessaging_desc: "Auf Wunsch eines Mitglieds in einem anderen Kanal lesen oder schreiben",
       taskmanagement_option: "Geplante Aufgaben",
       taskmanagement_desc:
-        "Erinnerungen und eigene Aufgaben erstellen und bearbeiten. Bestehende Aufgaben werden auch ausgeführt, wenn diese Funktion deaktiviert ist.",
+        "Erinnerungen und eigene Aufgaben erstellen und bearbeiten. Bestehende Aufgaben laufen auch dann weiter, wenn du die Funktion ausschaltest.",
       conditioninginteractions_option: "Spielerische Interaktionen",
       conditioninginteractions_desc: "Starke Gefühle mit Umarmungen, Bissen, Kopfnüssen und Essen ausdrücken",
       selfteaching_option: "Selbstständiges Lernen",
@@ -28,7 +28,7 @@ export default {
       personalization_desc: "Persönliche Erinnerungen & Spitznamen",
       userinfo_desc: "Personas dürfen strukturierte Nutzerprofile aktualisieren",
       emojiusage_desc:
-        "Emojis in Antworten verwenden und mit Emojis auf Nachrichten reagieren (Reaktionen brauchen Tool-Nutzung).",
+        "Emojis in Antworten verwenden und auf Nachrichten reagieren. Für Reaktionen muss die Tool-Nutzung aktiv sein.",
       stickerusage_desc: "Mit Stickern reagieren",
       websearch_desc: "Im Web nach Informationen suchen",
       managemessage_desc: "Neue Nachrichten anheften und neue Bot- oder Figurennachrichten bearbeiten oder löschen",

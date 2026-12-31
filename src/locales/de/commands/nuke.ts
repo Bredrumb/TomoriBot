@@ -9,9 +9,9 @@ export default {
     cancelled_description: "Alle Serverdaten sind unverändert.",
     success_full_title: "Serverdaten gelöscht",
     success_full_description:
-      "Ich habe alle Serverdaten einschließlich der Personas gelöscht. Auf Discord gelöschte Webhooks: **{webhooks_deleted}** (fehlgeschlagen: **{webhooks_failed}**). Richte mich mit `/setup` neu ein.",
+      "Alle Serverdaten einschließlich der Personas wurden gelöscht. Auf Discord gelöschte Webhooks: **{webhooks_deleted}** (fehlgeschlagen: **{webhooks_failed}**). Mit `/setup` neu einrichten.",
     success_preserved_title: "Serverdaten gelöscht (Personas erhalten)",
     success_preserved_description:
-      "Ich habe Servereinstellungen, Freigabelisten, Kontingente, Auslöser und Integrationen gelöscht. Die Personas samt Eigenschaften und Erinnerungen bleiben erhalten. Auf Discord gelöschte Webhooks: **{webhooks_deleted}** (fehlgeschlagen: **{webhooks_failed}**). Jetzt gelten wieder die Standardwerte. Füge mit `/providers` erneut einen Anbieter hinzu und passe die übrigen Einstellungen mit `/config` an.",
+      "Servereinstellungen, Freigabelisten, Kontingente, Auslöser und Integrationen wurden gelöscht. Die Personas samt Eigenschaften und Erinnerungen bleiben erhalten. Auf Discord gelöschte Webhooks: **{webhooks_deleted}** (fehlgeschlagen: **{webhooks_failed}**). Jetzt gelten wieder die Standardwerte. Mit `/providers` einen Anbieter hinzufügen, dann mit `/config` die übrigen Einstellungen anpassen.",
   },
 };

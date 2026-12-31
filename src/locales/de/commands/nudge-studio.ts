@@ -1,6 +1,6 @@
 export default {
   "nudge-studio": {
-    description: "Wähle Gesprächseinstiege für diesen Server aus oder schreibe eigene.",
+    description: "Wähle, welche Gesprächseinstiege ich auf diesem Server nutze, und schreibe eigene.",
     page_description: "Welche Kategorie soll sich zuerst öffnen?",
     unavailable: "Ich konnte das Studio für Gesprächsimpulse nicht laden. Versuche es gleich noch einmal.",
     title_advanced: "Erweiterte Impulseinstellungen",
@@ -22,7 +22,7 @@ export default {
     idle_pace_no_types: "Alle Kategorien haben das Gewicht 0. Bei Ruhe gebe ich daher keine Gesprächsimpulse.",
     weights_heading: "Gewichtung der Gesprächseinstiege",
     weights_description:
-      "Je höher das Gewicht einer Kategorie, desto häufiger wähle ich sie im Vergleich zu den anderen Kategorien aus.",
+      "Je höher das Gewicht einer Kategorie, desto häufiger wird sie im Vergleich zu den anderen Kategorien ausgewählt.",
     weights_button: "Gewichtung bearbeiten",
     weights_default: "Der Standardwert ist {default}.",
     weights_invalid:
@@ -61,7 +61,8 @@ export default {
     blocker_no_persona: "für keine Persona nutzbar",
     toggle_placeholder: "Verfügbarkeit ändern …",
     persona_toggle_option: "Für {persona} verfügbar",
-    persona_toggle_group_description: "Ohne Häkchen für {persona} aus, aber weiter unter „Impulse“ sichtbar.",
+    persona_toggle_group_description:
+      "Ohne Häkchen ist der Impuls für {persona} aus. Er bleibt bei dieser Persona unter „Impulse“ sichtbar.",
     custom_title_ping_user: "Serverweite Erwähnungen",
     custom_title_revive_topic: "Serverweite Fortsetzungen",
     custom_title_start_topic: "Neue Themen für den Server",
@@ -168,7 +169,7 @@ export default {
       ping_user_presence_poke: "Was machst du da?",
       ping_user_favor_ask: "Kleine Bitte",
       ping_user_new_look: "Neuer Look",
-      ping_user_remind_you: "Soll ich dich erinnern?",
+      ping_user_remind_you: "Erinnerung für dich?",
       ping_user_recommend_me: "Hast du einen Tipp für mich?",
       ping_user_role_reversal: "Rollentausch",
       ping_user_settle_a_bet: "Eine Wette entscheiden",

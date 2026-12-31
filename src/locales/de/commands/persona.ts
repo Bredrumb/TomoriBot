@@ -125,7 +125,7 @@ export default {
       alter_no_triggers_description:
         "Diese Persona hätte keine eigenen Triggerwörter. Niemand könnte sie durch eine Nachricht aufrufen. Es wurde keine Persona hinzugefügt.",
       alter_no_triggers_retry:
-        "Führe den Befehl erneut mit der Option `triggers` aus, um ihr ein eigenes Triggerwort zu geben. Du kannst auch zuerst das Triggerwort der anderen Persona unter `/config` > Persona > Trigger entfernen.",
+        "Führe den Befehl erneut mit der Option `triggers` aus, um ihr ein eigenes Triggerwort zu geben. Du kannst auch zuerst das Triggerwort der anderen Persona unter `/config` > Persona > Auslöser entfernen.",
       alter_no_triggers_taken: "Bereits von anderen Personas verwendet: {triggers}",
       alter_no_triggers_taken_item: "{trigger} ({persona})",
       alter_no_triggers_title: "Keine Triggerwörter übrig",
@@ -138,7 +138,7 @@ export default {
       imported_confirmation: "**{nickname}** wurde importiert. Die Einzelheiten stehen in diesem Kanal.",
       summary_alter_header: "**{nickname}** wurde als Nebenpersona importiert.",
       summary_custom_expressions_skipped:
-        "Eigene Ausdrücke ausgelassen: {count}. Dafür braucht der Server freie Ausdrucksplätze und weiterhin nutzbare Links.",
+        "Eigene Ausdrücke übersprungen: {count}. Dafür braucht der Server freie Plätze für Ausdruckslinks. Die Links muss ich noch nutzen können.",
       summary_lorebook: "Lorebook-Einträge: {count}",
       summary_main_header: "**{nickname}** wurde als Hauptpersona importiert.",
       summary_media: "Wiederhergestellte Medien: {items}",
@@ -163,7 +163,7 @@ export default {
       avatar_update_skipped_no_image:
         "🟡 Die importierte Datei enthielt kein Avatarbild. Die Hauptpersona behält ihren bisherigen Avatar.",
       avatar_update_rate_limited:
-        "🟡 Discord hat zu viele Änderungen am Serveravatar registriert. Ändere ihn bitte manuell.",
+        "🟡 Discord hat das Limit für Änderungen erreicht. Der Serveravatar blieb unverändert. Ändere ihn bitte manuell.",
       avatar_update_failed:
         "🟡 Der Serveravatar konnte nicht aktualisiert werden. Vermutlich begrenzt Discord die Anzahl der Änderungen. Ändere ihn bitte manuell.",
       alter_success_title: "Nebenpersona importiert",
@@ -282,7 +282,7 @@ export default {
       already_imported_title: "Bereits importiert",
       already_imported_description: "Diese Persona wurde bereits importiert oder der Import läuft noch.",
       no_triggers_retry:
-        "Lade die angehängte PNG-Datei herunter und importiere sie mit `/persona import type:alter`. Gib mit der Option `triggers` ein eigenes Triggerwort an. Du kannst auch das Triggerwort der anderen Persona unter `/config` > Persona > Trigger entfernen und dann erneut auf „Jetzt importieren“ klicken.",
+        "Lade die angehängte PNG-Datei herunter und importiere sie mit `/persona import type:alter`. Gib mit der Option `triggers` ein eigenes Triggerwort an. Du kannst auch das Triggerwort der anderen Persona unter `/config` > Persona > Auslöser entfernen und dann erneut auf „Jetzt importieren“ klicken.",
     },
     generate: {
       description: "Erstelle eine Persönlichkeit mit KI (kompatibler Anbieter erforderlich).",

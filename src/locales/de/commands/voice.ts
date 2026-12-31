@@ -58,7 +58,7 @@ export default {
       caller_permissions:
         "Bitte die Moderation um die Berechtigungen **Kanal ansehen**, **Verbinden** und **Sprechen**. Lass außerdem eine serverseitige Stummschaltung aufheben.",
       bot_voice_permissions:
-        "Gib mir die Berechtigungen **Kanal ansehen**, **Verbinden** und **Sprechen**. Hebe außerdem eine serverseitige Stummschaltung für mich auf.",
+        "Gib mir die Rechte **Kanal ansehen**, **Verbinden** und **Sprechen**. Hebe bei Bedarf meine Stummschaltung auf dem Server auf.",
       bot_text_permissions: "Gib mir in diesem Kanal die Berechtigung **Nachrichten senden**.",
       bot_diagnostics_permissions: "Gib mir die Berechtigung **Dateien anhängen** oder deaktiviere `diagnostics`.",
       bot_caption_permissions:
@@ -74,7 +74,7 @@ export default {
         "Bitte die Serververwaltung, Sprachnachrichten und Sprachchat unter `/config` > Plugins > Verfügbare Tools zu aktivieren.",
       room_restricted:
         "Ich kann diesem Sprachkanal nicht beitreten. Bitte die Serververwaltung, deine Zugriffsrechte zu prüfen.",
-      access_unavailable: "Dein Serverzugriff ließ sich nicht prüfen. Versuche `/voice join` gleich noch einmal.",
+      access_unavailable: "Ich konnte deinen Serverzugriff nicht prüfen. Versuch es gleich noch mal mit `/voice join`.",
       channel_restricted:
         "Bitte die Serververwaltung, diesen Sprachkanal unter `/config` > Verhalten > Auslöserzugriff > Kanäle freizugeben.",
       role_restricted:
@@ -107,7 +107,8 @@ export default {
       caller_cooldown: "Das Abklinglimit für den Serverchat ist aktiv. Versuche es in {seconds} s erneut.",
       text_spend: "Prüfe das Ausgabenlimit des Antwortanbieters oder das Textkontingent des Servers.",
       speech_spend: "Prüfe das Budget und die Zugangsdaten des Sprachanbieters.",
-      text_quota_unavailable: "Das Textkontingent des Servers ließ sich nicht prüfen. Versuche erneut beizutreten.",
+      text_quota_unavailable:
+        "Ich konnte das Textkontingent des Servers nicht prüfen. Versuch gleich noch mal beizutreten.",
       text_access_denied:
         "Der Antwortanbieter hat den Zugriff verweigert. Prüfe den API-Schlüssel und ob er für das ausgewählte Modell freigeschaltet ist.",
       text_limit:
@@ -137,14 +138,14 @@ export default {
       failed_description: "Prüfe meine Kanalberechtigungen und versuche es erneut.",
       move_restored: "Der Anruf ist wieder im ursprünglichen Kanal. Prüfe meine Berechtigungen im Zielkanal.",
       move_failed: "Der Kanalwechsel ist fehlgeschlagen. Prüfe meine Berechtigungen im Zielkanal.",
-      success_title: "Ich höre zu",
+      success_title: "Bot hört zu",
       success_description: "Ich bin in {room}.",
       leave_hint: "Beende den Anruf mit `/voice leave`.",
       transcripts_on:
-        "Ich poste Transkripte und geschriebene Antworten im Chat. Die Serververwaltung kann sie unter {settings} für künftige Anrufe deaktivieren.",
+        "Ich poste Transkripte und Textantworten im Chat. Wer den Server verwaltet, kann das unter {settings} ausschalten.",
       transcripts_off:
         "Transkripte und geschriebene Antworten sind deaktiviert. Die Serververwaltung kann sie unter {settings} für künftige Anrufe aktivieren.",
-      minimal_notice: "Im Minimalmodus überspringe ich Nachschlagen und das Erstellen von Erinnerungen.",
+      minimal_notice: "Im Minimalmodus kann der Bot nichts nachschlagen und keine Erinnerungen einrichten.",
     },
     diagnostics: {
       join_notice: "Ich veröffentliche nach dem Verlassen des Kanals einen Latenzbericht im Textchat des Sprachkanals.",
@@ -197,7 +198,7 @@ export default {
         tts: "Sprachausgabe",
         turn: "Sprechwechselerkennung",
       },
-      performance_heading: "Detaillierte Leistung",
+      performance_heading: "Leistungsdaten im Detail",
       performance_header: "| Messwert | Einheit | Durchschnitt | Median | P95 | Stichproben |",
       metric_unit: {
         ms: "ms",
@@ -206,27 +207,27 @@ export default {
         audio_seconds_per_second: "Audiosekunden/s",
       },
       metric: {
-        mic_to_packet: "Letztes Mikrofonpaket bis zum ersten gesendeten Antwortpaket",
-        speech_to_packet: "Letztes nicht stilles Mikrofonpaket bis zum ersten gesendeten Antwortpaket",
-        typed_to_packet: "Texteingabe bis zum ersten gesendeten Antwortpaket",
-        queue_wait: "Wartezeit in der Sprachwarteschlange",
-        stt_ready: "Spracherkennungsanfrage bis zum fertigen Text",
-        stt_batch: "Batch-Spracherkennungsversuch",
-        stt_stream: "Streaming-Spracherkennung bis zum finalen Text",
-        turn_detector: "Antwort der Sprechwechselerkennung",
-        llm_first_text: "Antwortanfrage bis zum ersten Text (TTFT)",
-        llm_first_phrase: "Antwortanfrage bis zum ersten Satz",
-        llm_done: "Antwortanfrage bis zum Ende der Generierung",
-        tts_first_audio: "Sprachausgabe bis zum ersten Audio",
-        tts_total: "Addierte Sprachausgabezeit pro Antwort",
-        audio_to_packet: "Erstes Sprachausgabe-Audio bis zum ersten gesendeten Antwortpaket",
-        voice_udp: "Discord-Sprach-UDP-Rundlaufzeit",
-        voice_ws: "Discord-Sprach-WebSocket-Rundlaufzeit",
-        llm_rate: "LLM-Ausgaberate",
-        tts_rate: "Sprachausgabe-Eingaberate",
-        stt_rate: "Batch-Spracherkennungsrate",
+        mic_to_packet: "Vom letzten Mikrofonpaket bis zum Versand des ersten Antwortpakets",
+        speech_to_packet: "Vom letzten Mikrofonpaket mit Ton bis zum Versand des ersten Antwortpakets",
+        typed_to_packet: "Von der Texteingabe bis zum Versand des ersten Antwortpakets",
+        queue_wait: "Wartezeit in der Warteschlange für Sprachbeiträge",
+        stt_ready: "Von der Transkriptionsanfrage bis zum fertigen Text",
+        stt_batch: "Transkriptionsversuch im Batch-Modus (STT)",
+        stt_stream: "Vom Abschluss der Audioeingabe bis zum fertigen Transkript (Streaming-STT)",
+        turn_detector: "Antwortzeit der Sprechwechselerkennung",
+        llm_first_text: "Zeit bis zum ersten Antworttext (TTFT)",
+        llm_first_phrase: "Von der Anfrage bis zum ersten Teil der Antwort",
+        llm_done: "Von der Anfrage bis zur vollständigen Antwort",
+        tts_first_audio: "Zeit bis zum ersten Ton (TTS)",
+        tts_total: "Gesamtdauer der Sprachsynthese pro Antwort",
+        audio_to_packet: "Vom ersten Ton der Sprachsynthese bis zum Versand des ersten Antwortpakets",
+        voice_udp: "Discord-Sprachchat: Umlaufzeit über UDP",
+        voice_ws: "Discord-Sprachchat: Umlaufzeit über WebSocket",
+        llm_rate: "Ausgaberate des Sprachmodells",
+        tts_rate: "Eingaberate der Sprachsynthese (TTS)",
+        stt_rate: "Audiodurchsatz der Spracherkennung im Batch-Modus (STT)",
       },
-      turns_heading: "Rundenzeiten",
+      turns_heading: "Zeitmessungen pro Gesprächsbeitrag",
       activity_heading: "Anrufaktivität",
       segments_heading: "Mikrofonsegmente",
       notes_heading: "Hinweise",
@@ -285,29 +286,29 @@ export default {
         replaced: "Durch eine neuere Nachricht ersetzt",
         room_changed: "Anruf verschoben oder beendet",
         interrupted: "Antwort vor der Wiedergabe unterbrochen",
-        no_speech: "Kein Antwortaudio abgespielt",
+        no_speech: "Keine Sprachantwort abgespielt",
       },
-      turn_summary: "Angezeigte Gesprächsrunden **{turns}**. Ausgelassene frühere Runden **{omitted}**.",
+      turn_summary: "Angezeigte Beiträge: **{turns}**. Frühere Beiträge ausgelassen: **{omitted}**.",
       table_header:
-        "| Runde | Eingabe | Eingereiht | Gestartet | STT-Anfrage | STT bereit | Antwort angefordert | Erster Antworttext | Erster Satz | TTS-Anfrage | TTS-Audio | Erstes gesendetes Antwortpaket | Halteklasse | Fortsetzungen von Segmenten | Neu gestartete Antworten |",
-      segment_summary: "Angezeigte Mikrofonsegmente **{segments}**. Ausgelassene frühere Segmente **{omitted}**.",
+        "| Beitrag | Eingabe | In Warteschlange | Gestartet | STT-Anfrage | STT bereit | Antwort angefordert | Erster Antworttext | Erster Satz | TTS-Anfrage | TTS-Audio | Erstes gesendetes Antwortpaket | Halteklasse | Fortsetzungen von Segmenten | Neu gestartete Antworten |",
+      segment_summary: "Angezeigte Mikrofonsegmente: **{segments}**. Frühere Segmente ausgelassen: **{omitted}**.",
       segment_table_header:
-        "| Abstand zum vorherigen Segment der sprechenden Person (ms) | Nachlaufende Stillebilder | STT-Versuche |",
+        "| Abstand zum letzten Segment derselben Person (ms) | Stille Audioframes am Ende | STT-Versuche |",
       segment_table_header_with_model:
-        "| Abstand zum vorherigen Segment der sprechenden Person (ms) | Nachlaufende Stillebilder | STT-Versuche | Antwort der Sprechwechselerkennung (ms) |",
-      speculative_saved_column: "Vor der Bestätigung gesparte Zeit (ms)",
+        "| Abstand zum letzten Segment derselben Person (ms) | Stille Audioframes am Ende | STT-Versuche | Antwortzeit der Sprechwechselerkennung (ms) |",
+      speculative_saved_column: "Zeitersparnis vor der Bestätigung (ms)",
       tools_columns: "Tool-Aufrufe | Tool-Zeit (ms) | Gespielte Warteclips | Übersprungene Warteclips",
       speculative_summary:
         "**{hold} Wartezeit** · {started} Antwortversuche gestartet, {discarded} vor der Bestätigung verworfen.",
       early_batch_summary:
-        "Batch-Transkription vorzeitig für {started} Segmente gestartet. Bei {discarded} davon setzte die Sprache wieder ein.",
+        "Die Batch-Transkription begann bei {started} Segmenten vorzeitig. Bei {discarded} davon wurde danach weitergesprochen.",
       group_summary:
-        "Gruppenrunden enthielten {direct} direkte Anfragen, {followup} Rückfragen, {undirected} Runden ohne klare Anrede, {peer} Bot-Runden, {listen} mitgehörte Runden und {quiet} Pausen. Das Modell lehnte {declined} Antworten ab. Die Warteschlange verwarf {dropped} Runden.",
+        "Im Gruppengespräch gab es {direct} direkte Anfragen, {followup} Folgebeiträge, {undirected} Beiträge ohne klaren Adressaten, {peer} Bot-Beiträge, {listen} mitgehörte Beiträge und {quiet} Pausen. Das Modell lehnte {declined} Antworten ab. Die Warteschlange verwarf {dropped} Beiträge.",
       backchannel_summary:
         "Hörerfeedback · {requests} Clip-Anfragen, {kept} Clips behalten, {played} abgespielt, {late} verspätet übersprungen.",
       turn_model_summary:
         "Bei den angezeigten Runden stufte die Sprechwechselerkennung **{complete}** neutrale Haltezeiten als abgeschlossen und **{incomplete}** als unvollständig ein.",
-      stt_socket_time: "STT-Sockets waren insgesamt {time} ms geöffnet.",
+      stt_socket_time: "Die STT-Verbindungen waren insgesamt {time} ms geöffnet.",
       stt_batch: "{provider} (Batch, {time} ms)",
       stt_stream: "{provider} (Streaming, {time} ms von der Bestätigung bis zum Ergebnis)",
       stt_stream_fallback: "{provider} (Streaming fiel auf Batch zurück)",
@@ -341,7 +342,7 @@ export default {
     },
     turn: {
       cooldown_title: "Sprachchat-Abklinglimit",
-      cooldown: "Ich habe diese Runde wegen des Server-Abklinglimits übersprungen. Versuch es erneut {retry}.",
+      cooldown: "Ich habe wegen der Wartezeit auf diesem Server nicht geantwortet. Versuch es {retry} erneut.",
       unavailable_title: "Sprachrunde nicht verfügbar",
       live_ended_title: "Gemini-Live-Anruf beendet",
       live_quota:
@@ -352,7 +353,7 @@ export default {
         "Die Gemini-Live-Verbindung wurde geschlossen. Führe `/voice join mode:live` aus, um einen neuen Anruf zu starten.",
       stt_setup: "Prüfe unter `/config` oder `/personal config` das Transkriptionsmodell und dessen Zugangsdaten.",
       stt_failed:
-        "Diese Runde ließ sich nicht transkribieren. Nutze `/voice say` oder prüfe den Transkriptionsanbieter.",
+        "Ich konnte den Beitrag nicht transkribieren. Nutze `/voice say` oder prüfe den Transkriptionsanbieter.",
       stt_quota:
         "Der Transkriptionsanbieter hat ein Kontingent- oder Ratenlimit erreicht. Du kannst weiterhin `/voice say` verwenden.",
       text_setup: "Prüfe unter `/config` oder `/personal config` das Antwortmodell und dessen Zugangsdaten.",
@@ -366,7 +367,7 @@ export default {
       speech_failed:
         "Ich konnte die Antwort nicht sprechen. Prüfe den Sprachanbieter und die Stimme der ausgewählten Persona.",
       speech_quota:
-        "Der Sprachanbieter hat ein Kontingent-, Raten- oder Ausgabenlimit erreicht. Versuche es erneut, sobald er wieder verfügbar ist.",
+        "Beim Sprachanbieter ist das Kontingent ausgeschöpft oder das Limit für Anfragen oder Ausgaben erreicht. Versuche es erneut, sobald der Dienst wieder verfügbar ist.",
     },
     leave: {
       description: "Beende den aktiven Anruf, wenn du teilnimmst oder ihn moderierst.",

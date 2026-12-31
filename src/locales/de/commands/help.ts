@@ -33,7 +33,7 @@ export default {
         media_generation: "Medien erstellen",
         media_generation_description: "Bilder, Videos und Sprachnachrichten erstellen",
         tons_of_tweakability: "Einstellungen im Überblick",
-        tons_of_tweakability_description: "Hier findest du Einstellungen für mein Verhalten, den Server und dich",
+        tons_of_tweakability_description: "Einstellungen für Verhalten, Server und dein Profil",
         memory: "Gedächtnis",
         memory_description: "Was ich mir merke und wie lange",
         scheduled_tasks: "Geplante Aufgaben",
@@ -41,7 +41,7 @@ export default {
         server_moderation: "Servermoderation",
         server_moderation_description: "Wer mich hier wo nutzen darf",
         quotas: "Kontingente",
-        quotas_description: "Wie viel ich auf diesem Server generieren darf",
+        quotas_description: "Kontingente für diesen Server",
         age_restricted_commands: "Befehle mit Altersbeschränkung",
         age_restricted_commands_description: "Funktionen für Erwachsene und was ich ungefiltert lasse",
         user_byok: "BYOK für Mitglieder (fortgeschritten)",
@@ -61,7 +61,7 @@ export default {
         create_first_persona: "Deine erste Persona erstellen",
         create_first_persona_description: "Mich bearbeiten, eine neue Persona erstellen oder eine importieren",
         explore_features: "Entdecke meine Funktionen!",
-        explore_features_description: "Ein kurzer Rundgang durch meine Funktionen",
+        explore_features_description: "Was ich jetzt kann, kurz erklärt",
         nickname_pronouns: "Dein Spitzname und deine Pronomen",
         nickname_pronouns_description: "Wie ich dich auf allen Servern anspreche",
         personal_memories: "Persönliche Erinnerungen",
@@ -91,13 +91,13 @@ export default {
         long_term_memory: "Langzeitgedächtnis",
         long_term_memory_description: "Was ich mir dauerhaft merke",
         short_term_memory: "Kurzzeitgedächtnis",
-        short_term_memory_description: "Meine laufende Zusammenfassung unseres Gesprächs",
+        short_term_memory_description: "Meine aktuelle Notiz zu diesem Gespräch",
         rewards_punishments: "Belohnungen und Strafen",
         rewards_punishments_description: "Gesten, die ich wahrnehme und mir merke",
         memory_tagging: "Persönliche Erinnerungen mit Tags (fortgeschritten)",
         memory_tagging_description: "Persönliche Erinnerungen nur dann abrufen, wenn sie zum Gespräch passen",
         blacklisting: "Nutzersperrliste",
-        blacklisting_description: "Ein bestimmtes Mitglied vollständig ignorieren",
+        blacklisting_description: "Festlegen, welches Mitglied ich völlig ignorieren soll",
       },
     },
     breadcrumbs: {
@@ -211,7 +211,7 @@ export default {
         "1. Öffne [NVIDIA Build](https://build.nvidia.com/).\n2. Melde dich an oder erstelle ein NVIDIA-Entwicklerkonto.\n3. Unter [API Keys](https://build.nvidia.com/settings/api-keys) kannst du API-Schlüssel erstellen und verwalten.\n4. Kopiere den API-Schlüssel und füge ihn über {configSetup} oder {configApikeySet} ein.",
       nvidia_important_title: "Wichtige Hinweise",
       nvidia_important_description:
-        "- Für Text und Embeddings nutze ich NVIDIAs API unter `integrate.api.nvidia.com`.\n- Für die native Bilderstellung nutze ich NVIDIAs FLUX-Endpunkt unter `ai.api.nvidia.com`.",
+        "- Für Text und Embeddings wird NVIDIAs API unter `integrate.api.nvidia.com` genutzt.\n- Für die native Bilderstellung wird NVIDIAs FLUX-Endpunkt unter `ai.api.nvidia.com` genutzt.",
       nvidia_footer:
         "Nach der Einrichtung wechselst du das Textmodell mit {configModel}, das Embedding-Modell mit {configModelEmbedding} und das Bildmodell mit {configModelImage}.",
       zai_title: "API-Schlüssel für Z.ai einrichten",
@@ -249,7 +249,7 @@ export default {
         '**1. Installiere die [Google Cloud CLI](https://cloud.google.com/cli).**\n\n**2. Erstelle ein Google-Cloud-Projekt.**\nFühre `gcloud projects create PROJECT_ID --name="Vertex AI Project"` aus.\nNutze als `PROJECT_ID` eine weltweit eindeutige ID wie `my-vertex-project-12345`.\n\n**3. Aktiviere das Projekt.**\n`gcloud config set project PROJECT_ID`\n\n**4. Verknüpfe ein Rechnungskonto.**\nMit `gcloud billing accounts list` findest du die ID deines Rechnungskontos.\nFühre dann `gcloud billing projects link PROJECT_ID --billing-account=ACCOUNT_ID` aus.\n\n**5. Aktiviere die Vertex AI API.**\n`gcloud services enable aiplatform.googleapis.com`\n\n**6. Richte Application Default Credentials ein.**\nFühre `gcloud auth application-default login` aus und melde dich im Browser an.\n\n**7. Gib deine Einstellungen ein.**\nTrage `{project_id}::{location}` über {configSetup} oder {configApikeySet} ein.\n- Für die beste Verfügbarkeit und Vorschaumodelle empfiehlt sich `global`.\n- Beispiel: `my-vertex-project-12345::global`',
       vertex_important_title: "Wichtige Hinweise",
       vertex_important_description:
-        "- Ich speichere nur die **Konfiguration** (Projekt und Standort), keine geheimen Zugangsdaten.\n- Alle Vertex-Anfragen laufen über die ADC-Identität des Hosts.\n- Ein API-Schlüssel aus AI Studio allein reicht nicht aus. Aktiviere im Projekt die Abrechnung und die Vertex AI API und gewähre der Host-Identität Zugriff auf Vertex.\n- Unterstützt Chat, Tool-Aufrufe, Streaming, strukturierte Ausgaben, Kontextverdichtung, Embeddings und das Erstellen von Vorlagen.",
+        "- Gespeichert wird nur die **Konfiguration** (Projekt und Standort), keine geheimen Zugangsdaten.\n- Alle Vertex-Anfragen laufen über die ADC-Identität des Hosts.\n- Ein API-Schlüssel aus AI Studio allein reicht nicht aus. Aktiviere im Projekt die Abrechnung und die Vertex AI API und gewähre der Host-Identität Zugriff auf Vertex.\n- Unterstützt Chat, Tool-Aufrufe, Streaming, strukturierte Ausgaben, Kontextverdichtung, Embeddings und das Erstellen von Vorlagen.",
       vertex_footer: "Nach der Einrichtung kannst du das Standardmodell mit {configModel} ändern.",
       vertexexpress_title: "Google Vertex AI Express einrichten",
       vertexexpress_description:
@@ -276,7 +276,7 @@ export default {
         "Im Gratistarif funktionieren nur vorgefertigte Stimmen. Die vollständige Liste findest du unter [ElevenLabs Premade Voices](https://elevenlabs-sdk.mintlify.app/voices/premade-voices). Weise anschließend jeder Persona über {configSpeechElevenlabs} oder {configSpeechVoiceAssign} eine Stimme zu.",
       important_notes_title: "Wichtige Hinweise",
       important_notes_description:
-        "- Beim Erstellen und Vorlesen von Sprachnachrichten zählt jedes Zeichen.\n- Im Gratistarif gelten monatliche Limits. Deinen Verbrauch siehst du im ElevenLabs-Dashboard.\n- Ob ich den Text sichtbar mitposte, legst du separat unter {configSpeechTranscripts} fest.",
+        "- Wenn ich Sprachnachrichten erstelle und vorlese, zählt jedes Zeichen.\n- Im Gratistarif gelten monatliche Limits. Deinen Verbrauch siehst du im ElevenLabs-Dashboard.\n- Ob der Text im Chat erscheint, legst du separat unter {configSpeechTranscripts} fest.",
       footer: "Führe {configSpeechElevenlabs} erneut aus, um den ElevenLabs-Schlüssel zu ändern.",
     },
     getting_started: {
@@ -292,7 +292,7 @@ export default {
       change_trigger_behavior: {
         title: "Auslöser anpassen",
         description:
-          "Auf Servern antworte ich normalerweise, wenn du meinen Namen nennst, mich mit @ erwähnst oder auf die Webhook-Nachricht einer Persona antwortest. Bei Antworten an mein Botkonto lass die Erwähnung auf `@ AN`. Du kannst für jeden Kanal festlegen, wann ich antworte.\n\n**Wo darf ich sprechen?**\nUnter {configTriggerAccess} kannst du mich auf freigegebene Kanäle beschränken.\n> In allen anderen Kanälen bleibe ich dann still.\n\n**Wann melde ich mich von selbst?**\nUnter {configAutoTrigger} kannst du einstellen, dass ich mich nach einer bestimmten Anzahl von Nachrichten oder nach dem Zufallsprinzip melde.\n\n**Wie reagiere ich nur auf direkte Ansprache?**\nAktiviere unter {configBehaviorTrigger} die gezielte Ansprache. Dann reicht mein Name allein nicht mehr aus. Erwähne mich stattdessen mit @.",
+          "Auf Servern antworte ich normalerweise, wenn du meinen Namen nennst, mich mit @ erwähnst oder auf die Webhook-Nachricht einer Persona antwortest. Bei Antworten an mein Botkonto lass die Erwähnung auf `@ AN`. Du kannst für jeden Kanal festlegen, wann ich antworte.\n\n**Wo darf ich sprechen?**\nUnter {configTriggerAccess} kannst du mich auf freigegebene Kanäle beschränken.\n> Kanäle außerhalb der Liste bleiben stumm.\n\n**Wann melde ich mich von selbst?**\nUnter {configAutoTrigger} kannst du einstellen, dass ich mich nach einer bestimmten Anzahl von Nachrichten oder nach dem Zufallsprinzip melde.\n\n**Wie reagiere ich nur auf direkte Ansprache?**\nAktiviere unter {configBehaviorTrigger} die gezielte Ansprache. Dann reicht mein Name allein nicht mehr aus. Erwähne mich stattdessen mit @.",
       },
       create_first_persona: {
         title: "Deine erste Persona erstellen",
@@ -303,9 +303,9 @@ export default {
       explore_features: {
         title: "Entdecke meine Funktionen!",
         description:
-          "Die Einrichtung ist abgeschlossen. Jetzt können wir uns unterhalten! Probiere doch gleich ein paar Funktionen aus.\n- **Server-Emojis und Sticker** kann ich nutzen, sobald du {expressionsInitialize} ausgeführt hast.\n- **Neue Mitglieder begrüßen** kann ich, wenn du das unter {configWelcome} einrichtest.\n- **Erinnerungen** richte ich auf Zuruf ein. Sag mir, was ich mir merken oder woran ich dich erinnern soll.\n- **Websuche** und weitere Tools aktivierst du unter {configTools}.\n- **Bilder, Videos und Sprachnachrichten** erstellst du mit {generateImage}, {generateVideo} und {generateVoice}.\n\nDie meisten Einstellungen findest du unter {config}.",
+          "Die Einrichtung ist abgeschlossen. Jetzt kann ich mit dir sprechen. Hier sind meine weiteren Funktionen.\n- **Server-Emojis und Sticker nutzen**: Führe dafür {expressionsInitialize} aus.\n- **Neue Mitglieder begrüßen**: Richte die Begrüßung unter {configWelcome} ein.\n- **Dinge merken und dich erinnern**: Bitte mich um eine Erinnerung oder sag mir, was wichtig ist.\n- **Websuche** und weitere Tools aktivierst du unter {configTools}.\n- **Bilder, Videos und Sprachnachrichten** erstellst du mit {generateImage}, {generateVideo} und {generateVoice}.\n\nDie meisten meiner Einstellungen findest du unter {config}.",
         footer:
-          "**Brave Search** ergänzt meine Suche um weitere Webtreffer. Dafür brauchst du einen eigenen Schlüssel. Die Anleitung findest du unter Einrichtung > Erste Schritte > **API-Schlüssel besorgen** bei den optionalen Diensten. Die Online-Dokumentation erklärt alle Einstellungen ausführlich.",
+          "Mit **Brave Search** kann ich im Web suchen. Dafür brauchst du einen eigenen Schlüssel. Die Anleitung findest du unter Einrichtung > Erste Schritte > **API-Schlüssel besorgen** bei den optionalen Diensten. Die vollständige Hilfe mit allen Einstellungen findest du in der Online-Dokumentation.",
       },
     },
     personal_profile: {
@@ -344,7 +344,7 @@ export default {
       comfyui: {
         title: "ComfyUI für Bilder und Videos",
         description:
-          "Erstelle und teste deinen Workflow zuerst in ComfyUI. Exportiere ihn dann mit **Save (API Format)**.\n\nSetze den Platzhalter für den Prompt ins Promptfeld. Weitere Platzhalter setzt du dort ein, wo ich Größe, Dauer oder Modellkennung eintragen soll.\n\nRegistriere den Endpunkt (z. B. `http://127.0.0.1:8188`) mit der API-Kompatibilität `ComfyUI`. Füge dann ein Bild- oder Videomodell hinzu und lade die exportierte JSON-Datei hoch.\n> Am Ende des Workflows muss ein Knoten die Datei speichern. Bei einer reinen Vorschau kann ich nichts herunterladen.",
+          "Erstelle und teste deinen Workflow zuerst in ComfyUI. Exportiere ihn dann mit **Save (API Format)**.\n\nSetze den Platzhalter für den Prompt ins Promptfeld. Füge die übrigen Platzhalter dort ein, wo Größe, Dauer oder Modellkennung stehen sollen.\n\nRegistriere den Endpunkt (z. B. `http://127.0.0.1:8188`) mit der API-Kompatibilität `ComfyUI`. Füge dann ein Bild- oder Videomodell hinzu und lade die exportierte JSON-Datei hoch.\n> Der letzte Knoten muss die Datei speichern. Ein reiner Vorschauknoten liefert mir keine Datei zum Herunterladen.",
         footer:
           "Fertige Workflows findest du im GitHub-Repository, die vollständige Liste der Platzhalter in der Online-Dokumentation.",
       },
@@ -353,7 +353,7 @@ export default {
         description:
           "Richte einen Endpunkt für die Sprachausgabe genauso ein und gib dann jeder Persona eine Stimme.\n\nDu kannst externe Dienste oder eigene Server verwenden, etwa Chatterbox-Turbo, Qwen3-TTS, IrodoriTTS und ElevenLabs. Registriere den Endpunkt und füge ein Modell für die Sprachausgabe hinzu.\n> Weise unter {configPersonaVoice} eine Stimme zu.\n> Passe unter {configVoices} das Sprechtempo und die Standardwerte an.",
         footer:
-          "Für die Transkription deiner Sprachnachrichten nutze ich dieselbe Endpunktliste. Die Einrichtung läuft genauso ab. Für Stimmen von ElevenLabs gibt es unter Einrichtung > Erste Schritte > **API-Schlüssel besorgen** bei den optionalen Diensten eine eigene Anleitung.",
+          "Sprachnachrichten, die du mir schickst, werden über dieselbe Endpunktliste transkribiert. Die Einrichtung läuft genauso ab. Für Stimmen von ElevenLabs gibt es unter Einrichtung > Erste Schritte > **API-Schlüssel besorgen** bei den optionalen Diensten eine eigene Anleitung.",
       },
     },
     multiple_personas: {
@@ -364,8 +364,8 @@ export default {
         "Die Hauptpersona vertritt mich auf dem Server. Als Nebenpersona kann ich unter einer weiteren Identität sprechen. Ihr eigener Name und Avatar erscheinen direkt an der Nachricht.",
       bringing_in_title: "Persona importieren",
       bringing_in_body:
-        "Mit {personaImport} kannst du eine Charakterkarte als Datei hochladen.\n> `.png`-Karte aus TomoriBot oder SillyTavern\n> `.json`-Karte aus TomoriBot oder SillyTavern\n> `.charx`-Archiv im Format Character Card V3\n\nIch lese nur den Text der Karte. Enthaltene Sprites, Audio- und Videodateien überspringe ich derzeit. Richte das Aussehen und die Sprites selbst unter {configPersonaAppearance} und {configPersonaSprites} ein.",
-      where_to_find_title: "Wo finde ich Charakterkarten?",
+        "Mit {personaImport} kannst du eine Charakterkarte als Datei hochladen.\n> `.png`-Karte aus TomoriBot oder SillyTavern\n> `.json`-Karte aus TomoriBot oder SillyTavern\n> `.charx`-Archiv im Format Character Card V3\n\nNur der Text der Karte wird gelesen. Enthaltene Sprites, Audio- und Videodateien werden derzeit übersprungen. Richte das Aussehen und die Sprites selbst unter {configPersonaAppearance} und {configPersonaSprites} ein.",
+      where_to_find_title: "Wo gibt es Charakterkarten?",
       where_to_find_body:
         "Erstelle deine eigene Karte mit {personaGenerate} oder {personaCreate} oder suche dir eine fertige aus.\n\nAuf externen Seiten wie botbooru und chub findest du Tausende von Karten. Karten für andere Bots lassen sich manchmal nur teilweise übernehmen.",
       talking_title: "Personas miteinander reden lassen",
@@ -380,7 +380,7 @@ export default {
       image_generation: {
         title: "Bilder erstellen",
         description:
-          "{generateImage} öffnet ein Eingabefeld für deinen Prompt. Schreibe selbst einen Prompt oder wähle **Zeichnen, was gerade passiert**, damit ich die aktuelle Szene illustriere.\n> Füge bis zu drei Referenzbilder hinzu, um das Ergebnis zu beeinflussen.\n> Im selben Fenster wählst du das Seitenverhältnis.\n\nUnter {providers} siehst du, welche deiner Anbieter und Endpunkte Bilder erstellen können. Falls ein Modell keine Referenzbilder unterstützt, erhältst du einen Hinweis und ich zeichne nach deiner Textbeschreibung.",
+          "{generateImage} öffnet ein Eingabefeld für deinen Prompt. Schreibe selbst einen Prompt oder wähle **Zeichnen, was gerade passiert**, damit ich die aktuelle Szene illustriere.\n> Füge bis zu drei Referenzbilder hinzu, um das Ergebnis zu beeinflussen.\n> Im selben Fenster wählst du das Seitenverhältnis.\n\nUnter {providers} siehst du, welche deiner Anbieter und Endpunkte Bilder erstellen können. Unterstützt ein Modell keine Referenzbilder, erscheint ein Hinweis und das Bild entsteht allein aus dem Text.",
         footer: "Die Standardwerte findest du unter {configImageDefaults}.",
       },
       video_generation: {
@@ -396,7 +396,7 @@ export default {
       art_search: {
         title: "Bildersuche",
         description:
-          "{booruSearch} postet zu einem oder zwei Tags vier zufällig ausgewählte, gut bewertete Bilder von Danbooru. Beim Tippen siehst du Vorschläge. Auch bei Spitznamen oder Tippfehlern finde ich den passenden Tag.\n> Anzügliche und explizite Treffer erscheinen nur in Kanälen mit Altersbeschränkung.\n\nDu kannst mich auch im Chat um Bilder bitten. Dafür gibt es unter {configTools} den Schalter **Danbooru-Suche**. Wer den Befehl nutzen darf, legst du unter Servereinstellungen > Integrationen fest.",
+          "{booruSearch} postet zu einem oder zwei Tags vier zufällig ausgewählte, gut bewertete Bilder von Danbooru. Beim Tippen siehst du Vorschläge. Auch Spitznamen und Tippfehler werden dem passenden Tag zugeordnet.\n> Anzügliche und explizite Treffer erscheinen nur in Kanälen mit Altersbeschränkung.\n\nDu kannst mich auch im Chat um Bilder bitten. Dafür gibt es unter {configTools} den Schalter **Danbooru-Suche**. Wer den Befehl nutzen darf, legst du unter Servereinstellungen > Integrationen fest.",
       },
     },
     tons_of_tweakability: {
@@ -405,9 +405,9 @@ export default {
       behavior_tuning: {
         title: "Verhalten anpassen",
         description:
-          "So legst du fest, wie ich schreibe, wie ich denke und was ich tun darf.\n> **Modell**: Unter {configSwitchModels} wählst du das Modell für meine Antworten und seine Parameter.\n> **Humanizer**: Unter {configBehaviorGeneral} bestimmst du, wie natürlich ich schreibe, von förmlich bis ganz locker.\n> **Systemanweisungen**: Ebenfalls unter {configBehaviorGeneral} legst du fest, was ich bei jeder Antwort beachten soll.\n> **Tools**: Unter {configTools} erlaubst du mir Funktionen wie die Websuche und die Bilderstellung.",
+          "So legst du fest, wie ich schreibe, wie ich denke und was ich tun darf.\n> **Modell**: Unter {configSwitchModels} wählst du das Modell für die Antworten und stellst seine Parameter ein.\n> **Humanizer**: Unter {configBehaviorGeneral} bestimmst du, wie natürlich meine Antworten klingen, von förmlich bis ganz locker.\n> **Systemanweisungen**: Unter {configBehaviorGeneral} findest du auch die Vorgaben für jede Antwort.\n> **Tools**: Unter {configTools} legst du fest, welche Funktionen ich nutzen darf, zum Beispiel die Websuche oder die Bilderstellung.",
         footer:
-          "Unter {configParameters} steuerst du mit der Temperatur und anderen Sampler-Einstellungen unter anderem, wie zufällig meine Antworten ausfallen.",
+          "Unter {configParameters} steuerst du mit der Temperatur und weiteren Sampler-Einstellungen unter anderem, wie zufällig die Antworten ausfallen.",
       },
       server_wide_settings: {
         title: "Serverweite Einstellungen",
@@ -419,7 +419,7 @@ export default {
       personal_settings: {
         title: "Persönliche Einstellungen",
         description:
-          "Deine Einstellungen gelten auf allen Servern und haben bei Antworten an dich Vorrang vor den Servervorgaben.\n> Spitzname, Pronomen und Privatsphäre legst du unter {personalProfile} fest.\n> Anbieter und Modell wählst du unter {personalProviders}.\n> Antwortmodi und persönliches Spotlight findest du unter {personalConfig}.\n\nMit `/personal` kannst du persönliche Einstellungen exportieren, importieren oder zurücksetzen. Mit `/personal export config` speicherst du zum Beispiel eine Kopie.",
+          "Deine Einstellungen gelten auf allen Servern. Wenn ich dir antworte, haben sie Vorrang vor den Servervorgaben.\n> Spitzname, Pronomen und Privatsphäre legst du unter {personalProfile} fest.\n> Anbieter und Modell wählst du unter {personalProviders}.\n> Antwortmodi und persönliches Spotlight findest du unter {personalConfig}.\n\nMit `/personal` kannst du persönliche Einstellungen exportieren, importieren oder zurücksetzen. Mit `/personal export config` speicherst du zum Beispiel eine Kopie.",
         footer:
           "Mit dem persönlichen Spotlight unter {personalSpotlight} kannst du eine Persona auswählen, die sich auf dich konzentriert.",
       },
@@ -431,7 +431,7 @@ export default {
       long_term_memory: {
         title: "Langzeitgedächtnis",
         description:
-          "Was ich mir für diesen Server oder für dich dauerhaft merke.\n\n**Bring mir etwas bei**\nErzähl es mir im Chat oder trage es selbst ein. Für den Server geht das unter {memories}, für dich unter {personalMemories}.\n\n**Lass mich etwas vergessen**\nMit denselben beiden Befehlen kannst du alle Einträge einsehen und einzelne löschen.\n\n**Gib mir Dokumente**\nUnter {memories} kannst du auch Dateien hochladen. Mit Retrieval-Augmented Generation (RAG) lese ich bei Bedarf nur die Stellen nach, die zum Gespräch passen.\n> Servererinnerungen gelten für alle hier. Auf deine persönlichen Erinnerungen greife ich nur zu, wenn du am Gespräch beteiligt bist.",
+          "Was ich mir für diesen Server oder für dich dauerhaft merke.\n\n**Bring mir etwas bei**\nSchreib es in den Chat oder trage es selbst ein. Für den Server geht das unter {memories}, für dich unter {personalMemories}.\n\n**Lass mich etwas vergessen**\nMit denselben beiden Befehlen kannst du alle Einträge einsehen und einzelne löschen.\n\n**Gib mir Dokumente**\nUnter {memories} kannst du auch Dateien hochladen. Mit Retrieval-Augmented Generation (RAG) lese ich bei Bedarf nur die Stellen nach, die zum Gespräch passen.\n> Servererinnerungen gelten für alle hier. Persönliche Erinnerungen werden nur berücksichtigt, wenn du am Gespräch beteiligt bist.",
       },
       short_term_memory: {
         title: "Kurzzeitgedächtnis",
@@ -442,13 +442,13 @@ export default {
       rewards_punishments: {
         title: "Belohnungen und Strafen",
         description:
-          "Diese kleinen Gesten merke ich mir. Je nachdem, wie du mich behandelst, reagiere ich auch darauf.\n> Mit {reward} kannst du mir über den Kopf streicheln, mich umarmen, küssen, kitzeln oder füttern.\n> Mit {punish} kannst du mir einen Klaps geben, mich beißen, kneifen, mir den Hintern versohlen oder mich quetschen.",
+          "Diese Gesten merke ich mir. Wie ich reagiere, hängt davon ab, wie du mich behandelst.\n> Mit {reward} kannst du einer Persona über den Kopf streicheln, sie umarmen, küssen, kitzeln oder füttern.\n> Mit {punish} kannst du ihr einen Bonk verpassen, sie beißen, zwicken, ihr einen Klaps geben oder sie fest drücken.",
         footer: "Sind mehrere Personas aktiv, wähle aus, welche du meinst.",
       },
       memory_tagging: {
         title: "Persönliche Erinnerungen mit Tags (fortgeschritten)",
         description:
-          "Du kannst persönliche Erinnerungen mit Stichwörtern oder `#channel`-Tags versehen. Ob diese Tags den Abruf einschränken, legst du in den Einstellungen fest.\n> **Stichwörter**: Eine Erinnerung mit Stichwort rufe ich nur ab, wenn das Wort im Gespräch fällt. Eine Erinnerung ohne Tags ist immer aktiv.\n> **Kanäle**: Mit einem `#channel`-Tag beschränkst du eine persönliche Erinnerung auf einen Kanal. Für Servererinnerungen und Dokumente wählst du die Kanäle unter `/memories` aus.\n\nAktiviere die Tags unter {configAdvancedMemory}. Mit {toolPromptSnapshot} siehst du genau, welche Erinnerungen gerade aktiv sind.\n> Für das Wissen über deine Welt gelten eigene Regeln. Lorebucheinträge unter `/memories` haben eigene Stichwörter und die Einstellung „Immer aktiv“.",
+          "Persönliche Erinnerungen können Stichwörter oder `#channel`-Tags tragen. Die Tagging-Einstellung legt fest, ob diese Tags den Abruf einschränken.\n> **Stichwörter**: Eine Erinnerung mit Stichwort wird nur aktiv, wenn das Wort im Gespräch vorkommt. Eine Erinnerung ohne Tags ist immer aktiv.\n> **Kanäle**: Mit einem `#channel`-Tag lässt sich eine persönliche Erinnerung auf einen Kanal beschränken. Für Servererinnerungen und Dokumente werden die Kanäle stattdessen unter `/memories` ausgewählt.\n\nTagging wird unter {configAdvancedMemory} aktiviert. Mit {toolPromptSnapshot} lässt sich genau sehen, welche Erinnerungen gerade aktiv sind.\n> Für Weltwissen gelten eigene Regeln: Lorebucheinträge unter `/memories` haben eigene Stichwörter und die Einstellung „Immer aktiv“.",
         footer: "Auch hochgeladene Dokumente und Wissen aus Chatverläufen kannst du auf bestimmte Kanäle beschränken.",
       },
     },
@@ -460,7 +460,7 @@ export default {
         "Sag einfach „Erinnere mich um 14:30 Uhr ans Dehnen“ oder „Poste jeden Morgen die Frage fürs Stand-up“. Ich richte die Aufgabe ein und bestätige dir die Einzelheiten.",
       changing_title: "Aufgabe ändern oder löschen",
       changing_body:
-        "Mit {scheduledTaskEdit} bearbeitest du Inhalt, nächsten Termin und Wiederholungsintervall einer Aufgabe. Dort bestimmst du auch, ob ich dich dabei erwähne. Mit {scheduledTaskRemove} löschst du die Aufgabe.",
+        "Mit {scheduledTaskEdit} bearbeitest du Inhalt, nächsten Termin und Wiederholungsintervall einer Aufgabe. Dort legst du auch fest, ob der Bot dich dabei erwähnt. Mit {scheduledTaskRemove} löschst du die Aufgabe.",
       who_title: "Wer darf was bearbeiten?",
       who_body:
         "Eigene Aufgaben kannst du immer bearbeiten. Wer den Server verwaltet, darf alle Aufgaben bearbeiten, weil die Nachrichten in einem gemeinsamen Kanal erscheinen.\n> Für alle Termine gilt die bei der Einrichtung gewählte Zeitzone. Prüfe sie lieber, bevor du dich auf einen Wecker für 6 Uhr morgens verlässt.",
@@ -468,7 +468,7 @@ export default {
     server_moderation: {
       title: "Servermoderation",
       description:
-        "Mit der Berechtigung „Server verwalten“ kannst du unter {configTriggerAccess} einschränken, welche Kanäle, Rollen und Personas mich auslösen dürfen. Unter {moderation} findest du diese Servereinstellungen.\n> **Mitgliederzugriff**: Was Mitglieder verwalten dürfen und welche Modelle sie nutzen können.\n> **Kontingente**: Wie viel ich auf diesem Server generieren darf.\n> **Nutzersperrliste**: Welche Mitglieder ich ignorieren muss.",
+        "Mit der Berechtigung „Server verwalten“ kannst du unter {configTriggerAccess} einschränken, welche Kanäle, Rollen und Personas mich auslösen dürfen. Unter {moderation} findest du diese Servereinstellungen.\n> **Mitgliederzugriff**: Was Mitglieder verwalten dürfen und welche Modelle sie nutzen können.\n> **Kontingente**: Wie viel auf diesem Server generiert werden darf.\n> **Nutzersperrliste**: Welche Mitglieder ich ignorieren muss.",
       blacklisting: {
         title: "Nutzersperrliste",
         description:
@@ -481,7 +481,7 @@ export default {
       description: "Mit Kontingenten vermeidest du, dass jemand versehentlich das ganze Monatsguthaben verbraucht.",
       spent_title: "Wie wird der Verbrauch gezählt?",
       spent_body:
-        "Für Text, Bilder und Videos gibt es getrennte Kontingente. Jede Anfrage zählt sowohl für das Mitglied als auch für den gesamten Server. Sobald eines der beiden Kontingente erschöpft ist, lehne ich die Anfrage ab.\n> Dann sage ich dir, welches Kontingent aufgebraucht ist und wann es wieder zur Verfügung steht.",
+        "Für Text, Bilder und Videos gibt es getrennte Kontingente. Jede Anfrage zählt sowohl für das Mitglied als auch für den gesamten Server. Sobald eines der beiden Kontingente erschöpft ist, wird die Anfrage abgelehnt.\n> Eine Ablehnung zeigt, welches Kontingent aufgebraucht ist und wann es wieder zur Verfügung steht.",
       limits_title: "Limits festlegen",
       limits_body:
         "Unter {moderationQuotas} legst du das Tageslimit für jedes Kontingent fest. Du kannst einzelne Kontingente auch unbegrenzt lassen.",
@@ -489,7 +489,7 @@ export default {
       starting_over_body:
         "Mit {quotaResetUser} setzt du den Tagesverbrauch eines Mitglieds zurück, mit {quotaResetGlobal} den des ganzen Servers. Für beides brauchst du die Berechtigung „Server verwalten“.",
       footer:
-        "Ich setze den Verbrauch täglich zurück. Soll jemand nicht so lange warten müssen, kannst du das auch selbst tun.",
+        "Der Verbrauch wird täglich automatisch zurückgesetzt. Soll jemand nicht so lange warten müssen, kannst du das manuell tun.",
     },
     age_restricted_commands: {
       title: "Befehle mit Altersbeschränkung",
@@ -508,13 +508,13 @@ export default {
       description: "Bei BYOK („Bring Your Own Key“) zahlt jedes Mitglied die eigenen Antworten beim eigenen Anbieter.",
       changes_title: "Was ändert sich?",
       changes_body:
-        "Bei aktivem BYOK antworte ich nur Mitgliedern, die einen persönlichen Anbieter gespeichert haben. Auf den Serveranbieter greife ich für sie auch im Ausnahmefall nicht zurück.\n> Aktiviere BYOK unter {moderationMemberAccess} oder wähle es gleich bei {setup} aus.",
+        "Bei aktivem BYOK erhalten nur Mitglieder mit einem eigenen gespeicherten Anbieter Antworten. Der Serveranbieter steht ihnen auch bei einem Ausfall nicht als Ersatz zur Verfügung.\n> Aktiviere BYOK unter {moderationMemberAccess} oder wähle es gleich bei {setup} aus.",
       suits_title: "Für wen lohnt sich das?",
       suits_body:
         "Auf großen oder öffentlichen Servern kann das Guthaben eines gemeinsamen API-Schlüssels schnell aufgebraucht sein. Auf kleinen Servern ist ein gemeinsamer Anbieter meist praktischer.",
       members_title: "Was müssen Mitglieder tun?",
       members_body:
-        "Jedes Mitglied speichert unter {personalProviders} einen Schlüssel. Die Anleitung dazu steht unter Einrichtung > Persönliches Profil > **Persönliche Anbieter (fortgeschritten)**.",
+        "Speichere unter {personalProviders} einen Schlüssel. Zeig den Mitgliedern die Anleitung unter Einrichtung > Persönliches Profil > **Persönliche Anbieter (fortgeschritten)**.",
       footer:
         "Diese Option gibt es nur auf Servern. In Direktnachrichten gibt es keine weiteren Mitglieder, die eigene Schlüssel mitbringen könnten.",
     },
@@ -530,7 +530,7 @@ export default {
         "Die Vorlage bestimmt die Reihenfolge der Prompt-Teile und die Anweisungen vor und nach dem Gespräch.\n> Eine aktive Vorlage ersetzt den Systemprompt aus {configBehaviorGeneral} und den Persona-Prompt aus {configPersonaAdvanced}.",
       still_applies_title: "Was bleibt erhalten?",
       still_applies_body:
-        "Ich sende weiterhin die Eigenschaften der Persona, Beispieldialoge, Erinnerungen und Tools. Die Vorlage legt fest, wo diese Inhalte stehen.",
+        "Eigenschaften der Persona, Beispieldialoge, Erinnerungen und Tools werden weiterhin gesendet. Die Vorlage legt fest, wo diese Inhalte stehen.",
       footer: "Deaktiviere die Vorlage, um wieder meinen eigenen Prompt-Aufbau zu nutzen. Dabei geht nichts verloren.",
     },
     mcp_servers: {

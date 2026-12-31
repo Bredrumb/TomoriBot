@@ -157,7 +157,7 @@ export default {
     outdated_panel:
       "Nutze `/personal import` für deine eigenen Einstellungen oder Erinnerungen. Für Server- oder DM-Daten nutze `/import`.",
     section_skills_description:
-      "Ersetze alle gespeicherten Skills, einschließlich ihrer Prompts und Einsatzbedingungen.",
+      "Ersetze alle gespeicherten Skills samt Prompts und Regeln dafür, wann ich sie nutzen darf.",
     section_skills_label: "Server-Skills",
   },
 };

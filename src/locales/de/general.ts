@@ -99,13 +99,13 @@ export default {
       tomori_updating_description:
         "Ich bekomme gerade ein Update und bin gleich zurück. Versuch es in ein paar Augenblicken noch einmal!",
       tomori_not_setup_dm_footer:
-        "Direktnachrichten haben eine eigene private Einrichtung. Die meisten Servereinstellungen gelten daher sinngemäß auch dort.",
+        "Direktnachrichten richtest du separat ein. Die meisten Servereinstellungen gelten auch dort.",
       api_key_missing_title: "API-Schlüssel fehlt",
       api_key_missing_description:
         "Damit ich antworten kann, brauche ich einen aktiven Anbieter. Ein Mitglied mit der Berechtigung **Server verwalten** kann mich mit `/setup` einrichten oder mit `/providers` einen Anbieter speichern.",
       api_key_error_title: "Fehler beim API-Schlüssel",
       api_key_error_description:
-        "Ich konnte die gespeicherten Zugangsdaten des Anbieters nicht abrufen oder entschlüsseln. Richte sie mit `/providers` erneut ein.",
+        "Die gespeicherten Zugangsdaten des Anbieters konnten nicht abgerufen oder entschlüsselt werden. Richte sie mit `/providers` erneut ein.",
       database_unavailable_title: "Datenbank nicht erreichbar",
       database_unavailable_description:
         "Ich erreiche meine Datenbank gerade nicht und kann deshalb die Einstellungen dieses Servers nicht abrufen. Alles ist noch da und es wurden keine Einstellungen geändert. Versuch es gleich noch einmal.",
@@ -165,12 +165,12 @@ export default {
         "Ich konnte diese Sprachnachricht nicht transkribieren. Versuch es erneut oder schick die Nachricht als Text.",
       web_search_failed: {
         description:
-          "Keine der hier verfügbaren Suchmaschinen hat funktioniert. Versuche es in ein paar Minuten erneut.",
+          "Keine der Suchmaschinen, die ich hier nutzen kann, hat funktioniert. Versuch es in ein paar Minuten noch mal.",
         title: "Websuche fehlgeschlagen",
       },
       web_search_needs_setup: {
         description:
-          "Hier ist keine funktionierende Suchmaschine eingerichtet. Ein Mitglied mit `Server verwalten` kann unter `/providers` einen Brave-Search-Schlüssel hinzufügen oder unter `/config` > Plugins > MCP-Server eine Such-MCP-Verbindung einrichten. Der Bot-Host kann auch SearXNG starten. Siehe [Websuche](https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/web-search/).",
+          "Ich habe hier keine funktionierende Suchmaschine. Ein Mitglied mit `Server verwalten` kann unter `/providers` einen Brave-Search-Schlüssel hinzufügen oder unter `/config` > Plugins > MCP-Server eine Such-MCP-Verbindung einrichten. Wer den Bot betreibt, kann auch SearXNG einrichten. Siehe [Websuche](https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/web-search/).",
         title: "Websuche muss eingerichtet werden",
       },
     },
@@ -178,7 +178,7 @@ export default {
   rate_limit: {
     user_exceeded_title: "Anfragelimit erreicht",
     user_exceeded_description:
-      "Über alle Server hinweg werden gerade zu viele deiner Nachrichten gleichzeitig verarbeitet. Zum Schutz vor Missbrauch habe ich deinen letzten Aufruf verworfen. Warte, bis einige Nachrichten verarbeitet sind, bevor du weitere sendest.",
+      "Über alle Server hinweg werden gerade zu viele deiner Nachrichten gleichzeitig verarbeitet. Zum Schutz vor Missbrauch wurde dein letzter Aufruf verworfen. Warte, bis einige Nachrichten verarbeitet sind, bevor du weitere sendest.",
     server_exceeded_title: "Server überlastet",
     server_exceeded_description:
       "Auf diesem Server werden gerade so viele Nachrichten gleichzeitig verarbeitet, dass ich ausgelastet bin! Versuch es gleich noch einmal oder schreib mir auf einem anderen Server oder per Direktnachricht.",
@@ -205,7 +205,7 @@ export default {
     reminder_set_title: "⏰ {persona_nickname} hat eine Erinnerung eingerichtet",
     reminder_set_description: "Ich erinnere {user_nickname} um `{reminder_time}` an „**{reminder_purpose}**“.",
     reminder_set_footer:
-      "In {time_remaining} verschicke ich eine Erwähnung. Mit `/scheduled-task remove` kannst du Erinnerungen löschen.",
+      "In {time_remaining} wird eine Erwähnung verschickt. Mit `/scheduled-task remove` kannst du Erinnerungen löschen.",
     recurring_reminder_set_footer:
       "Erste Erwähnung in {time_remaining}.\nWiederholung: {repeat_text}\nMit `/scheduled-task remove` kannst du Erinnerungen löschen.",
     recurring_task_set_title: "🔁 {persona_nickname} hat eine wiederkehrende Aufgabe eingerichtet",
@@ -260,7 +260,7 @@ export default {
     removed_after_failures_description:
       "Der geplante Eintrag `{reminder_id}` ist {failed_occurrences} Mal in Folge fehlgeschlagen und konnte nicht in seinem Kanal veröffentlicht werden. Deshalb wurde er entfernt. Erstelle ihn erneut, sobald die Kanalberechtigungen oder der KI-Anbieter wieder funktionieren.\n**Ursprünglicher Inhalt:**",
     reminder_jail_description:
-      "Die Persona, die diese Erinnerung eingerichtet hat, sitzt im Gefängnis. Deshalb sende ich sie automatisch.",
+      "Ich sende diese Erinnerung automatisch, weil die zuständige Persona gerade im Gefängnis sitzt.",
     reminder_jail_title: "Erinnerung",
     task_jail_description:
       "Die Persona, mit der du diese Aufgabe geplant hast, sitzt im Gefängnis und konnte sie nicht ausführen.",

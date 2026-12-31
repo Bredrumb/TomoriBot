@@ -22,7 +22,7 @@ export default {
     cancel: "Abbrechen",
     retry: "Erneut versuchen",
     stale_warning:
-      "Der Abruf ist fehlgeschlagen. Die Daten sind eventuell veraltet. Änderungen sind erst nach erfolgreichem Abruf wieder möglich.",
+      "Die Daten konnten nicht neu geladen werden. Die angezeigten Werte sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn die Daten aktuell sind.",
     unavailable: "Die Vorlagendaten ließen sich nicht laden. Versuch es erneut.",
     not_setup: "Dieser Server ist noch nicht eingerichtet. Führe zuerst /setup aus.",
     add_modal_title: "Neue Vorlage hinzufügen",

@@ -6,7 +6,7 @@ export default {
     target_line: "**{persona_name}** mit `{model}` ({provider})",
     usage_line: "Etwa **{used}** von **{window}** Token belegt ({share})",
     usage_unknown_window:
-      "Etwa **{used}** Token belegt. Die Größe des Kontextfensters ist unbekannt. Das Raster zeigt nur die Zusammensetzung des Prompts.",
+      "Etwa **{used}** Token belegt. Ich kenne die Größe des Kontextfensters dieses Modells nicht. Deshalb zeigt das Raster nur, wie sich der Prompt zusammensetzt.",
     scale_line: "Ein Quadrat entspricht etwa **{tokens}** Token",
     circle_line: "Ein Kreis steht für einen Anteil unter einem Quadrat",
     cost_line: "Etwa **{cost}** Eingabekosten pro Antwort vor möglichen Cache-Rabatten",

@@ -1,23 +1,24 @@
 export default {
   setup: {
     description: "Richte TomoriBot ein und wähle den KI-Anbieter und die Persönlichkeit aus.",
-    language_description: "Wähle die Sprache für diese Einrichtung.",
+    language_description: "In welcher Sprache möchtest du die Einrichtung durchlaufen?",
     humanizer_option_none_label: "Aus",
     humanizer_option_none_desc:
-      "Verwendet den aktiven Systemprompt und bündelt Text zwischen Tool-Aufrufen zu einer Antwort.",
+      "Nutzt deinen Systemprompt und fasst den Text zwischen zwei Tool-Aufrufen zu einer Antwort zusammen.",
     humanizer_option_light_label: "Leicht",
-    humanizer_option_light_desc: "Sendet Nachrichten sofort einzeln mit deinem Systemprompt, ohne Tippanimation.",
+    humanizer_option_light_desc:
+      "Nutzt deinen Systemprompt und sendet jede Nachricht sofort einzeln, ohne Tippanzeige.",
     humanizer_option_default_label: "Standard",
     humanizer_option_default_desc: "Wie „Leicht“, mit Tippanzeige und zufälligen Denkpausen zwischen den Nachrichten.",
     humanizer_option_heavy_label: "Stark",
     humanizer_option_heavy_desc:
-      "Wie „Standard“, mit einzelnen Sätzen und lockerem Stil (Kleinschreibung, weniger Satzzeichen).",
+      "Wie „Standard“, aber Sätze werden einzeln gesendet und lockerer geschrieben (klein, weniger Satzzeichen).",
     next_steps_title: "Empfohlene nächste Schritte",
     learn_more_title: "Mehr erfahren",
     heads_up_title: "Noch ein paar Hinweise",
     channel_access_warning_field: "Hier kann ich noch nicht schreiben",
     channel_access_warning_value:
-      "Die Einrichtung ist abgeschlossen, aber meine Rolle darf diesen Kanal nicht sehen oder hier nicht schreiben. Gib meiner Rolle im Kanal oder in der Kategorie die Rechte **Kanal anzeigen**, **Nachrichten senden** und **Nachrichtenverlauf anzeigen**.",
+      "Die Einrichtung ist abgeschlossen. Ich kann hier nicht antworten, weil meiner Rolle die Berechtigung fehlt, den Kanal zu sehen oder Nachrichten zu senden. Gib meiner Rolle im Kanal oder in der Kategorie die Berechtigungen **Kanal anzeigen**, **Nachrichten senden** und **Nachrichtenverlauf anzeigen**.",
     zai_tos_warning_field: "Nutzungsbedingungen von Z.ai",
     zai_tos_warning_value:
       "Z.ai erlaubt inzwischen nur noch Programmieraufgaben und den Einsatz von Agenten. Allgemeine Chats mit Z.ai erfolgen auf eigenes Risiko und können gegen die Nutzungsbedingungen verstoßen.",
@@ -43,7 +44,7 @@ export default {
     broken_state_description:
       "Es gibt eine Persona, aber die Serverkonfiguration oder der Verweis auf das KI-Modell fehlt.\n\nWähle mit {model_text_command} ein funktionierendes Modell oder registriere mit {provider_add_command} einen neuen Anbieter.",
     already_setup_description:
-      "Ich bin für diesen Server schon eingerichtet. Ändere meine Einstellungen über `/config`, `/persona` oder `/memories`.\n\nMit `/providers` kannst du einen neuen Standardanbieter für Text registrieren und aktivieren.",
+      "Ich bin für diesen Server schon eingerichtet. Ändere meine Einstellungen über `/config`, `/persona` oder `/memories`.\n\nWenn du meinen Anbieter wechseln möchtest, kannst du mit `/providers` einen neuen Standardanbieter für Text registrieren und aktivieren.",
     wizard: {
       title: "TomoriBot einrichten",
       intro: "Erledige alle Punkte und schließe die Einrichtung ab.",
@@ -68,7 +69,7 @@ export default {
       policies_required: "Bestätige alle drei Punkte, um fortzufahren.",
       policies_denied: "Bei dieser Einrichtung musst du keine Richtlinien bestätigen.",
       provider_name: "KI-Anbieter",
-      provider_description: "Wähle, wie ich für Antworten auf ein KI-Modell zugreife.",
+      provider_description: "Wie soll der Bot für seine Antworten auf ein KI-Modell zugreifen?",
       provider_pending: "Kein Anbieter ausgewählt.",
       provider_hint:
         "Du brauchst einen API-Schlüssel? Öffne {help} und dann Einrichtung > Erste Schritte > API-Schlüssel besorgen.",
@@ -95,7 +96,7 @@ export default {
       settings_persona_placeholder: "Persona-Vorlage auswählen ...",
       settings_humanizer_label: "Humanizer-Vorlage",
       settings_humanizer_description:
-        "Wie menschlich soll ich antworten? Ohne Zusatzkosten oder Wartezeit. Anpassbar über /config.",
+        "Wie menschlich soll ich antworten? Regelbasiert, ohne Mehrkosten oder Wartezeit. Ändern in /config.",
       settings_humanizer_placeholder: "Antwortstil auswählen ...",
       settings_timezone_label: "Zeitverschiebung",
       settings_timezone_description: "Für Erinnerungen und Ortszeit. Leer lassen für UTC.",
@@ -172,14 +173,14 @@ export default {
       cancelled_title: "Einrichtung abgebrochen",
       cancelled_description: "Die Einrichtung wurde abgebrochen. Eingegebene Zugangsdaten wurden entfernt.",
       session_ended_title: "Sitzung beendet",
-      session_ended_description: "Diese Sitzung ist abgelaufen. Starte die Einrichtung mit /setup erneut.",
+      session_ended_description: "Diese Einrichtung ist nicht mehr verfügbar. Starte sie mit /setup erneut.",
       commit_failed_title: "Einrichtung nicht bestätigt",
       commit_failed_description: "Prüfe mit /setup, ob die Einrichtung abgeschlossen wurde.",
       change_failed_title: "Änderung nicht gespeichert",
       commit_in_progress: "Die Einrichtung wird bereits gespeichert. Warte einen Moment.",
       commit_in_progress_title: "Einrichtung wird gespeichert",
       receipt_footer_avatar_skipped_dm:
-        "In Direktnachrichten kann ich meinen Avatar nicht ändern. Der Avatar der Vorlage wurde übersprungen.",
+        "In Direktnachrichten sind keine Avatar-Updates möglich. Der Avatar der Vorlage wurde übersprungen.",
       receipt_footer_avatar_failed:
         "Der Avatar der Vorlage konnte auf diesem Server nicht aktualisiert werden. Du kannst ihn später erneut festlegen.",
       receipt_title: "Einrichtung abgeschlossen!",
@@ -221,7 +222,7 @@ export default {
       catalog_api_key_description:
         "Wird geprüft und verschlüsselt. Die Speicherung erfolgt erst nach Abschluss der Einrichtung.",
       catalog_api_key_help:
-        "Wo bekommst du einen API-Schlüssel? Öffne {help} und dann Einrichtung > Erste Schritte > API-Schlüssel besorgen.",
+        "Du weißt nicht, wo du einen API-Schlüssel bekommst? Öffne {help} > Einrichtung > Erste Schritte > API-Schlüssel besorgen.",
       catalog_api_key_placeholder: "Gib diesen Schlüssel niemals weiter",
       custom_endpoint_hint: "Für erfahrene Nutzer, die einen eigenen oder vertrauenswürdigen Endpunkt verwenden.",
       custom_endpoint_connection_pending: "Verbindung: nicht eingerichtet",

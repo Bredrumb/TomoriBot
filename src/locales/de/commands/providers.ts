@@ -4,7 +4,7 @@ export default {
     title: "Anbieter des Servers",
     personal_title: "Persönliche Anbieter",
     credential_missing:
-      "Für diese Konfiguration fehlt mir der API-Schlüssel. Füge ihn mit **Bearbeiten** erneut hinzu.",
+      "Ich habe für diese Konfiguration keinen API-Schlüssel. Füge ihn unter **Bearbeiten** erneut hinzu.",
     credential_retention:
       "Diese Installation löscht gespeicherte Schlüssel nach {days} Tagen ohne authentifizierte Anfragen.",
     selector_guidance: "Im Menü unten kannst du einen Anbieter oder Endpunkt **auswählen** oder **hinzufügen**.",
@@ -21,7 +21,7 @@ export default {
     retry: "Erneut versuchen",
     unavailable: "Die Anbieterdaten ließen sich nicht laden. Versuch es erneut.",
     stale_warning:
-      "Die Daten konnten nicht abgerufen werden und sind eventuell veraltet. Aktionen sind erst nach erfolgreichem Abruf wieder verfügbar.",
+      "Die Daten konnten nicht neu geladen werden. Die angezeigten Werte sind möglicherweise veraltet. Aktionen sind erst wieder möglich, wenn die Daten aktuell sind.",
     outdated_panel: "Diese Anbieteransicht ist veraltet. Führe {command} erneut aus.",
     not_setup: "Dieser Server ist noch nicht eingerichtet. Führe zuerst /setup aus.",
     not_setup_dm: "Dieser Direktchat ist noch nicht eingerichtet. Führe zuerst /setup aus.",
@@ -85,7 +85,7 @@ export default {
     add_provider_modal_title: "Neuen Anbieter hinzufügen",
     provider_label: "Anbieter",
     provider_elevenlabs: "ElevenLabs",
-    provider_elevenlabs_description: "Vorkonfigurierter Endpunkt für Sprachausgabe und Transkription",
+    provider_elevenlabs_description: "Modelle für Sprachausgabe und Transkription",
     provider_brave: "Brave Search",
     provider_brave_description: "Optionaler Anbieter für die Web- und Bildersuche",
     api_key_label: "API-Schlüssel",
@@ -112,7 +112,8 @@ export default {
     write_failed: "Der Anbieter ließ sich nicht speichern oder aktivieren. Versuch es erneut.",
     add_endpoint_modal_title: "Eigenen Endpunkt hinzufügen",
     endpoint_label_label: "Endpunktname",
-    endpoint_label_description: "Nur für Menüs und Modellgruppen. Dieser Name wird nicht an den Dienst gesendet.",
+    endpoint_label_description:
+      "Name in Modellmenüs und Sprachberichten. Gleiche Namen fassen Einträge zu einer Gruppe zusammen.",
     endpoint_label_placeholder: "z. B. ollama, koboldcpp, vllm, comfyui",
     endpoint_url_label: "Endpunkt-URL",
     endpoint_url_description:
@@ -202,8 +203,8 @@ export default {
       images: "Aktivieren, wenn das Modell gesendete Bilder lesen kann.",
       structured: "Aktivieren, wenn das Modell auf Anfrage streng gültiges JSON liefern kann.",
       "strict-roles": "Gleiche Rollen zusammenfassen und mit Nutzer beginnen. Für Proxys vor Claude aktivieren.",
-      prefix: "Angefangene Antworten fortsetzen lassen. Für Proxys vor DeepSeek oder Z.ai aktivieren.",
-      prefill: "Nur aktivieren, wenn das Modell meine Antwortanfänge fortsetzt, ohne neu anzusetzen oder abzulehnen.",
+      prefix: "Lass mich angefangene Antworten zum Fortsetzen zurückgeben. Für Proxys vor DeepSeek oder Z.ai.",
+      prefill: "Nur wenn das Modell fortsetzt, was ich vorgebe, ohne neu anzufangen oder abzulehnen.",
       "verbatim-tools":
         "Für Endpunkte ohne native Tool-Aufrufe. Fordert Aufrufe im Prompt an und liest sie aus dem Text.",
     },

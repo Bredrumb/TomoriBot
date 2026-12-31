@@ -28,8 +28,8 @@ export default {
       other_backup: "Ein anderes Mitglied besitzt 1 Ersatzschlüssel für **{name}**.",
       some_backups: "Andere Mitglieder besitzen {count} von {total} Ersatzschlüsseln für **{name}**.",
       one_of_backups: "Ein anderes Mitglied besitzt 1 von {total} Ersatzschlüsseln für **{name}**.",
-      unavailable_backup: "1 Ersatzschlüssel für **{name}** ließ sich nicht lesen.",
-      unavailable_backups: "{count} Ersatzschlüssel für **{name}** ließen sich nicht lesen.",
+      unavailable_backup: "Ich konnte einen Ersatzschlüssel für **{name}** nicht lesen.",
+      unavailable_backups: "Ich konnte {count} Ersatzschlüssel für **{name}** nicht lesen.",
       unverified:
         "Diesen Anbietern ist kein bestätigter Besitzer zugewiesen. Prüfe sie unter `/providers` auf **{source}**.",
       unverified_keys:
@@ -46,7 +46,7 @@ export default {
         "Wähle einen anderen Server, auf dem du und der Bot Mitglied seid. Auf beiden Servern brauchst du **Server verwalten**.",
       setup: "Führe `/setup` zuerst auf beiden Servern aus.",
       failed:
-        "Die ausgewählten Verbindungen konnten nicht geladen oder kopiert werden. Prüfe die gespeicherten Verbindungen und versuche es erneut.",
+        "Ich konnte die ausgewählten Verbindungen nicht laden oder kopieren. Prüfe die gespeicherten Verbindungen und versuch es erneut.",
       confirm: "Nach **{target}** kopieren?",
       from: "Von **{source}**",
       samplers: "Gespeicherte Sampler-Einstellungen werden mit jedem Anbieter kopiert.",

@@ -150,7 +150,8 @@ export default {
       "Mit `/personal export memories scope:persona` siehst du deine Erinnerungen. Serveradmins können `/export memories` für Servererinnerungen nutzen.",
     export_footer_persona_attributes_and_dialogues:
       "Mit `/persona export` siehst du alle Eigenschaften und Beispieldialoge in voller Länge.",
-    export_footer_server_config: "Mit `/export config` siehst du alle Werte in voller Länge.",
+    export_footer_server_config:
+      "Wer den Server verwaltet, kann mit `/export config` die vollständigen Werte einsehen.",
     field_global_personal_memories_with_count: "Globale persönliche Erinnerungen ({current} von {max} Plätzen belegt)",
     field_attributes_with_count: "Eigenschaften ({current} von {max} Plätzen belegt)",
     attribute_public_suffix: "[öffentlich]",
@@ -175,7 +176,7 @@ export default {
     field_user_byok_enabled:
       "Aktiv. Mitglieder brauchen einen eigenen Anbieter für Antworten, die sie selbst auslösen. Mit {toggle_command} änderst du das.",
     field_user_byok_disabled:
-      "Inaktiv. Für Antworten, die Mitglieder selbst auslösen, kann ich auf den Serveranbieter zurückgreifen. Mit {toggle_command} änderst du das.",
+      "Inaktiv. Bei Antworten, die Mitglieder selbst auslösen, kann der Bot auf den Serveranbieter zurückgreifen. Mit {toggle_command} änderst du das.",
     field_tool_use: "Tool-Nutzung",
     field_prompt_snapshot: "Prompt-Vorschau",
     field_short_term_memory: "Kurzzeitgedächtnis",
@@ -232,6 +233,6 @@ export default {
     field_deliberate_tool_context_turns: "Gesprächsrunden mit Tool-Kontext",
     history_permission_detail:
       "Gib mir in diesem Kanal die Berechtigung **Nachrichtenverlauf ansehen**, damit ich frühere Nachrichten lesen und direkt darauf antworten kann.",
-    history_permission_heading: "Frühere Nachrichten könnten mir fehlen",
+    history_permission_heading: "Vielleicht sehe ich frühere Nachrichten nicht",
   },
 };

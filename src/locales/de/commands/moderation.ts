@@ -9,7 +9,7 @@ export default {
     guild_only: "Die Moderationsansicht ist nur auf Servern verfügbar.",
     unavailable: "Die Moderationseinstellungen konnten nicht geladen werden. Versuche es erneut.",
     stale_warning:
-      "Die Daten konnten nicht gelesen werden und sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn sich die Daten neu laden lassen.",
+      "Die Daten konnten nicht neu geladen werden. Die angezeigten Werte sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn die Daten aktuell sind.",
     retry: "Erneut versuchen",
 
     category_member_access: "Mitgliederzugriff",
@@ -28,7 +28,7 @@ export default {
       "🔴 Mitglieder können weder vollständige Prompts einsehen noch Prompt-Schnappschüsse erstellen.",
     edit_permissions: "Berechtigungen bearbeiten",
     member_access_personaexport_enabled:
-      "Mitglieder dürfen Karten und Pakete samt Charakterreferenz und optionaler Stimmprobe veröffentlichen.",
+      "Mitglieder dürfen Persona-Karten und Pakete samt Charakterreferenzen und Stimmproben öffentlich exportieren.",
     member_access_personaexport_disabled:
       "Nur mit „Server verwalten“ lassen sich Persona-Karten und Pakete exportieren.",
     model_access_title: "Zugriff auf Servermodelle",
@@ -51,7 +51,7 @@ export default {
       "Die Mitgliedsrechte entsprechen bereits deiner Auswahl. Es war keine Änderung nötig.",
     member_access_failed: "Mitgliederzugriff nicht aktualisiert",
     member_access_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen oder die Berechtigungen haben sich geändert. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern oder deine Rechte haben sich geändert. Versuche es erneut, um die Einstellungen neu zu laden.",
     member_access_invalid_input:
       "Das Formular konnte nicht verarbeitet werden. Öffne den Editor erneut und versuche es noch einmal.",
 
@@ -79,7 +79,7 @@ export default {
       "{user_name} ist ein Bot und kann nicht auf die Sperrliste gesetzt werden.",
     user_blacklist_add_failed: "Sperrliste nicht aktualisiert",
     user_blacklist_add_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     user_blacklist_add_invalid_user:
       "Das ausgewählte Mitglied wurde nicht gefunden oder ist nicht mehr auf diesem Server.",
     user_blacklist_add_invalid_input:
@@ -101,7 +101,7 @@ export default {
     user_blacklist_option_persona: "Persona-Einschränkung",
     user_blacklist_remove_failed: "Entfernen fehlgeschlagen",
     user_blacklist_remove_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     changed_receipt: "Sperrliste geändert",
     changed_receipt_detail: "Dieser Eintrag steht nicht mehr auf der Sperrliste. Du siehst jetzt den aktuellen Stand.",
 
@@ -114,7 +114,7 @@ export default {
     page_roles_description: "Rollen, die Antworten auslösen dürfen",
 
     whitelist_channels_count: "Freigegebene Kanäle `({count})`",
-    whitelist_channels_description: "Nur in folgenden Kanälen kannst du Antworten von mir auslösen:",
+    whitelist_channels_description: "Ich reagiere nur in folgenden Kanälen:",
     whitelist_channels_empty:
       "Ich kann in jedem zugänglichen Kanal antworten, unter Beachtung der Einschränkungen einzelner Personas.",
     cooldown_inherited: "Serverweite Abklingzeit übernommen",
@@ -141,7 +141,7 @@ export default {
       "Die Freigaben aller {count} Kanäle entsprechen bereits deiner Auswahl. Es war keine Änderung nötig.",
     whitelist_channel_add_failed: "Kanalfreigaben nicht aktualisiert",
     whitelist_channel_add_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     whitelist_channel_add_invalid_channel:
       "Der gewählte Kanal wurde nicht gefunden, kann nicht freigegeben werden oder gehört nicht mehr zu diesem Server.",
     whitelist_channel_add_invalid_type: "Wähle für die Abklingzeit „Aus“, „Pro Nutzer“, „Pro Kanal“ oder „Serverweit“.",
@@ -155,7 +155,7 @@ export default {
     whitelist_channel_remove_batch_success_detail: "{count} Kanäle von der Freigabeliste entfernt.",
     whitelist_channel_remove_failed: "Kanal konnte nicht entfernt werden",
     whitelist_channel_remove_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     whitelist_changed_receipt: "Freigabeliste geändert",
     whitelist_changed_receipt_detail:
       "Dieser Kanal steht nicht mehr auf der Freigabeliste. Du siehst jetzt den aktuellen Stand.",
@@ -197,7 +197,7 @@ export default {
     whitelist_role_add_unchanged_detail: "{role} steht bereits auf der Freigabeliste. Es war keine Änderung nötig.",
     whitelist_role_add_failed: "Rollenfreigaben nicht aktualisiert",
     whitelist_role_add_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     whitelist_role_remove_title: "Rolle von der Freigabeliste entfernen",
     whitelist_role_bulk_remove_title: "Rollen entfernen",
     whitelist_role_remove_description: "{role} von der Freigabeliste entfernen?",
@@ -206,7 +206,7 @@ export default {
     whitelist_role_remove_batch_success_detail: "{count} Rollen von der Freigabeliste entfernt.",
     whitelist_role_remove_failed: "Rolle konnte nicht entfernt werden",
     whitelist_role_remove_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     remove_user_blacklist_group_title: "Gesperrte Mitglieder",
     remove_whitelist_channel_group_title: "Freigegebene Kanäle",
     remove_whitelist_role_group_title: "Freigegebene Rollen",
@@ -245,7 +245,7 @@ export default {
       "Die Kontingente für „{type_lower}“ entsprechen bereits deiner Auswahl. Es war keine Änderung nötig.",
     quota_edit_failed: "Kontingente nicht aktualisiert",
     quota_edit_failed_detail:
-      "Das Speichern in der Datenbank ist fehlgeschlagen. Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+      "Die Datenbank konnte die Änderungen nicht speichern. Versuche es erneut, um die Einstellungen neu zu laden.",
     quota_edit_invalid_input:
       "Die eingegebenen Werte sind ungültig. Prüfe die zulässigen Grenzen und versuche es erneut.",
     quota_type_image: "Bilderzeugung",

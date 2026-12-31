@@ -4,16 +4,16 @@ export default {
       invalid_image_title: "Ungültiges Bild",
       invalid_image_description: "Lade für die Charakterreferenz ein Bild als Anhang hoch.",
       download_failed_title: "Download fehlgeschlagen",
-      download_failed_description: "Ich konnte das ausgewählte Bild nicht herunterladen. Versuch es bitte erneut.",
+      download_failed_description: "Das ausgewählte Bild konnte nicht heruntergeladen werden. Versuch es bitte erneut.",
       conversion_failed_title: "Bildkonvertierung fehlgeschlagen",
       conversion_failed_description:
         "Ich konnte das Bild zum Speichern nicht in eine PNG-Datei umwandeln. Versuch es mit einem anderen Bild.",
       success_title: "Referenzbild aktualisiert",
-      success_me_description: "Ich habe dein Referenzbild aktualisiert.",
-      success_persona_description: "Ich habe das Referenzbild für **{persona_name}** aktualisiert.",
+      success_me_description: "Referenzbild aktualisiert.",
+      success_persona_description: "Referenzbild für **{persona_name}** aktualisiert.",
       cleared_title: "Referenzbild entfernt",
-      cleared_me_description: "Ich habe dein Referenzbild entfernt.",
-      cleared_persona_description: "Ich habe das Referenzbild für **{persona_name}** entfernt.",
+      cleared_me_description: "Referenzbild entfernt.",
+      cleared_persona_description: "Referenzbild für **{persona_name}** entfernt.",
     },
     rag: {
       disabled_title: "Dokumentensuche (RAG) deaktiviert",
@@ -32,7 +32,7 @@ export default {
         "Ich konnte meine Berechtigungen für diesen Kanal nicht prüfen und antworte hier deshalb vorerst nicht. Versuch es gleich noch einmal. Falls das Problem bestehen bleibt, prüfe die Berechtigungen meiner Rolle.",
       timed_out_title: "Ich habe einen Timeout",
       timed_out_description:
-        "Die Moderation hat mir auf diesem Server einen Timeout gegeben. Discord blockiert meine Nachrichten bis {time}. Wenn ich früher wieder antworten soll, hebe den Timeout in meinem Mitgliedsprofil auf.",
+        "Auf diesem Server wurde ein Timeout für mich verhängt. Discord blockiert meine Nachrichten bis {time}. Du kannst den Timeout in meinem Mitgliedsprofil vorzeitig aufheben.",
       send_refused_title: "Discord hat meine letzte Nachricht abgelehnt",
       send_refused_description:
         "Discord hat meine letzte Nachricht in diesem Kanal abgelehnt. Meistens liegt das an geänderten Berechtigungen oder einem Timeout. Ich versuche es hier {time} erneut.",

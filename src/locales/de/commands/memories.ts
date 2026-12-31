@@ -10,7 +10,7 @@ export default {
     outdated_panel: "Diese Erinnerungsansicht ist veraltet. Führe /memories erneut aus.",
     unavailable: "Die Servererinnerungen konnten nicht geladen werden. Versuche es erneut.",
     stale_warning:
-      "Die Daten konnten nicht gelesen werden und sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn sich die Daten neu laden lassen.",
+      "Die Daten konnten nicht neu geladen werden. Die angezeigten Werte sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn die Daten aktuell sind.",
     retry: "Erneut versuchen",
     memories_title:
       "[Servererinnerungen](https://docs.tomoribot.app/en/features/knowledge/memory/long-term-memory/#personal-vs-server-memories)",
@@ -155,12 +155,12 @@ export default {
     vectorized_detail: "„{name}“ mit {chunks} Abschnitten erstellt und die ursprüngliche Erinnerung entfernt.",
     vectorize_working_heading: "Vektorisierung läuft",
     vectorize_working_detail:
-      "Vor der Umwandlung in ein Dokument erstelle ich ein Embedding der Erinnerung. Das kann kurz dauern.",
+      "Vor der Umwandlung in ein Dokument wird ein Embedding der Erinnerung erstellt. Das kann kurz dauern.",
     document_working_heading: "Upload läuft",
     document_working_detail: "Je nach Größe des Dokuments kann es etwas dauern, die Embeddings zu erstellen.",
     document_reembed_working_heading: "Embeddings werden neu erstellt",
     document_reembed_working_detail:
-      "Ich erstelle die Embeddings der gespeicherten Dokumente für das aktive Modell neu. Das kann kurz dauern.",
+      "Die Embeddings der gespeicherten Dokumente werden mit dem aktiven Modell neu erstellt. Das kann kurz dauern.",
     vectorize_partial_failure_heading: "Dokument erstellt, Erinnerung behalten",
     vectorize_partial_failure_detail:
       "„{name}“ wurde erstellt. Die ursprüngliche Erinnerung konnte nicht entfernt werden. Entferne sie manuell.",
@@ -230,8 +230,7 @@ export default {
     lorebook_export_empty_heading: "Keine Einträge zum Exportieren",
     lorebook_export_empty_detail: "Dieses Lorebook enthält keine Einträge.",
     lorebook_export_sent_heading: "Lorebook gesendet",
-    lorebook_export_sent_detail:
-      "Ich habe dir **{name}** als SillyTavern-World-Info-JSON per Direktnachricht gesendet.",
+    lorebook_export_sent_detail: "Du hast **{name}** als SillyTavern-World-Info-JSON per Direktnachricht erhalten.",
     lorebook_export_dm_failed:
       "Ich konnte dir keine Direktnachricht senden und habe das Lorebook hier angehängt. Speichere es jetzt, bevor diese Nachricht verschwindet.",
     lorebook_import_no_book_heading: "Kein Character Book gefunden",
@@ -288,7 +287,7 @@ export default {
     lorebook_logic_none: "Kein Zusatzwort (NOR)",
     lorebook_logic_all: "Alle Zusatzwörter (AND)",
     lorebook_scan_depth_label: "Suchtiefe",
-    lorebook_scan_depth_description: "Wie viele der letzten Nachrichten soll ich durchsuchen? (1 bis 100)",
+    lorebook_scan_depth_description: "Wie viele der letzten Nachrichten möchtest du durchsuchen? (1 bis 100)",
     lorebook_trigger_chance_label: "Auslösewahrscheinlichkeit",
     lorebook_trigger_chance_description:
       "Wahrscheinlichkeit in Prozent (0 bis 100). Bei 0 wird der Eintrag nie aktiviert.",

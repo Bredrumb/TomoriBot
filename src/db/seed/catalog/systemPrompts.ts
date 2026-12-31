@@ -130,7 +130,7 @@ Before every reply, {bot} silently asks:
           "zh-CN": "默认提示词，加上精准动漫标签与角色服装的指引。",
         },
         names: {
-          de: "Standard mit Bildexpertise",
+          de: "Standard + Experte für Bildgenerierung",
           ja: "デフォルト＋画像生成エキスパート",
           "pt-BR": "Padrão + Especialista em Geração de Imagens",
           "es-419": "Predeterminado + Experto en Generación de Imágenes",

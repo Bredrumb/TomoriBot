@@ -6,7 +6,7 @@ export default {
     empty_dm: "Dieser Direktchat hat noch keine MCPs.",
     unavailable: "Die MCP-Einträge ließen sich nicht laden. Versuch es erneut.",
     stale_warning:
-      "Der Abruf ist fehlgeschlagen. Die Daten sind eventuell veraltet. Änderungen sind erst nach erfolgreichem Abruf wieder möglich.",
+      "Die Daten konnten nicht neu geladen werden. Die angezeigten Werte sind möglicherweise veraltet. Änderungen sind erst wieder möglich, wenn die Daten aktuell sind.",
     read_unavailable: "Die aktuellen MCP-Einträge ließen sich nicht sicher laden.",
     retry: "Erneut versuchen",
     add: "+ MCP hinzufügen",

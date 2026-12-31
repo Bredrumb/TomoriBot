@@ -14,7 +14,7 @@ export default {
       model_description: "Modell nur für diese Erstellung verwenden. Leer lassen für dein Standardmodell",
       description: "KI-Bild aus deinem Prompt oder der aktuellen Szene im Kanal erstellen",
       mode_description: "Wie soll das Bild entstehen?",
-      mode_choice_manual: "Eigenen Prompt schreiben",
+      mode_choice_manual: "Meinen eigenen Prompt schreiben",
       mode_choice_auto: "Zeichnen, was gerade passiert",
       modal: {
         title: "Bild erstellen",
@@ -115,7 +115,7 @@ export default {
       invalid_fps_description: "Gib eine ganze Zahl zwischen 1 und {max} ein oder lass das Feld leer.",
       success_title: "Video erfolgreich erstellt!",
       success_description: "Mit `{model}` in {elapsed} s erstellt.\n**Prompt:** {prompt}",
-      generating_title: "🎬 Erstelle Video …",
+      generating_title: "🎬 Video wird erstellt …",
       generating_description: "Dein Video wird erstellt. Das dauert meist 1-3 Minuten. Bitte warte …",
       disabled_title: "Videoerstellung deaktiviert",
       disabled_description:
@@ -188,7 +188,7 @@ export default {
         "`{option}` passt zu keiner Persona, die du in diesem Kanal verwenden kannst. Wähle eine aus den Vorschlägen.",
       speakers_changed_description:
         "Eine ausgewählte Persona wurde entfernt oder kann in diesem Kanal nicht mehr sprechen. Führe `/generate scene` erneut aus.",
-      success_title: "🎬 Erstelle Szene …",
+      success_title: "🎬 Szene wird erstellt …",
       success_order_line: "**Sprechreihenfolge:** {order}",
       success_rounds_line: "**Runden:** {rounds} · Beiträge: {turns}",
       success_instructions_line: "**Anweisungen:** {instructions}",
@@ -221,7 +221,7 @@ export default {
       voice_design_description: "Stimme nur für diese Nachricht beschreiben. Die Beschreibung wird nicht gespeichert",
       channel_only_title: "Serverkanal erforderlich",
       channel_only_description:
-        "Für Sprachnachrichten unter dem Namen und Avatar einer Persona brauche ich einen Webhook. In Direktnachrichten gibt es keine Webhooks. Nutze den Befehl in einem Textkanal oder Thread auf einem Server.",
+        "Sprachnachrichten werden unter dem Namen und Avatar einer Persona gesendet, dafür ist ein Webhook nötig. In Direktnachrichten gibt es keine Webhooks. Führe den Befehl in einem Textkanal oder Thread auf einem Server aus.",
       disabled_title: "Sprachnachrichten deaktiviert",
       disabled_description:
         "Sprachnachrichten sind auf diesem Server deaktiviert. Mitglieder mit der Berechtigung `Server verwalten` können sie unter `/config` > Plugins > Verfügbare Tools aktivieren.",

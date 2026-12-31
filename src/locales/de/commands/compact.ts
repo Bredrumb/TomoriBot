@@ -17,7 +17,7 @@ export default {
       system_prompt_label: "Systemprompt",
       system_prompt_placeholder: "Passe im Systemprompt an, wie die Zusammenfassung erstellt wird.",
     },
-    processing_title: "⏳ Erstelle Zusammenfassung",
+    processing_title: "⏳ Zusammenfassung wird erstellt",
     processing_description: "Ich fasse gerade den jüngsten Gesprächsverlauf zusammen …",
     success_title: "✅ Zusammenfassung gepostet",
     success_description: "Deine Kurzzusammenfassung wurde in diesem Kanal gepostet.",
@@ -60,7 +60,7 @@ export default {
     save_as_doc_name_description: "Name im Dokumentenspeicher (max. 64 Zeichen).",
     save_as_doc_persona_label: "Persona",
     save_as_doc_persona_description:
-      "Welche Persona darf das Dokument nutzen? „Alle Personas“ gibt es für den ganzen Server frei.",
+      "Welche Persona darf das Dokument nutzen? Lass „Alle Personas“ ausgewählt, um es serverweit freizugeben.",
     save_as_doc_persona_question: "Welche Persona darf dieses Dokument verwenden?",
     save_as_doc_persona_all: "Alle Personas",
     save_as_doc_persona_all_description: "Jede Persona auf diesem Server kann es nutzen.",

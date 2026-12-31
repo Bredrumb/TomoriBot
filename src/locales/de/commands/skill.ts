@@ -3,7 +3,7 @@ export default {
     description: "Führe einen auf diesem Server gespeicherten Skill im aktuellen Gespräch aus.",
     skill_description: "Wähle einen auf diesem Server gespeicherten Skill oder gib seinen vollständigen Namen ein.",
     choice_separator: ": ",
-    persona_description: "Wähle eine Persona aus oder lasse das Feld leer, damit ich automatisch eine auswähle.",
+    persona_description: "Wähle eine Persona aus oder lasse das Feld für die automatische Auswahl leer.",
     input_description: "Gib den Skill-Text oder zusätzliche Anweisungen für diese Antwort ein.",
     input_required_title: "Dieser Skill benötigt eine Eingabe",
     input_required_description: "Führe `/skill` erneut aus und ergänze den Text im Feld `input`.",
@@ -11,7 +11,7 @@ export default {
     prompt_too_long_description:
       "Versuche es mit einer kürzeren Eingabe. Der gespeicherte Prompt verwendet deine Eingabe mehrmals und überschreitet dadurch 4.000 Zeichen.",
     success_title: "Skill gestartet",
-    success_description: "Ich führe **{skill}** im aktuellen Gespräch aus.",
+    success_description: "**{skill}** wird im aktuellen Gespräch ausgeführt.",
     no_messages_description: "Sende zuerst eine Nachricht in diesem Kanal, bevor du `/skill` ausführst.",
     cooldown_active:
       "Warte **{seconds}** Sekunden, bevor du `/skill` erneut verwendest. Nachrichten teilen sich dieses Abklinglimit.",

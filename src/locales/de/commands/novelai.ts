@@ -42,7 +42,7 @@ export default {
         field_orientation: "Ausrichtung",
         no_model_title: "NovelAI-Bildmodell erforderlich",
         no_model_description:
-          "Die Bilderstellung mit NovelAI ist deaktiviert. Wähle zuerst unter `/config` > Modelle > Modelle wechseln ein NovelAI-Bildmodell.",
+          "Die Bilderstellung mit NovelAI ist gerade deaktiviert. Wähle unter `/config` > Modelle > Modelle wechseln > Verfügbare Bildmodelle ändern ein NovelAI-Modell.",
         no_api_key_title: "NovelAI-API-Schlüssel erforderlich",
         no_api_key_description:
           "Für diesen Server fehlen NovelAI-Zugangsdaten. Speichere sie mit `/providers` oder wähle NovelAI als Hauptanbieter.",

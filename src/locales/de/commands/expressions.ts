@@ -17,12 +17,12 @@ export default {
       already_initialized_description: "Alle Emojis und Sticker sind bereits analysiert und eingeordnet.",
       partial_success_title: "Teilweise erfolgreich",
       partial_success_description:
-        "{successful} von {total} Ausdrücken analysiert. Bei {failed} weiteren Ausdrücken schlug die Verarbeitung mehrfach fehl. Ich habe sie übersprungen. Prüfe die Bot-Protokolle oder versuche es später erneut mit `/expressions initialize`.",
+        "{successful} von {total} Ausdrücken analysiert. Bei {failed} weiteren Ausdrücken schlug die Verarbeitung mehrfach fehl, sie wurden übersprungen. Prüfe die Bot-Protokolle oder versuche es später erneut mit `/expressions initialize`.",
       no_matches_title: "Keine Treffer",
       no_matches_description:
         "Die KI hat die Ausdrücke analysiert, konnte aber keine Ergebnisse der Datenbank zuordnen. Möglicherweise gab es einen Verarbeitungsfehler.",
       progress_analyzing_batch:
-        "Analysiere Gruppe {batch_number} mit {batch_size} Ausdrücken. {processed} von {grand_total} fertig, {remaining} übrig …",
+        "Gruppe {batch_number} mit {batch_size} Ausdrücken wird analysiert. {processed} von {grand_total} fertig, {remaining} übrig …",
       rate_limited_description:
         "{processed} von {total} Ausdrücken wurden gespeichert, bevor der Anbieter Anfragen begrenzt hat. Versuche `/expressions initialize` später erneut.",
     },
@@ -97,7 +97,7 @@ export default {
       emotion_label: "Gefühl",
       link_label: "Link",
       file_label: "Datei",
-      description_help: "Beschreibe, wann und wie ich diesen Ausdruck verwenden soll.",
+      description_help: "Beschreibe, wann und wie der Bot diesen Ausdruck verwenden soll.",
       link_help: "Beliebiger Link, etwa Tenor-GIF oder Website. Ich poste ihn unverändert. Bei Upload leer lassen.",
       file_help: "PNG, JPEG, WebP, GIF oder MP4 bis 10 MB. Bei einem Link leer lassen.",
       link_replace_help:

@@ -4,17 +4,17 @@ const providerNotice =
 export default {
   data: {
     export: {
-      server_config_success: `Ich habe {type} an deine DMs gesendet.\n\n${providerNotice}`,
+      server_config_success: `Ich habe dir {type} per Direktnachricht geschickt.\n\n${providerNotice}`,
       server_config_dm: `{type} ist angehängt.\n\n${providerNotice}`,
       server_config_attached: `Ich konnte keine DM senden und habe {type} deshalb hier angehängt. Speichere die Datei, bevor diese Nachricht verschwindet.\n\n${providerNotice}`,
       type_choice_personal_settings: "Persönliche Einstellungen",
       type_choice_server_config: "Serverkonfiguration",
       success_title: "Export erfolgreich",
-      success_description: "Ich habe dir die Daten für „{type}“ per Direktnachricht geschickt!",
+      success_description: "Du hast die Daten für „{type}“ per Direktnachricht erhalten.",
       failed_title: "Export fehlgeschlagen",
       failed_description: "Deine Daten konnten nicht exportiert werden. Versuche es später erneut.",
       dm_title: "Datenexport",
-      dm_description: "Hier sind die angeforderten Daten für „{type}“!",
+      dm_description: "Hier sind die Daten für „{type}“, die du bei mir angefordert hast!",
       dm_failed_title: "Direktnachricht nicht möglich",
       dm_failed_attached_description:
         "Ich konnte dir keine Direktnachricht senden. Der Export für „{type}“ hängt deshalb hier an. Speichere ihn jetzt, da diese Nachricht verschwindet. Erlaube Direktnachrichten von Servermitgliedern für künftige Exporte.",

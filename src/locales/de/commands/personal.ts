@@ -9,7 +9,8 @@ export default {
       description: "Verwalte deine Zugangsdaten für Anbieter, deine Endpunkte und Modellkataloge.",
     },
     nuke: {
-      description: "Lösche deine Daten auf allen Servern und deine DM-Einrichtung.",
+      description:
+        "Daten auf allen Servern und DM-Setup löschen: Personas, Erinnerungen, Dokumente, Prompts, Schlüssel.",
       confirmation_description:
         "Bestätige das Löschen deiner Daten und DM-Einrichtung. Für DMs brauchst du danach erneut `/setup`.",
       confirmation_choice_yes: "Ja, meine Daten löschen",
@@ -170,7 +171,7 @@ export default {
       no_personas: "Auf diesem Server gibt es keine Personas.",
       edit_persona_naming_button: "Anrede für Persona bearbeiten",
       appearance_title: "Aussehen",
-      appearance_description: "Tags zu deinem Aussehen helfen mir, dich auf generierten Bildern darzustellen.",
+      appearance_description: "Tags zu deinem Aussehen helfen dabei, dich auf generierten Bildern darzustellen.",
       tags_label: "Tags",
       edit_appearance_button: "Tags zum Aussehen bearbeiten",
       character_reference_modal_title: "Charakterreferenz",
@@ -183,7 +184,7 @@ export default {
       clear_character_reference_button: "Referenz entfernen",
       privacy_title: "Privatsphäre",
       privacy_description:
-        "Lege für alle Server fest, welche deiner Nachrichten und persönlichen Daten ich sehen darf.",
+        "Lege für alle Server fest, welche deiner Nachrichten und persönlichen Daten für mich sichtbar sind.",
       privacy_level_label: "Stufe",
       privacy_level_minimal: "Keine",
       privacy_level_partial: "Teilweise",
@@ -202,10 +203,10 @@ export default {
       no: "Nein",
       change_privacy_level_button: "Privatsphäre ändern",
       your_data_section: "Deine Daten",
-      memories_count_label: "Gespeicherte Erinnerungen an dich: `{count}`",
+      memories_count_label: "Ich habe gerade `{count}` Erinnerungen an dich gespeichert",
       memories_manage_hint: "Mit `/personal memories` verwaltest du meine Erinnerungen an dich.",
       stm_count_label: "Kurzzeiteinträge über dich: `{count}`",
-      stm_clear_hint: "Mit `/personal memories` kannst du mein Kurzzeitgedächtnis leeren.",
+      stm_clear_hint: "Mit `/personal memories` kannst du löschen, was ich gerade im Kurzzeitgedächtnis habe.",
       crossserver_section_title:
         "Serverübergreifendes [Kurzzeitgedächtnis](https://docs.tomoribot.app/en/features/knowledge/memory/short-term-memory/)",
       crossserver_stm_off:
@@ -317,7 +318,7 @@ export default {
         "Du hast noch keinen persönlichen Textanbieter gespeichert. Füge mit `/personal providers` einen hinzu.",
       fallbacks_title: "Persönliche Ersatzmodelle für Text",
       fallbacks_description:
-        "Kann dein persönliches Hauptmodell eine Textanfrage nicht abschließen, probiere ich die Ersatzmodelle der Reihe nach aus. Sie können von jedem deiner gespeicherten Anbieter stammen.",
+        "Kann das persönliche Hauptmodell eine Textanfrage nicht abschließen, werden die Ersatzmodelle der Reihe nach ausprobiert. Sie können von jedem gespeicherten Anbieter stammen.",
       fallbacks_select_prompt: "Wähle einen Anbieter für deine Ersatzmodelle aus.",
       fallbacks_provider_select_placeholder: "Modellanbieter auswählen",
       fallbacks_modal_title: "Ersatzmodelle bearbeiten",
@@ -325,7 +326,7 @@ export default {
       fallback_slot_desc: "Wähle ein Ersatzmodell für Platz {slot} oder „Keine“.",
       randomizer_section_title: "Zufällige Modellauswahl",
       randomizer_section_desc:
-        "Für jede Antwort wähle ich zufällig aus Haupt- und Ersatzmodellen. Bei Fehlern probiere ich die übrigen Modelle aus.",
+        "Für jede Antwort wird zufällig aus Haupt- und Ersatzmodellen gewählt. Bei Fehlern werden die übrigen Modelle ausprobiert.",
       randomizer_effect_off: "Ich probiere zuerst das Hauptmodell aus.",
       randomizer_effect_on: "Ich starte mit einem zufällig gewählten Haupt- oder Ersatzmodell.",
       fallbacks_updated_heading: "Persönliche Ersatzmodelle aktualisiert",
@@ -530,7 +531,7 @@ export default {
       invalid_tags_heading: "Ungültige Tags",
       invalid_tags_detail: "Prüfe das Format der Tags zu deinem Aussehen.",
       image_models_description:
-        "Ich verwende geprüfte Modelle mit deinen persönlichen Schlüsseln. Wenn du alle Häkchen entfernst, verwende ich, wo möglich, die Servermodelle.",
+        "Für die ausgewählten Modelle verwende ich deine persönlichen Schlüssel. Entferne alle Häkchen, damit ich die Servermodelle nutze, sofern das erlaubt ist.",
       privacy_voice_call: "Verlasse den Sprachkanal, den du mit mir teilst, bevor du deine Privatsphäre änderst.",
     },
     privacy: {
@@ -582,7 +583,7 @@ export default {
         "Du verwendest jetzt **{service}** als Nachrichtenproxy.\n\nBei Nachrichten von dir warte ich etwa {delay_seconds} Sekunden, ob der Proxy sie erneut sendet. PluralBuddy bestätigt die erneut gesendete Nachricht, das zugehörige Konto und den Alter. Die API gibt aber nicht an, welche Nachricht das Original war. Wenn der Proxy spät sendet, antworte ich daher gelegentlich doppelt. TomoriBot speichert jeden Alter nach der ersten verifizierten Nachricht. Die gespeicherten Identitäten bleiben auch dann erhalten, wenn du den Dienst wechselst oder den Proxy ausschaltest.",
       disabled_success_title: "Nachrichtenproxy deaktiviert",
       disabled_success_description:
-        "Die Proxy-Verarbeitung ist für dein Konto jetzt **deaktiviert**. Ich verarbeite deine Nachrichten wie gewohnt, ohne auf eine erneute Zustellung über einen Proxy zu warten. Gespeicherte Identitäten und Erinnerungen bleiben über /personal config und /personal memories verfügbar.",
+        "Die Proxy-Verarbeitung ist für dein Konto jetzt **deaktiviert**. Deine Nachrichten werden wie gewohnt verarbeitet, ohne auf eine erneute Zustellung über einen Proxy zu warten. Gespeicherte Identitäten und Erinnerungen bleiben über /personal config und /personal memories verfügbar.",
     },
     export: {
       config: {
@@ -596,7 +597,7 @@ export default {
         persona_description:
           "Persona, für die Erinnerungen exportiert werden. Gilt nur für den Bereich „Ausgewählte Persona“.",
         persona_option: "Ausgewählte Persona",
-        scope_description: "Welche deiner Erinnerungen soll ich exportieren?",
+        scope_description: "Welche Erinnerungen möchtest du exportieren?",
       },
     },
     import: {

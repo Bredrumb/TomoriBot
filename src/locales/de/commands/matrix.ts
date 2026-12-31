@@ -15,10 +15,10 @@ export default {
         "<#{channel_id}> ist jetzt mit `{room_id}` verknüpft. Ich konnte dem Matrix-Raum jedoch nicht automatisch beitreten. Lade `{bot_user_id}` bitte manuell in den Raum ein. Die Anleitung zur Einrichtung und die aktuellen Einschränkungen findest du unter {help_matrix} > Plugins > Matrix.",
       encrypted_room_title: "Verschlüsselter Raum nicht verknüpfbar",
       encrypted_room_description:
-        "Für `{room_id}` ist die Ende-zu-Ende-Verschlüsselung aktiviert. Bei Matrix lässt sie sich danach nicht mehr abschalten. Deshalb kann ich diesen Raum nicht verknüpfen. Erstelle einen neuen Matrix-Raum **ohne** Verschlüsselung und lade `{bot_user_id}` dorthin ein.",
+        "Für `{room_id}` ist die Ende-zu-Ende-Verschlüsselung aktiviert. Bei Matrix lässt sie sich danach nicht mehr abschalten. Deshalb kann dieser Raum nicht verknüpft werden. Erstelle einen neuen Matrix-Raum **ohne** Verschlüsselung und lade `{bot_user_id}` dorthin ein.",
       encryption_unknown_title: "Verschlüsselung konnte nicht geprüft werden",
       encryption_unknown_description:
-        "Ich konnte nicht feststellen, ob `{room_id}` unverschlüsselt ist. Da ich Nachrichten im Klartext weiterleite, verknüpfe ich nur Räume, bei denen ich das bestätigen kann.\n\nLade `{bot_user_id}` in den Raum ein. Warte, bis ich beigetreten bin, und führe den Befehl erneut aus. Wenn ich schon im Raum bin, ist der Homeserver vielleicht gerade nicht erreichbar. Versuch es in ein paar Minuten noch einmal.",
+        "Ich konnte nicht feststellen, ob `{room_id}` unverschlüsselt ist. Da ich Nachrichten im Klartext weiterleite, verknüpfe ich nur Räume, bei denen ich das bestätigen kann.\n\nLade `{bot_user_id}` in den Raum ein. Warte, bis der Bot beigetreten ist, und führe den Befehl erneut aus. Wenn der Bot schon im Raum ist, ist der Homeserver vielleicht gerade nicht erreichbar. Versuch es in ein paar Minuten noch einmal.",
       matrix_not_configured_title: "Matrix-Bridge nicht verfügbar",
       matrix_not_configured_description:
         "Für diese Bot-Instanz ist keine Matrix-Bridge eingerichtet. Bitte den Betreiber des Bots, sie zu aktivieren.",

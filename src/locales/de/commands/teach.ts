@@ -19,7 +19,7 @@ export default {
       part3_placeholder: "Zusätzliche Anweisungen für diese Persona …",
       part4_placeholder: "Abschließende Anweisungen für diese Persona …",
       success_title: "Persona-Prompt aktualisiert",
-      success_description: "Ich habe den Persona-Prompt für „{persona_name}“ aktualisiert.",
+      success_description: "Persona-Prompt für „{persona_name}“ aktualisiert.",
     },
     memory: {
       description: "Meine Erinnerungen verwalten",
@@ -27,7 +27,7 @@ export default {
         description: "Sag mir etwas über dich, das ich mir auf allen Servern merken soll.",
       },
       server: {
-        description: "Bring mir etwas bei, das ich mir für den ganzen Server merken soll.",
+        description: "Füge meinem Wissen eine Erinnerung für diesen Server hinzu.",
       },
     },
   },

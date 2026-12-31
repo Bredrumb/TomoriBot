@@ -22,8 +22,7 @@ export default {
       no_changes_title: "Keine Änderungen",
       no_changes_description: "Du hast die Auswahl der Jailbreak-Strategien unverändert gelassen.",
       success_title: "Jailbreak-Strategien aktualisiert",
-      success_description:
-        "Ich habe deine Einstellungen für Jailbreak-Strategien aktualisiert. Aktive Optionen: **{enabled_count}**.",
+      success_description: "Einstellungen für Jailbreak-Strategien aktualisiert. Aktive Optionen: **{enabled_count}**.",
     },
   },
 };
