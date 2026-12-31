@@ -43,6 +43,8 @@ Bạn có thể đổi các giới hạn đó trong `/config` > `Hành vi` > [Qu
 
 Mỗi từ kích hoạt chỉ thuộc về một persona trong máy chủ. Alter có thể dùng từ kích hoạt mặc định như `tomori` nếu chưa persona nào khác dùng từ đó.
 
+Nếu bạn chỉ thay đổi từ kích hoạt, persona vẫn nhận được các bản cập nhật về nhân vật từ preset. Máy chủ giữ nguyên danh sách bạn đã lưu, kể cả khi bạn xóa hết các từ hoặc preset thay đổi từ kích hoạt.
+
 ## Kỹ năng của máy chủ
 <!-- anchor: server-skills -->
 

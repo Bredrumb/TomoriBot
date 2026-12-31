@@ -67,6 +67,10 @@ Change those limits under `/config` > `Behavior` > [Trigger Access](/features/se
 
 Each trigger word belongs to one persona in the server. An alter can use a default trigger like `tomori` when no other persona uses it.
 
+If a persona follows a preset, changing only her trigger words keeps her linked.
+She still receives updates to her character. The server keeps the full list you saved, even if you removed
+every word. Later changes to the preset's trigger words leave your list alone.
+
 :::tip
 Trigger words ignore case and allow repeated letters, so `Mirri` also catches `Mirrriii`. Short or
 common words can fire by accident; choose distinctive triggers, or use Deliberate Trigger Mode when

@@ -905,7 +905,7 @@ class PresetRepository {
       let triggerWords: string[] | null = null;
       let personaPrompt: string | null = null;
       const personaConfigRows = await sql`
-        SELECT trigger_words, persona_prompt, preserve_preset_identity
+        SELECT trigger_words, persona_prompt, preserve_preset_identity, preserve_preset_triggers
         FROM persona_configs
         WHERE persona_id = ${presetData.persona_id}
         LIMIT 1
@@ -917,7 +917,9 @@ class PresetRepository {
 
       const preserveIdentity = personaConfigRows[0]?.preserve_preset_identity === true;
       if (pointerPreset) {
-        if (!preserveIdentity) triggerWords = resolveOfficialPresetTriggerWords(pointerPreset);
+        if (!preserveIdentity && !personaConfigRows[0]?.preserve_preset_triggers) {
+          triggerWords = resolveOfficialPresetTriggerWords(pointerPreset);
+        }
         personaPrompt = resolveOfficialPresetPrompt(pointerPreset);
       }
 

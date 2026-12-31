@@ -145,6 +145,15 @@ function resolvePresetTriggerWords(
   return dedupeTriggerWords(getBaseTriggerWords(preset.preset_language), { lowercase: false });
 }
 
+function resolvePersonaTriggerWords(
+  preset: TomoriPresetRow | undefined,
+  config: PersonaConfigRow | null | undefined,
+): string[] {
+  return preset && !config?.preserve_preset_identity && !config?.preserve_preset_triggers
+    ? resolvePresetTriggerWords(preset)
+    : (config?.trigger_words ?? []);
+}
+
 function resolvePresetPersonaPrompt(preset: TomoriPresetRow): string | null {
   const trimmed = preset.persona_preset_desc.trim();
   return trimmed.length > 0 ? trimmed : null;
@@ -1487,6 +1496,17 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         `;
         if (!server) return false;
 
+        const [locked] = await tx<Array<{ is_pointer: boolean }>>`
+          SELECT p.is_pointer
+          FROM personas p
+          LEFT JOIN persona_presets pp ON p.is_pointer
+            AND pp.preset_lineage_id = p.preset_lineage_id AND pp.preset_language = p.preset_language
+          WHERE p.persona_id = ${personaId} AND p.server_id = ${server.server_id}
+            AND (NOT p.is_pointer OR pp.persona_preset_id IS NOT NULL)
+          FOR UPDATE OF p
+        `;
+        if (!locked) return false;
+
         const { personas, owners } = await this.loadServerTriggerOwnership(tx, server.server_id);
         const target = personas.find((persona) => persona.persona_id === personaId);
         if (!target) return false;
@@ -1506,11 +1526,12 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
 
         if (next.length === target.trigger_words.length && next.every((word, i) => word === target.trigger_words[i]))
           return true;
-        if (!(await this.materializeIfPointerWithClient(personaId, tx))) return false;
         await tx`
-          INSERT INTO persona_configs (persona_id, trigger_words)
-          VALUES (${personaId}, ${sql.array(next, "TEXT")})
-          ON CONFLICT (persona_id) DO UPDATE SET trigger_words = EXCLUDED.trigger_words
+          INSERT INTO persona_configs (persona_id, trigger_words, preserve_preset_triggers)
+          VALUES (${personaId}, ${sql.array(next, "TEXT")}, ${locked.is_pointer})
+          ON CONFLICT (persona_id) DO UPDATE SET
+            trigger_words = EXCLUDED.trigger_words,
+            preserve_preset_triggers = EXCLUDED.preserve_preset_triggers
         `;
         return true;
       });
@@ -1553,6 +1574,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       FROM personas p
       LEFT JOIN persona_configs pc USING (persona_id)
       LEFT JOIN persona_presets pp ON p.is_pointer AND pc.preserve_preset_identity IS NOT TRUE
+        AND pc.preserve_preset_triggers IS NOT TRUE
         AND pp.preset_lineage_id = p.preset_lineage_id AND pp.preset_language = p.preset_language
       WHERE p.server_id = ${serverId}
     `;
@@ -2229,7 +2251,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     await this.writePresetPersonaConfigWithClient(
       client,
       personaId,
-      preserveIdentity ? identityConfig.trigger_words : resolvePresetTriggerWords(preset),
+      resolvePersonaTriggerWords(preset, identityConfig),
       resolvePresetPersonaPrompt(preset),
       preserveIdentity,
     );
@@ -2467,6 +2489,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         trigger_words = EXCLUDED.trigger_words,
         persona_prompt = EXCLUDED.persona_prompt,
         preserve_preset_identity = EXCLUDED.preserve_preset_identity,
+        preserve_preset_triggers = false,
         updated_at = NOW()
     `;
   }
@@ -2773,10 +2796,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       const sampleDialoguesOut = pointerPreset
         ? pointerPreset.preset_sample_dialogues_out
         : ((tomoriData.sample_dialogues_out as string[] | undefined) ?? []);
-      const triggerWords =
-        pointerPreset && !personaConfig?.preserve_preset_identity
-          ? resolvePresetTriggerWords(pointerPreset)
-          : (personaConfig?.trigger_words ?? []);
+      const triggerWords = resolvePersonaTriggerWords(pointerPreset, personaConfig);
       const personaPrompt = pointerPreset
         ? resolvePresetPersonaPrompt(pointerPreset)
         : (personaConfig?.persona_prompt ?? null);
@@ -3086,10 +3106,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
             : ((tomoriRow.sample_dialogues_out as string[] | undefined) ?? []);
           // Resynced pointers retain the workspace's triggers and naming habits while
           // content continues following the preset.
-          const triggerWords =
-            pointerPreset && !personaConfig?.preserve_preset_identity
-              ? resolvePresetTriggerWords(pointerPreset)
-              : (personaConfig?.trigger_words ?? []);
+          const triggerWords = resolvePersonaTriggerWords(pointerPreset, personaConfig);
           const personaPrompt = pointerPreset
             ? resolvePresetPersonaPrompt(pointerPreset)
             : (personaConfig?.persona_prompt ?? null);

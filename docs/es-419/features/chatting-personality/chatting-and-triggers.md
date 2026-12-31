@@ -43,6 +43,8 @@ Cambia esos límites en `/config` > `Comportamiento` > [Acceso a la activación]
 
 Cada palabra de activación pertenece a una sola persona en el servidor. Un alter puede usar una palabra de activación predeterminada como `tomori` cuando ninguna otra persona la use.
 
+Si solo cambias las palabras de activación, la persona sigue recibiendo las actualizaciones del personaje. El servidor conserva tu lista aunque quites todas las palabras o cambien las del preset.
+
 ## Habilidades del servidor
 <!-- anchor: server-skills -->
 
