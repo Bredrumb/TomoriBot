@@ -21,7 +21,7 @@ Tools deliver enrichment payloads through one of two transports:
    directly inside the tool result object.
 
 2. **Stashed payload (`pending_context_key`):**
-   Bulk media items such as profile picture image buffers (`peek_profile_picture`) or GIF keyframes
+   Bulk media items such as profile pictures (`peek_profile_picture`) or Motion Viewer stills and contact sheets
    (`process_gif`) use the side-channel stash in `src/utils/chat/pendingEnhancedContext.ts`. The tool
    stashes the item via `stashEnhancedContextItem` and returns only a UUID key. During restart,
    `resolveEnhancedContextItem` drains the item using `takeEnhancedContextItem`.
@@ -42,12 +42,15 @@ Mutations depend on the restart type suffix:
   call. It appends a tail directive message via
   `buildTailDirectiveMessage` instructing the model not to call `reveal_message_metadata` again during
   this turn. It then sets `streamingContext.disableMessageMetadataContext = true`.
-- **Media enrichment (`youtube`, `image`, `gif`):**
+- **Media enrichment (`youtube`, `image`, `motion`):**
   The resolved `enhanced_context_item` is appended to `params.context.contextItems`. The stage sets
   the corresponding disable flag on `streamingContext`:
   - `disableYouTubeProcessing = true`
   - `disableProfilePictureProcessing = true`
-  - `disableGifProcessing = true`
+  - `disableMotionViewer = true`
+
+  A motion restart carries either the sampled images or the vision model's text description.
+  Both paths use the same restart flag.
   Tool availability and execution checks consume these flags to refuse repeated enrichment in the
   current turn. A new turn initializes fresh flags.
 

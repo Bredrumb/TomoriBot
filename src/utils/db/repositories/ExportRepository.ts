@@ -75,6 +75,12 @@ interface WorkspaceConfigProjectionRow {
   cross_channel_messaging_enabled: boolean;
   manage_message_enabled: boolean;
   videogen_enabled: boolean;
+  motion_viewer_enabled: boolean;
+  motion_viewer_max_input_mb: number | null;
+  motion_viewer_gif_mode: "individual" | "grid";
+  motion_viewer_grid_resolution: number;
+  motion_viewer_frames_per_grid: number;
+  motion_viewer_max_grids: number;
   voice_message_enabled: boolean;
   thread_creation_enabled: boolean;
   user_blocking_enabled: boolean;
@@ -384,6 +390,12 @@ export class ExportRepository {
           scc.response_prefill                                      AS response_prefill,
           COALESCE(scac.manage_message_enabled, true)               AS manage_message_enabled,
           COALESCE(scac.videogen_enabled, false)                    AS videogen_enabled,
+          COALESCE(scac.motion_viewer_enabled, true) AS motion_viewer_enabled,
+          scac.motion_viewer_max_input_mb AS motion_viewer_max_input_mb,
+          COALESCE(scac.motion_viewer_gif_mode, 'individual') AS motion_viewer_gif_mode,
+          COALESCE(scac.motion_viewer_grid_resolution, 1280) AS motion_viewer_grid_resolution,
+          COALESCE(scac.motion_viewer_frames_per_grid, 9) AS motion_viewer_frames_per_grid,
+          COALESCE(scac.motion_viewer_max_grids, 2) AS motion_viewer_max_grids,
           COALESCE(scac.voice_message_enabled, true)                AS voice_message_enabled,
           COALESCE(scac.thread_creation_enabled, true)              AS thread_creation_enabled,
           COALESCE(scac.user_blocking_enabled, true)                AS user_blocking_enabled,
@@ -598,6 +610,12 @@ export class ExportRepository {
             response_prefill: configData.response_prefill ?? null,
             manage_message_enabled: configData.manage_message_enabled,
             videogen_enabled: configData.videogen_enabled,
+            motion_viewer_enabled: configData.motion_viewer_enabled,
+            motion_viewer_max_input_mb: configData.motion_viewer_max_input_mb,
+            motion_viewer_gif_mode: configData.motion_viewer_gif_mode,
+            motion_viewer_grid_resolution: configData.motion_viewer_grid_resolution,
+            motion_viewer_frames_per_grid: configData.motion_viewer_frames_per_grid,
+            motion_viewer_max_grids: configData.motion_viewer_max_grids,
             voice_message_enabled: configData.voice_message_enabled,
             thread_creation_enabled: configData.thread_creation_enabled,
             user_blocking_enabled: configData.user_blocking_enabled,
@@ -797,6 +815,12 @@ export class ExportRepository {
           COALESCE(scac.cross_channel_messaging_enabled, true) AS cross_channel_messaging_enabled,
           COALESCE(scac.manage_message_enabled, true) AS manage_message_enabled,
           COALESCE(scac.videogen_enabled, false) AS videogen_enabled,
+          COALESCE(scac.motion_viewer_enabled, true) AS motion_viewer_enabled,
+          scac.motion_viewer_max_input_mb AS motion_viewer_max_input_mb,
+          COALESCE(scac.motion_viewer_gif_mode, 'individual') AS motion_viewer_gif_mode,
+          COALESCE(scac.motion_viewer_grid_resolution, 1280) AS motion_viewer_grid_resolution,
+          COALESCE(scac.motion_viewer_frames_per_grid, 9) AS motion_viewer_frames_per_grid,
+          COALESCE(scac.motion_viewer_max_grids, 2) AS motion_viewer_max_grids,
           COALESCE(scac.voice_message_enabled, true) AS voice_message_enabled,
           COALESCE(scac.thread_creation_enabled, true) AS thread_creation_enabled,
           COALESCE(scac.user_blocking_enabled, true) AS user_blocking_enabled,
@@ -943,6 +967,12 @@ export class ExportRepository {
           cross_channel_messaging_enabled: configData.cross_channel_messaging_enabled,
           manage_message_enabled: configData.manage_message_enabled,
           videogen_enabled: configData.videogen_enabled,
+          motion_viewer_enabled: configData.motion_viewer_enabled,
+          motion_viewer_max_input_mb: configData.motion_viewer_max_input_mb,
+          motion_viewer_gif_mode: configData.motion_viewer_gif_mode,
+          motion_viewer_grid_resolution: configData.motion_viewer_grid_resolution,
+          motion_viewer_frames_per_grid: configData.motion_viewer_frames_per_grid,
+          motion_viewer_max_grids: configData.motion_viewer_max_grids,
           voice_message_enabled: configData.voice_message_enabled,
           thread_creation_enabled: configData.thread_creation_enabled,
           user_blocking_enabled: configData.user_blocking_enabled,

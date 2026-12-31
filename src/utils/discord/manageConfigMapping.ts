@@ -25,6 +25,7 @@ type CapabilitiesManageCapabilityColumn = Extract<
   | "imagegen_enabled"
   | "danbooru_enabled"
   | "videogen_enabled"
+  | "motion_viewer_enabled"
   | "voice_message_enabled"
   | "user_blocking_enabled"
   | "user_info_updates_enabled"
@@ -166,6 +167,15 @@ const CAPABILITIES_MANAGE_PERMISSION_DEFINITIONS: readonly CapabilitiesManagePer
     labelKey: "commands.capabilities.manage.videogen_option",
     descKey: "commands.capabilities.manage.videogen_desc",
     getState: (c) => c.videogen_enabled,
+  },
+  {
+    value: "motionviewer",
+    page: "available-tools",
+    table: "capabilities",
+    dbColumn: "motion_viewer_enabled",
+    labelKey: "commands.capabilities.manage.motionviewer_option",
+    descKey: "commands.capabilities.manage.motionviewer_desc",
+    getState: (c) => c.motion_viewer_enabled,
   },
   {
     value: "voicemessage",

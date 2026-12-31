@@ -25,11 +25,7 @@ import {
 } from "@/utils/discord/renderModifierParser";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { safeDownload } from "@/utils/security/safeDownload";
-import {
-  buildGifToolHint,
-  buildGifUrlPlaceholder,
-  buildInlineGifPlaceholder,
-} from "@/providers/utils/gifContextPlaceholders";
+import { UNRESOLVED_GIF_NOTICE } from "@/providers/utils/gifContextPlaceholders";
 import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
 import {
@@ -924,7 +920,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
       functionResponse: Record<string, unknown>;
       preToolCallTextParts?: Array<Record<string, unknown>>;
     }>,
-    messageIdMap?: StreamContext["messageIdMap"],
+    _messageIdMap?: StreamContext["messageIdMap"],
     seesImages = true,
   ): Promise<{ systemInstruction?: string; dialogueContents: Content[] }> {
     const systemInstructionParts: string[] = [];
@@ -956,18 +952,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
           } else if (part.type === "image" && part.uri && part.mimeType) {
             try {
               if (part.mimeType === "image/gif") {
-                if (process.env.RUN_ENV === "production") {
-                  geminiParts.push({ text: buildGifUrlPlaceholder(part.uri) });
-                } else {
-                  geminiParts.push({
-                    text: buildGifToolHint({
-                      mediaId: part.mediaId,
-                      messageId: item.messageId,
-                      messageIdMap,
-                      subject: "a GIF",
-                    }),
-                  });
-                }
+                geminiParts.push({ text: UNRESOLVED_GIF_NOTICE });
               } else {
                 const optimized = await fetchAndOptimizeImage(part.uri);
                 geminiParts.push({
@@ -1004,13 +989,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
             };
             if (typeof inlineData === "object" && inlineData.mimeType && inlineData.data) {
               if (inlineData.mimeType === "image/gif") {
-                if (process.env.RUN_ENV === "production") {
-                  geminiParts.push({ text: buildInlineGifPlaceholder() });
-                } else {
-                  geminiParts.push({
-                    text: "[System: This context contains inline GIF data.]",
-                  });
-                }
+                geminiParts.push({ text: UNRESOLVED_GIF_NOTICE });
               } else {
                 geminiParts.push({
                   inlineData: {

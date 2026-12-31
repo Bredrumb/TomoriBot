@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { readFile, readdir } from "node:fs/promises";
 import { Glob } from "bun";
+import { MOTION_VIEWER_NUMBER_FIELDS, motionViewerEditSchema } from "@/types/motionViewer";
 import { PROTOCOL_KEYS } from "@/utils/discord/embedProtocol";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { DISCORD_BUTTON_LABEL_MAX } from "@/utils/discord/ui/componentsV2Limits";
@@ -1445,6 +1446,13 @@ const DYNAMIC_KEY_PATTERNS = [
 ];
 
 const DYNAMIC_EXACT_KEYS = new Set([
+  ...MOTION_VIEWER_NUMBER_FIELDS.flatMap(({ key }) => [
+    `commands.config.panel.${key}`,
+    `commands.config.panel.${key}_hint`,
+  ]),
+  ...motionViewerEditSchema.shape.motion_viewer_gif_mode.options.map(
+    (mode) => `commands.config.panel.motion_viewer_mode_${mode}`,
+  ),
   "general.duration.now",
   "general.duration.under_a_minute",
   "general.defaults.base_trigger_words",

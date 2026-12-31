@@ -17,8 +17,13 @@ Nếu muốn dùng Docker Compose, bạn nên bỏ qua bước thiết lập nà
 
 - [Bun](https://bun.sh/)
 - PostgreSQL được cài đặt trực tiếp trên máy, hoặc chạy trong Docker container (xem bước 2)
+- Để dùng [Trình xem chuyển động](/features/capabilities/tools-and-extensions/built-in-tools/#motion-viewer), hãy cài FFmpeg với cả `ffmpeg` và `ffprobe` trong `PATH` của bot. Docker image của TomoriBot đã có sẵn cả hai.
 
 Schema PostgreSQL, `pgcrypto`, dữ liệu hạt giống và các bước di chuyển dữ liệu sẽ tự động khởi tạo khi bot khởi động.
+
+Đặt `MAX_GIF_SIZE_MB` trong môi trường của bot để giới hạn tải xuống của Trình xem chuyển động trên mọi máy chủ Discord. Cài đặt hiện có cũng áp dụng cho video. Ví dụ, `MAX_GIF_SIZE_MB=12` đặt giới hạn 12 MB cho máy chủ hiện có và máy chủ mới. Quản lý máy chủ có thể chọn mức thấp hơn. Sau khi đổi môi trường, hãy khởi động lại từng tiến trình bot để dùng giá trị mới.
+
+Dùng số nguyên từ 1 đến 100 MB, hoặc 0 để chặn toàn bộ lượt tải xuống của Trình xem chuyển động. Nếu không đặt biến này, máy chủ Discord sẽ kế thừa giới hạn 25 MB và có thể chọn tối đa 50 MB. Hạn xử lý (`GIF_PROCESSING_TIMEOUT_MS`, mặc định 30 giây) áp dụng cho cả GIF và video. Mỗi tiến trình bot xử lý từng tệp đính kèm một lần và chấp nhận khung hình tối đa 9 megapixel. Bot đọc tệp gốc và chỉ mã hóa các ảnh đã lấy mẫu. Tệp tạm sẽ bị xóa sau mỗi tác vụ.
 
 ## 1. Cài đặt
 

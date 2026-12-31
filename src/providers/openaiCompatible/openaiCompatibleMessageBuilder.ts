@@ -1,3 +1,4 @@
+import { UNRESOLVED_GIF_NOTICE } from "@/providers/utils/gifContextPlaceholders";
 import { isPromptSystemItem } from "@/utils/text/context/promptLayout";
 import { mapWithConcurrency } from "@/utils/async/bounded";
 import type { FunctionCall, FunctionResponseImageMetadata } from "@/types/provider/interfaces";
@@ -300,7 +301,7 @@ export async function convertImagePartToOpenAIContentPart(
     if (mimeType === "image/gif") {
       return {
         type: "text",
-        text: "[System: This message contains a GIF which is not supported by this endpoint.]",
+        text: UNRESOLVED_GIF_NOTICE,
       };
     }
 
@@ -319,7 +320,7 @@ export async function convertImagePartToOpenAIContentPart(
   if (part.mimeType === "image/gif") {
     return {
       type: "text",
-      text: "[System: This message contains a GIF which is not supported by this endpoint.]",
+      text: UNRESOLVED_GIF_NOTICE,
     };
   }
 

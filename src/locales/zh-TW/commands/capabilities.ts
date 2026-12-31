@@ -1,6 +1,8 @@
 export default {
   capabilities: {
     manage: {
+      motionviewer_option: "動態檢視器",
+      motionviewer_desc: "檢視聊天室中GIF與影片的畫格",
       dicerolling_option: "擲骰",
       dicerolling_desc: "公開擲骰，用於桌遊與跑團角色扮演",
       conditioninginteractions_option: `趣味互動`,

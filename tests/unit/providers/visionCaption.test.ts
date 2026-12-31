@@ -82,6 +82,23 @@ describe("vision chat-completions transport coverage", () => {
     expect(headers[2].has("X-OpenRouter-Title")).toBe(false);
   });
 
+  test("sends a motion sequence as one ordered multimodal request", async () => {
+    const images = ["AQ==", "Ag=="].map((data) => ({ data, mimeType: "image/jpeg" }));
+    await callOpenAiCompatibleVision({
+      creds: { provider: "openrouter", apiKey: "synthetic-key" },
+      model: "vision-model",
+      images,
+      prompt: "Describe the sequence",
+      signal: AbortSignal.timeout(5_000),
+      maxTokens: 2048,
+    });
+    expect(requests).toHaveLength(1);
+    const messages = JSON.parse(String(requests[0].body)).messages;
+    expect(messages[0].content.slice(1)).toEqual(
+      images.map(({ data }) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } })),
+    );
+  });
+
   test("resolves a dedicated endpoint for every OpenAI-compatible provider", () => {
     for (const provider of ["openrouter", "zai", "zaicoding", "deepseek", "nvidia"]) {
       const url = resolveChatCompletionsUrl(provider);

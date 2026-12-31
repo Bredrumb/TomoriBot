@@ -58,7 +58,7 @@ import type { PresetExport } from "../../types/preset/presetExport";
 import type { ModalComponent } from "../../types/discord/modal";
 import type { ToolContext } from "../../types/tool/interfaces";
 import { generatePresetForProvider } from "@/providers/utils/providerFeatureExecutors";
-import { analyzeImageWithVisionModel } from "@/utils/provider/visionCaption";
+import { analyzeImagesWithVisionModel } from "@/utils/provider/visionCaption";
 import { resolvePresetGenerationMaxOutputTokens } from "@/utils/provider/maxOutputTokens";
 import { resolveModelLimits } from "@/utils/provider/modelLimits";
 import { getProviderDisplayName, providerSupportsFeature } from "@/utils/provider/providerInfoRegistry";
@@ -760,9 +760,9 @@ export async function execute(
     }
 
     if (visionCaptionPending && imageBase64 && imageMimeType) {
-      const captionResult = await analyzeImageWithVisionModel({
+      const captionResult = await analyzeImagesWithVisionModel({
         serverId: tomoriState.server_id,
-        image: { data: imageBase64, mimeType: imageMimeType },
+        images: [{ data: imageBase64, mimeType: imageMimeType }],
         prompt: buildAppearanceCaptionPrompt(characterDesc, additionalInst),
         cachedVisionLlm: tomoriState.vision_llm,
         userId: userData.user_id ?? null,

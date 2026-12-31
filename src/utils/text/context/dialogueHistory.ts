@@ -309,6 +309,7 @@ function buildMediaDescriptors(params: {
         kind: "video",
         uri: attachment.isYouTubeLink ? attachment.url : attachment.proxyUrl,
         isYouTubeLink: attachment.isYouTubeLink,
+        ...(!attachment.isYouTubeLink && attachment.url !== attachment.proxyUrl && { fallbackUri: attachment.url }),
       });
       continue;
     }

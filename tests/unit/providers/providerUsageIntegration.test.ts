@@ -111,7 +111,7 @@ scopedMock.module("@/utils/image/imageExtractor", () => ({
 scopedMock.module("@/utils/security/crypto", () => ({ ...realCrypto, decryptApiKey: async () => "fixture-key" }));
 const { OpenRouterEngine } = await import("@/tools/webSearch/openrouterEngine");
 const { AnalyzeImageTool } = await import("@/tools/functionCalls/analyzeImageTool");
-const { analyzeImageWithVisionModel } = await import("@/utils/provider/visionCaption");
+const { analyzeImagesWithVisionModel } = await import("@/utils/provider/visionCaption");
 const restores: Array<() => void> = [];
 
 function hasOpenRouterLimitError(error: unknown): boolean {
@@ -221,9 +221,9 @@ describe("provider usage and denial request integration", () => {
     await withProviderUsageContext(otherContext, async () => {
       for (const usageContext of [firstContext, undefined]) {
         requestContext = usageContext;
-        const result = await analyzeImageWithVisionModel({
+        const result = await analyzeImagesWithVisionModel({
           serverId: 1,
-          image: { data: "aW1hZ2U=", mimeType: "image/png" },
+          images: [{ data: "aW1hZ2U=", mimeType: "image/png" }],
           prompt: "fixture",
           cachedVisionLlm: model,
         });
@@ -386,9 +386,9 @@ describe("provider usage and denial request integration", () => {
     restores.push(registerProviderRequestDenialTranslator(translate));
     for (const usageContext of [firstContext, undefined]) {
       requestContext = usageContext;
-      const result = await analyzeImageWithVisionModel({
+      const result = await analyzeImagesWithVisionModel({
         serverId: 1,
-        image: { data: "aW1hZ2U=", mimeType: "image/png" },
+        images: [{ data: "aW1hZ2U=", mimeType: "image/png" }],
         prompt: "fixture",
         cachedVisionLlm: model,
       });

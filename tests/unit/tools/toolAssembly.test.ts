@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
 import { Client } from "discord.js";
+import { MotionViewerTool } from "@/tools/functionCalls/motionViewerTool";
 import { assembleToolsForContext } from "@/tools/assembly";
 import { UseSkillTool } from "@/tools/functionCalls/useSkillTool";
 import { skillRepository } from "@/utils/db/repositories/SkillRepository";
@@ -11,6 +12,7 @@ import { ManageLongTermMemoryTool } from "@/tools/functionCalls/manageLongTermMe
 import { applyStreamContextAvailability, getAvailableToolsForContext } from "@/tools/availability";
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import { CreateThreadTool } from "@/tools/functionCalls/createThreadTool";
+import { useEnvSandbox } from "../../helpers/env";
 import { createPersona } from "../../helpers/fixtures";
 import { createGuildTextChannel } from "../../helpers/discordChannels";
 import {
@@ -98,6 +100,7 @@ function createAssemblyState(overrides: Partial<ToolAssemblyState> = {}): ToolAs
       task_management_enabled: true,
       cross_channel_messaging_enabled: true,
       danbooru_enabled: true,
+      motion_viewer_enabled: true,
     },
     ...overrides,
   };
@@ -527,6 +530,33 @@ describe("tool schema assembly", () => {
 
     expect(tool).toBeDefined();
     expect(getPropertyNames(tool as Tool)).toContain("voice_instructions");
+  });
+});
+
+describe("Motion Viewer availability", () => {
+  useEnvSandbox(["MAX_GIF_SIZE_MB"]);
+  it("honors the host limit, server permission and chat or vision capabilities", () => {
+    const state = createAssemblyState();
+    const viewer = new MotionViewerTool();
+    for (const [direct, vision, enabled, expected, limit = "50"] of [
+      [true, undefined, true, false, "0"],
+      [false, true, true, false, "0"],
+      [true, undefined, true, true],
+      [true, true, false, false],
+      [false, true, true, true],
+      [false, true, false, false],
+      [false, false, true, false],
+      [false, undefined, true, false],
+    ] as const) {
+      process.env.MAX_GIF_SIZE_MB = limit;
+      const tools = getAvailableToolsForContext([viewer], "google", {
+        ...state,
+        llm: { ...state.llm, sees_images: direct },
+        vision_llm: vision === undefined ? undefined : { sees_images: vision },
+        config: { ...state.config, motion_viewer_enabled: enabled },
+      });
+      expect(tools.includes(viewer)).toBe(expected);
+    }
   });
 });
 

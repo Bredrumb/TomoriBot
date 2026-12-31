@@ -30,11 +30,7 @@ import {
   relocateAssistantMediaContextItems,
   UNLOADED_IMAGE_NOTICE,
 } from "@/providers/utils/strictChatCompat";
-import {
-  buildGifToolHint,
-  buildGifUrlPlaceholder,
-  buildInlineGifPlaceholder,
-} from "@/providers/utils/gifContextPlaceholders";
+import { UNRESOLVED_GIF_NOTICE } from "@/providers/utils/gifContextPlaceholders";
 import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
 import { buildProviderStopStrings } from "../utils/stopStrings";
@@ -46,7 +42,6 @@ import type {
   StreamConfig,
   StreamContext,
 } from "../../types/stream/interfaces";
-import { extractGifKeyframes } from "../../utils/media/gifProcessor";
 import { fetchAndOptimizeImage } from "../../utils/image/imageProcessor";
 
 const REQUEST_DIAGNOSTIC_TAIL_TURNS = 5;
@@ -978,7 +973,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
       functionResponse: Record<string, unknown>;
       preToolCallTextParts?: Array<Record<string, unknown>>;
     }>,
-    messageIdMap?: StreamContext["messageIdMap"],
+    _messageIdMap?: StreamContext["messageIdMap"],
     seesImages = true,
   ): Promise<{ systemInstruction?: string; dialogueContents: Content[] }> {
     const systemInstructionParts: string[] = [];
@@ -1009,24 +1004,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
           } else if (part.type === "image" && part.uri && part.mimeType) {
             try {
               if (part.mimeType === "image/gif") {
-                if (process.env.RUN_ENV === "production") {
-                  geminiParts.push({ text: buildGifUrlPlaceholder(part.uri) });
-
-                  log.info(`GoogleStreamAdapter: GIF detected in production mode, replaced with placeholder`);
-                } else {
-                  geminiParts.push({
-                    text: buildGifToolHint({
-                      mediaId: part.mediaId,
-                      messageId: item.messageId,
-                      messageIdMap,
-                      subject: "a GIF",
-                    }),
-                  });
-
-                  log.info(
-                    `GoogleStreamAdapter: GIF detected in dev mode, added process_gif hint for message: ${item.messageId}`,
-                  );
-                }
+                geminiParts.push({ text: UNRESOLVED_GIF_NOTICE });
               } else {
                 const optimized = await fetchAndOptimizeImage(part.uri);
 
@@ -1064,45 +1042,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
             };
             if (typeof inlineData === "object" && inlineData.mimeType && inlineData.data) {
               if (inlineData.mimeType === "image/gif") {
-                if (process.env.RUN_ENV === "production") {
-                  geminiParts.push({ text: buildInlineGifPlaceholder() });
-
-                  log.info("GoogleStreamAdapter: Inline GIF detected in production mode, replaced with placeholder");
-                } else {
-                  try {
-                    log.info(
-                      "GoogleStreamAdapter: GIF detected in inlineData, extracting keyframes (DEV MODE - memory intensive)",
-                    );
-
-                    const gifBuffer = Buffer.from(inlineData.data, "base64");
-
-                    const keyframes = await extractGifKeyframes(gifBuffer);
-
-                    geminiParts.push({
-                      text: `[System: Animated GIF; ${keyframes.length} keyframes extracted from ${keyframes[0].totalFrames} total frames.]`,
-                    });
-
-                    for (const frame of keyframes) {
-                      geminiParts.push({
-                        text: `Frame ${frame.frameNumber + 1}/${keyframes.length} (original frame ${frame.originalFrameIndex + 1}/${frame.totalFrames}):`,
-                      });
-                      geminiParts.push({
-                        inlineData: {
-                          mimeType: frame.mimeType,
-                          data: frame.data,
-                        },
-                      });
-                    }
-
-                    log.success(
-                      `GoogleStreamAdapter: Successfully processed inline GIF into ${keyframes.length} keyframes`,
-                    );
-                  } catch (gifErr) {
-                    log.warn("GoogleStreamAdapter: Failed to process inline GIF, skipping", {
-                      error: gifErr instanceof Error ? gifErr.message : String(gifErr),
-                    });
-                  }
-                }
+                geminiParts.push({ text: UNRESOLVED_GIF_NOTICE });
               } else {
                 geminiParts.push({
                   inlineData: {

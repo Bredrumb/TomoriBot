@@ -169,6 +169,7 @@ export class DeepseekProvider
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
+        vision_llm: tomoriState.vision_llm,
         video_model_id: tomoriState.config.video_model_id,
         llm: {
           llm_codename: tomoriState.llm.llm_codename,
@@ -195,6 +196,7 @@ export class DeepseekProvider
           task_management_enabled: tomoriState.config.task_management_enabled,
           cross_channel_messaging_enabled: tomoriState.config.cross_channel_messaging_enabled,
           danbooru_enabled: tomoriState.config.danbooru_enabled,
+          motion_viewer_enabled: tomoriState.config.motion_viewer_enabled,
         },
       };
 
@@ -406,6 +408,7 @@ export class DeepseekProvider
         task_management_enabled: false,
         cross_channel_messaging_enabled: false,
         danbooru_enabled: false,
+        motion_viewer_enabled: false,
       },
     };
 

@@ -280,9 +280,8 @@ export default {
       analyzing_footer: `画像の数によって少し時間がかかる場合があります`,
     },
     gif: {
-      processing_title: `🎞️ GIFを処理中...`,
-      processing_description: `詳細に確認するため、指定されたGIFからキーフレームを抽出しています`,
-      processing_footer: `大きいGIFは少し時間がかかる場合があります`,
+      processing_title: `🎞️ モーションビューアー`,
+      processing_description: `添付ファイルのフレームをサンプリングしています。`,
     },
     fetch: {
       fetch_url_title: `🌐 Webページを読み取り中...`,

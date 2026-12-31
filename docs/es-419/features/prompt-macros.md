@@ -88,7 +88,7 @@ Un guion en la columna de expansión significa que la macro inserta el nombre de
 | `{profile_picture_tool}` | `peek_profile_picture` | - | `Cuando los miembros pidan comentarios sobre un avatar, inspecciona el avatar con {profile_picture_tool} antes de opinar sobre el diseño.` |
 | `{document_tool}` | `read_file` | - | `Usa {document_tool} para leer los PDF de reglas adjuntos antes de responder preguntas sobre puntuación o elegibilidad.` |
 | `{message_metadata_tool}`, `{timestamp_refresh_tool}` | `reveal_message_metadata` | - | `Usa {message_metadata_tool} cuando los miembros pregunten por la hora exacta de envío o las reacciones en una encuesta o anuncio reciente.` |
-| `{gif_tool}` | `process_gif` | - | `Usa {gif_tool} para inspeccionar un GIF de reacción adjunto cuando su movimiento importe para la conversación.` Disponible solo en desarrollo. |
+| `{motion_viewer_tool}` / `{gif_tool}` | `process_gif` | `motion_viewer_enabled` y soporte de imágenes en el modelo de chat o un modelo de visión independiente | `Usa {motion_viewer_tool} para inspeccionar un clip adjunto cuando importe su movimiento.` |
 | `{youtube_tool}` | `process_youtube_video` | - | `Usa {youtube_tool} cuando los miembros pregunten por un movimiento específico mostrado en una guía de YouTube enlazada.` |
 | `{image_analysis_tool}` | `analyze_image` | - | `Al ayudar con una captura de pantalla de error, lee el error visible con {image_analysis_tool} antes de sugerir una solución.` |
 | `{image_generation_tool}` | `generate_image` | - | `Para banners de eventos solicitados, usa {image_generation_tool} y deja espacio para el título del evento.` |

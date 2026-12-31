@@ -303,6 +303,29 @@ export default {
       page_channels_auto_trigger: `Activación automática`,
       page_channels_rules: `Reglas de canal`,
       page_channels_overrides: `Excepciones de canal`,
+      motion_viewer_description:
+        "Los videos se muestran como cuadrículas de fotogramas seleccionados. Elige cómo mostrar los GIF y cuánto detalle cabe en cada cuadrícula.",
+      motion_viewer_edit: "Editar visor de movimiento",
+      motion_viewer_summary:
+        "Límite de tamaño: {size} MB\nDiseño del GIF: {mode}\nBorde más largo de la cuadrícula: {resolution} px\nFotogramas por cuadrícula: {frames}\nMáximo de cuadrículas por archivo: {grids}",
+      motion_viewer_max_input_mb: "Tamaño máximo del archivo (MB)",
+      motion_viewer_max_input_mb_hint:
+        "Déjalo en blanco para heredar {defaultMb} MB. El host permite hasta {maxMb} MB por archivo.",
+      motion_viewer_gif_mode: "Diseño del GIF",
+      motion_viewer_gif_mode_hint:
+        "Envía cada fotograma seleccionado del GIF como una imagen o combina varios fotogramas en cuadrículas.",
+      motion_viewer_mode_individual: "Fotogramas individuales",
+      motion_viewer_mode_grid: "Cuadrículas",
+      motion_viewer_grid_resolution: "Borde más largo de la cuadrícula (píxeles)",
+      motion_viewer_grid_resolution_hint:
+        "Ancho o alto máximo de cada imagen de cuadrícula. Ingresa de 256 a 2048 píxeles.",
+      motion_viewer_frames_per_grid: "Fotogramas por cuadrícula",
+      motion_viewer_frames_per_grid_hint: "Cantidad de fotogramas que caben en una cuadrícula. Ingresa de 1 a 16.",
+      motion_viewer_max_grids: "Máximo de cuadrículas por archivo",
+      motion_viewer_max_grids_hint:
+        "Cantidad de imágenes de cuadrícula que puede generar un video o GIF. Ingresa de 1 a 4.",
+      motion_viewer_invalid:
+        "Revisa el diseño del GIF e ingresa números enteros dentro de los rangos que muestra el editor.",
       page_plugins_available_tools: `Herramientas disponibles`,
       page_plugins_context_additions: `Adiciones de contexto`,
       page_plugins_nsfw_jailbreaks: `Contenido NSFW`,
@@ -1580,8 +1603,8 @@ Exageración: **{exaggeration}**`,
         notice_image_editing_description: `Muestra avisos de edición de imágenes o inpaint.`,
         notice_image_analysis_label: `Análisis de imagen`,
         notice_image_analysis_description: `Muestra avisos de análisis de imágenes.`,
-        notice_gif_processing_label: `Procesamiento de GIF`,
-        notice_gif_processing_description: `Muestra avisos de procesamiento de GIFs.`,
+        notice_gif_processing_label: `Visor de movimiento`,
+        notice_gif_processing_description: `Muestra el progreso mientras el Visor de movimiento procesa un GIF o video.`,
         notice_youtube_processing_label: `Procesamiento de YouTube`,
         notice_youtube_processing_description: `Muestra avisos de visualización de YouTube.`,
         notice_mcp_tool_call_label: `Llamadas a herramientas MCP`,

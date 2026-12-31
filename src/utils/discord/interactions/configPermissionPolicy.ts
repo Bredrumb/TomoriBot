@@ -727,6 +727,9 @@ export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], Co
 // a manager-issued custom ID.
 export function isConfigRouteAuthorized(route: ConfigPanelRoute, actor: ConfigActor): boolean {
   if (actor.workspaceKind === "guild" && !actor.isManager) return false;
+  if (route.action === "motion-viewer-open" || route.action === "motion-viewer-submit") {
+    return resolveConfigPageState("plugins", "motion-viewer", actor) === "enabled";
+  }
   if (route.action.startsWith("draft-")) {
     return resolveConfigPageState("plugins", "response-drafting", actor) === "enabled";
   }

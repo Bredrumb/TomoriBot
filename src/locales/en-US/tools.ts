@@ -272,9 +272,8 @@ export default {
       analyzing_footer: `This may take a moment depending on image count`,
     },
     gif: {
-      processing_title: `🎞️  Processing GIF...`,
-      processing_description: `Extracting keyframes from the requested GIF for closer analysis.`,
-      processing_footer: `Large GIFs can take a bit longer`,
+      processing_title: `🎞️  Motion Viewer`,
+      processing_description: `Sampling frames from the attachment.`,
     },
     fetch: {
       fetch_url_title: `🌐  Reading webpage...`,

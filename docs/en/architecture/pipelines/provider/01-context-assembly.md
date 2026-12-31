@@ -22,9 +22,12 @@ Context assembly handles five responsibilities:
    Gemini `Content[]` structures, while OpenAI-compatible adapters format standard message objects.
 2. **Media processing:** Images are fetched and optimized via `fetchAndOptimizeImage()`, which drops
    any payload whose bytes are not PNG, JPEG, GIF, WebP, AVIF, or HEIF. Embed image URLs can serve
-   video or HTML, and providers reject a request containing one. Animated
-   GIFs are converted to keyframes or replaced with a text placeholder when running under production
-   to avoid memory pressure. Google's adapters fetch and inline videos only when their size stays
+   video or HTML, and providers reject a request containing one. Motion Viewer (`process_gif`)
+   extracts GIF frames with start and end times and returns them individually or in a grid.
+   If the chat model lacks native video support, the tool samples video attachments into
+   timestamped contact sheets. Models with image input receive the samples directly.
+   Text-only models receive a description from the configured vision model.
+   Google's adapters fetch and inline videos only when their size stays
    under `VIDEO_CONTEXT_MAX_INLINE_MB`; OpenRouter passes supported remote URLs or data URLs.
    Remote fetches execute through SSRF-validated network helpers.
 3. **Dynamic tool declarations:** Tools prepared by `getAvailableToolsWithMCP()` pass through

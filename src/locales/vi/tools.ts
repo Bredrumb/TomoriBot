@@ -277,9 +277,8 @@ export default {
       analyzing_footer: `Quá trình này có thể mất chút thời gian tùy thuộc vào số lượng ảnh`,
     },
     gif: {
-      processing_title: `🎞️  Đang xử lý GIF...`,
-      processing_description: `Đang trích xuất các khung hình chính từ GIF được yêu cầu để phân tích kỹ hơn.`,
-      processing_footer: `GIF dung lượng lớn có thể mất nhiều thời gian hơn một chút`,
+      processing_title: `🎞️  Trình xem chuyển động`,
+      processing_description: `Đang lấy mẫu khung hình từ tệp đính kèm.`,
     },
     fetch: {
       fetch_url_title: `🌐  Đang đọc trang web...`,

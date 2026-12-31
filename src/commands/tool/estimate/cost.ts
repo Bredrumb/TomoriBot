@@ -216,6 +216,7 @@ function estimateToolSchemaTokens(): number {
         task_management_enabled: true,
         cross_channel_messaging_enabled: true,
         danbooru_enabled: true,
+        motion_viewer_enabled: true,
       },
     };
 

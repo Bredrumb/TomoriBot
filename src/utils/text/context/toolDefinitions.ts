@@ -39,6 +39,7 @@ async function buildVerbatimToolDefinitionsJson(
       supports_structoutput: tomoriState.llm.supports_structoutput,
     },
     imageToolState: streamContext?.imageToolState ?? { userId: userId ?? null },
+    vision_llm: tomoriState.vision_llm,
     video_model_id: tomoriState.config.video_model_id,
     config: {
       emoji_usage_enabled: tomoriState.config.emoji_usage_enabled,
@@ -57,6 +58,7 @@ async function buildVerbatimToolDefinitionsJson(
       task_management_enabled: tomoriState.config.task_management_enabled,
       cross_channel_messaging_enabled: tomoriState.config.cross_channel_messaging_enabled,
       danbooru_enabled: tomoriState.config.danbooru_enabled,
+      motion_viewer_enabled: tomoriState.config.motion_viewer_enabled,
     },
   };
 

@@ -12,6 +12,7 @@ import { createResponseReviewState } from "@/utils/chat/responseReview";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { FallbackEntry, LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
+import type { OpenrouterProviderConfig } from "@/providers/openrouter/openrouterProvider";
 import type { LLMProvider, ProviderConfig, StreamResult } from "@/types/provider/interfaces";
 import type { ProviderError } from "@/types/stream/interfaces";
 import type { StreamingContext, ToolContext } from "@/types/tool/interfaces";
@@ -402,6 +403,7 @@ async function runGenerationAttempts(
     const attempts = plan.attempts;
     const failures: FallbackNoticeAttempt[] = [];
     const baseContextItems = context.contextItems;
+    const disableMotionViewer = context.streamingContext.disableMotionViewer;
 
     // Initialized once per turn so expression delivery sees text any attempt of this turn posted.
     context.streamingContext.deliveredMessageRefs ??= [];
@@ -499,6 +501,7 @@ async function runGenerationAttempts(
           })),
           ...prefillItems,
         ];
+        context.streamingContext.disableMotionViewer = disableMotionViewer;
         context.streamingContext.outputPrefill = prefilled.outputPrefill;
         recordChatProviderContext(
           index + 1,
@@ -1298,6 +1301,19 @@ async function createAttempt(
   const providerConfig = constraints.spokenStreamingContext
     ? await provider.createConfig(effectiveState, apiKey, constraints.spokenStreamingContext)
     : await provider.createConfig(effectiveState, apiKey);
+  let attemptState = effectiveState;
+  if (effectiveState.llm.llm_provider === "openrouter") {
+    const { seesImages, seesVideos, tools } = providerConfig as OpenrouterProviderConfig;
+    attemptState = {
+      ...effectiveState,
+      llm: {
+        ...effectiveState.llm,
+        has_tools: effectiveState.llm.has_tools && Array.isArray(tools),
+        sees_images: seesImages ?? effectiveState.llm.sees_images,
+        sees_videos: seesVideos ?? effectiveState.llm.sees_videos,
+      },
+    };
+  }
   const ciphertext = effectiveState.config.api_key;
 
   return {
@@ -1311,7 +1327,7 @@ async function createAttempt(
             ? (await storedCredentialUsageContext(ciphertext, apiKey)).storedCredentialActivity
             : undefined,
     label,
-    tomoriState: effectiveState,
+    tomoriState: attemptState,
     provider,
     providerConfig,
     successModel: effectiveState.llm,

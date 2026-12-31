@@ -14,6 +14,7 @@ export function configToFeatureFlags(config: {
   task_management_enabled: boolean;
   cross_channel_messaging_enabled: boolean;
   danbooru_enabled: boolean;
+  motion_viewer_enabled: boolean;
 }): Record<string, boolean> {
   return {
     sticker_usage: config.sticker_usage_enabled,
@@ -31,5 +32,6 @@ export function configToFeatureFlags(config: {
     task_management: config.task_management_enabled,
     cross_channel_messaging: config.cross_channel_messaging_enabled,
     danbooru: config.danbooru_enabled,
+    motion_viewer: config.motion_viewer_enabled,
   };
 }

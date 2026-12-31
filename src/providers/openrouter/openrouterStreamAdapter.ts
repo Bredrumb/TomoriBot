@@ -29,11 +29,7 @@ import {
 } from "../../utils/cache/openrouterCapabilityCache";
 import { buildProviderStopStrings } from "../utils/stopStrings";
 import { fetchAndOptimizeImage } from "../../utils/image/imageProcessor";
-import {
-  buildGifToolHint,
-  buildGifUrlPlaceholder,
-  buildInlineGifPlaceholder,
-} from "@/providers/utils/gifContextPlaceholders";
+import { UNRESOLVED_GIF_NOTICE } from "@/providers/utils/gifContextPlaceholders";
 import { inlineToolResponseImage } from "@/providers/utils/toolImageContent";
 import { buildOpenrouterProviderRouting } from "./providerRouting";
 import { buildOpenRouterReasoningRequest } from "@/utils/provider/thinkingControl";
@@ -2314,27 +2310,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
 
                 if (typeof inlineData === "object" && inlineData.mimeType && inlineData.data) {
                   if (inlineData.mimeType === "image/gif") {
-                    if (process.env.RUN_ENV === "production") {
-                      contentParts.push({ type: "text", text: buildInlineGifPlaceholder() });
-
-                      log.info(
-                        "OpenrouterStreamAdapter: Inline GIF detected in production mode, replaced with placeholder",
-                      );
-                    } else {
-                      contentParts.push({
-                        type: "text",
-                        text: buildGifToolHint({
-                          mediaId: part.mediaId,
-                          messageId: item.messageId,
-                          messageIdMap,
-                          subject: "inline GIF data",
-                        }),
-                      });
-
-                      log.info(
-                        `OpenrouterStreamAdapter: Inline GIF detected in dev mode, added process_gif hint for message: ${item.messageId}`,
-                      );
-                    }
+                    contentParts.push({ type: "text", text: UNRESOLVED_GIF_NOTICE });
                   } else {
                     imageTargetParts.push({
                       type: "image_url",
@@ -2374,25 +2350,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                   }
                 } else {
                   if (part.mimeType === "image/gif") {
-                    if (process.env.RUN_ENV === "production") {
-                      contentParts.push({ type: "text", text: buildGifUrlPlaceholder(part.uri) });
-
-                      log.info(`OpenrouterStreamAdapter: GIF detected in production mode, replaced with placeholder`);
-                    } else {
-                      contentParts.push({
-                        type: "text",
-                        text: buildGifToolHint({
-                          mediaId: part.mediaId,
-                          messageId: item.messageId,
-                          messageIdMap,
-                          subject: "a GIF",
-                        }),
-                      });
-
-                      log.info(
-                        `OpenrouterStreamAdapter: GIF detected in dev mode, added process_gif hint for message: ${item.messageId}`,
-                      );
-                    }
+                    contentParts.push({ type: "text", text: UNRESOLVED_GIF_NOTICE });
                     return { pendingBotImageParts, contentParts };
                   }
 

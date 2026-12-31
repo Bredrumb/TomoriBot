@@ -5,6 +5,7 @@ export type ContextPart =
 
 export type MediaDescriptor = {
   uri: string;
+  fallbackUri?: string;
   mimeType: string | null;
   mediaId: string;
   source: { kind: "sender"; name: string } | { kind: "reply" | "forwarded" };
@@ -12,7 +13,7 @@ export type MediaDescriptor = {
   withinWindow: boolean;
   omitted?: "limit" | "duplicate";
   filename?: string;
-} & ({ kind: "image"; imageIndex: number; fallbackUri?: string } | { kind: "video"; isYouTubeLink: boolean });
+} & ({ kind: "image"; imageIndex: number } | { kind: "video"; isYouTubeLink: boolean });
 
 export interface ConversationUserReference {
   // Discord snowflake or bridge user ID (not always numeric).
@@ -79,6 +80,7 @@ export type StructuredContextItem = {
   mediaDescriptors?: MediaDescriptor[];
   linkedStickerNames?: string[];
   mediaDetails?: string;
+  motionAttachments?: Array<Pick<MediaDescriptor, "mediaId" | "kind" | "uri"> & { index: number }>;
   metadataTag?: ContextItemTag;
   mcpToolSchemaFraction?: number;
   messageId?: string;

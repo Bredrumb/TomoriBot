@@ -68,6 +68,7 @@ const TOOL_STATE = {
     task_management_enabled: true,
     cross_channel_messaging_enabled: true,
     danbooru_enabled: true,
+    motion_viewer_enabled: true,
   },
 } satisfies ToolStateForContext;
 
@@ -479,6 +480,7 @@ describe("prompt macro resolver condition integration", () => {
         task_management_enabled: true,
         cross_channel_messaging_enabled: true,
         danbooru_enabled: true,
+        motion_viewer_enabled: true,
         imagegen_enabled: false,
         videogen_enabled: true,
         voice_message_enabled: false,

@@ -2788,6 +2788,12 @@ CREATE TABLE IF NOT EXISTS server_capabilities_configs (
   imagegen_enabled       BOOLEAN NOT NULL DEFAULT true,
   danbooru_enabled       BOOLEAN NOT NULL DEFAULT true,
   videogen_enabled       BOOLEAN NOT NULL DEFAULT false,
+  motion_viewer_enabled BOOLEAN NOT NULL DEFAULT true,
+  motion_viewer_max_input_mb INT CHECK (motion_viewer_max_input_mb BETWEEN 1 AND 100),
+  motion_viewer_gif_mode TEXT NOT NULL DEFAULT 'individual' CHECK (motion_viewer_gif_mode IN ('individual', 'grid')),
+  motion_viewer_grid_resolution INT NOT NULL DEFAULT 1280 CHECK (motion_viewer_grid_resolution BETWEEN 256 AND 2048),
+  motion_viewer_frames_per_grid INT NOT NULL DEFAULT 9 CHECK (motion_viewer_frames_per_grid BETWEEN 1 AND 16),
+  motion_viewer_max_grids INT NOT NULL DEFAULT 2 CHECK (motion_viewer_max_grids BETWEEN 1 AND 4),
   voice_message_enabled  BOOLEAN NOT NULL DEFAULT true,
   user_blocking_enabled  BOOLEAN NOT NULL DEFAULT true,
   time_awareness_enabled BOOLEAN NOT NULL DEFAULT true,
@@ -2800,6 +2806,15 @@ CREATE TABLE IF NOT EXISTS server_capabilities_configs (
 
 SELECT add_column_if_not_exists('server_capabilities_configs', 'response_drafting_enabled', 'BOOLEAN NOT NULL', 'false');
 SELECT add_column_if_not_exists('server_capabilities_configs', 'danbooru_enabled', 'BOOLEAN NOT NULL', 'true');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_enabled', 'BOOLEAN NOT NULL', 'true');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_max_input_mb', 'INT', NULL, 'CHECK (motion_viewer_max_input_mb BETWEEN 1 AND 100)');
+ALTER TABLE server_capabilities_configs
+  ALTER COLUMN motion_viewer_max_input_mb DROP NOT NULL,
+  ALTER COLUMN motion_viewer_max_input_mb DROP DEFAULT;
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_gif_mode', 'TEXT NOT NULL', '''individual''', 'CHECK (motion_viewer_gif_mode IN (''individual'', ''grid''))');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_grid_resolution', 'INT NOT NULL', '1280', 'CHECK (motion_viewer_grid_resolution BETWEEN 256 AND 2048)');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_frames_per_grid', 'INT NOT NULL', '9', 'CHECK (motion_viewer_frames_per_grid BETWEEN 1 AND 16)');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'motion_viewer_max_grids', 'INT NOT NULL', '2', 'CHECK (motion_viewer_max_grids BETWEEN 1 AND 4)');
 SELECT add_column_if_not_exists('server_capabilities_configs', 'conditioning_interactions_enabled', 'BOOLEAN NOT NULL', 'true');
 ALTER TABLE server_capabilities_configs ALTER COLUMN conditioning_interactions_enabled SET DEFAULT true;
 SELECT add_column_if_not_exists('server_capabilities_configs', 'dice_rolling_enabled', 'BOOLEAN NOT NULL', 'true');

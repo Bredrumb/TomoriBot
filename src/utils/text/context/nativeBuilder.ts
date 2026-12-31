@@ -180,6 +180,7 @@ export async function buildContextNative(
             activePersonaHasElevenlabsVoice: false,
             llm: tomoriState.llm,
             imageToolState: toolStreamContext?.imageToolState ?? { userId: triggererUserId ?? null },
+            vision_llm: tomoriState.vision_llm,
             video_model_id: tomoriState.config.video_model_id,
             config: {
               emoji_usage_enabled: tomoriConfig.emoji_usage_enabled,
@@ -198,6 +199,7 @@ export async function buildContextNative(
               task_management_enabled: tomoriConfig.task_management_enabled,
               cross_channel_messaging_enabled: tomoriConfig.cross_channel_messaging_enabled,
               danbooru_enabled: tomoriConfig.danbooru_enabled,
+              motion_viewer_enabled: tomoriConfig.motion_viewer_enabled,
             },
           }
         : undefined,

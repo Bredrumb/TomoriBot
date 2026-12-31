@@ -50,6 +50,13 @@ jobs:
         # blocked deploys whenever the Ubuntu archive was unreachable.
         run: psql --version && pg_dump --version
 
+      - name: Ensure FFmpeg and ffprobe are available for media tests
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 

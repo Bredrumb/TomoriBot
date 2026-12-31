@@ -8,7 +8,7 @@ import { sendToolProgressNotice } from "@/utils/discord/toolProgressNotice";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import {
-  analyzeImageWithVisionModel,
+  analyzeImagesWithVisionModel,
   resolveVisionApiModelName,
   type VisionImage,
 } from "@/utils/provider/visionCaption";
@@ -114,10 +114,10 @@ export class AnalyzeImageTool extends BaseTool {
       // time and joined: the caller asked for a reading of the message, not of its first file.
       const readings: string[] = [];
       for (const image of images) {
-        const result = await analyzeImageWithVisionModel({
+        const result = await analyzeImagesWithVisionModel({
           serverId: context.tomoriState.server_id,
           locale: context.locale,
-          image,
+          images: [image],
           prompt,
           cachedVisionLlm: context.tomoriState.vision_llm,
           userId: context.internalUserId ?? null,

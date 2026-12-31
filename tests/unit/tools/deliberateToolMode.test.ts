@@ -140,6 +140,11 @@ describe("deliberate tool mode", () => {
         expected: ["analyze_image", "process_gif"],
       },
       {
+        label: "uploaded video",
+        message: { imageAttachments: [], videoAttachments: [{ ...image("video/mp4"), isYouTubeLink: false }] },
+        expected: ["process_gif"],
+      },
+      {
         label: "YouTube link",
         message: {
           imageAttachments: [],

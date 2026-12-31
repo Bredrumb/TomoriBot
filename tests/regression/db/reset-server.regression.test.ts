@@ -69,6 +69,8 @@ async function dirtyEverySingleton(serverId: number): Promise<void> {
       manage_message_enabled = false, thread_creation_enabled = false, imagegen_enabled = false,
       dice_rolling_enabled = false, conditioning_interactions_enabled = false,
       videogen_enabled = true, voice_message_enabled = false, user_blocking_enabled = false,
+      motion_viewer_enabled = false, motion_viewer_max_input_mb = 3, motion_viewer_gif_mode = 'grid',
+      motion_viewer_grid_resolution = 768, motion_viewer_frames_per_grid = 7, motion_viewer_max_grids = 4,
       time_awareness_enabled = false, tool_use_enabled = false, short_term_memory_enabled = true,
       user_info_updates_enabled = false
   `;
@@ -283,6 +285,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server configuration reset: regression", (
   });
 
   describe("singleton defaults", () => {
+    it("restores inheritance of the Motion Viewer file limit", async () => {
+      const [row] = await testSql<Array<{ motion_viewer_max_input_mb: number | null }>>`
+        SELECT motion_viewer_max_input_mb FROM server_capabilities_configs WHERE server_id = ${targetServerId}
+      `;
+      expect(row?.motion_viewer_max_input_mb).toBeNull();
+    });
+
     for (const entry of SERVER_SINGLETON_RESET_TABLES) {
       it(`restores every classified reset column of ${entry.table}`, async () => {
         const target = await readResetColumns(entry.table, entry.reset, targetServerId);

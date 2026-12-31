@@ -77,6 +77,12 @@ export type ServerCapabilitiesConfigsRow = {
   imagegen_enabled: boolean;
   danbooru_enabled: boolean;
   videogen_enabled: boolean;
+  motion_viewer_enabled: boolean;
+  motion_viewer_max_input_mb: number | null;
+  motion_viewer_gif_mode: "individual" | "grid";
+  motion_viewer_grid_resolution: number;
+  motion_viewer_frames_per_grid: number;
+  motion_viewer_max_grids: number;
   voice_message_enabled: boolean;
   user_blocking_enabled: boolean;
   time_awareness_enabled: boolean;
@@ -971,6 +977,8 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
         SELECT emoji_usage_enabled, sticker_usage_enabled, web_search_enabled,
                manage_message_enabled, thread_creation_enabled, imagegen_enabled,
                videogen_enabled, voice_message_enabled, user_blocking_enabled, time_awareness_enabled,
+               motion_viewer_enabled, motion_viewer_max_input_mb, motion_viewer_gif_mode,
+               motion_viewer_grid_resolution, motion_viewer_frames_per_grid, motion_viewer_max_grids,
                tool_use_enabled, response_drafting_enabled, danbooru_enabled, conditioning_interactions_enabled, dice_rolling_enabled,
                task_management_enabled, cross_channel_messaging_enabled
         FROM server_capabilities_configs
@@ -1053,13 +1061,18 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
         server_id, emoji_usage_enabled, sticker_usage_enabled, web_search_enabled,
         manage_message_enabled, thread_creation_enabled, imagegen_enabled,
         videogen_enabled, voice_message_enabled, user_blocking_enabled, time_awareness_enabled,
+        motion_viewer_enabled, motion_viewer_max_input_mb, motion_viewer_gif_mode,
+        motion_viewer_grid_resolution, motion_viewer_frames_per_grid, motion_viewer_max_grids,
         tool_use_enabled, response_drafting_enabled, danbooru_enabled, conditioning_interactions_enabled, dice_rolling_enabled,
         task_management_enabled, cross_channel_messaging_enabled
       ) VALUES (
         ${serverId}, ${row.emoji_usage_enabled}, ${row.sticker_usage_enabled},
         ${row.web_search_enabled}, ${row.manage_message_enabled}, ${row.thread_creation_enabled},
         ${row.imagegen_enabled}, ${row.videogen_enabled}, ${row.voice_message_enabled},
-        ${row.user_blocking_enabled}, ${row.time_awareness_enabled}, ${row.tool_use_enabled}, ${row.response_drafting_enabled},
+        ${row.user_blocking_enabled}, ${row.time_awareness_enabled},
+        ${row.motion_viewer_enabled}, ${row.motion_viewer_max_input_mb}, ${row.motion_viewer_gif_mode},
+        ${row.motion_viewer_grid_resolution}, ${row.motion_viewer_frames_per_grid}, ${row.motion_viewer_max_grids},
+        ${row.tool_use_enabled}, ${row.response_drafting_enabled},
         ${row.danbooru_enabled}, ${row.conditioning_interactions_enabled ?? true}, ${row.dice_rolling_enabled},
         ${row.task_management_enabled ?? true}, ${row.cross_channel_messaging_enabled ?? true}
       )
@@ -1071,6 +1084,12 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
         thread_creation_enabled = EXCLUDED.thread_creation_enabled,
         imagegen_enabled       = EXCLUDED.imagegen_enabled,
         videogen_enabled       = EXCLUDED.videogen_enabled,
+        motion_viewer_enabled = EXCLUDED.motion_viewer_enabled,
+        motion_viewer_max_input_mb = EXCLUDED.motion_viewer_max_input_mb,
+        motion_viewer_gif_mode = EXCLUDED.motion_viewer_gif_mode,
+        motion_viewer_grid_resolution = EXCLUDED.motion_viewer_grid_resolution,
+        motion_viewer_frames_per_grid = EXCLUDED.motion_viewer_frames_per_grid,
+        motion_viewer_max_grids = EXCLUDED.motion_viewer_max_grids,
         voice_message_enabled  = EXCLUDED.voice_message_enabled,
         user_blocking_enabled  = EXCLUDED.user_blocking_enabled,
         time_awareness_enabled = EXCLUDED.time_awareness_enabled,

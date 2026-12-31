@@ -15,6 +15,7 @@ export async function loadAvailableToolNames(persona: TomoriState): Promise<Set<
   const state: ToolStateForContext = {
     server_id: persona.server_id.toString(),
     ...buildPersonaVoiceToolState(persona),
+    vision_llm: persona.vision_llm,
     video_model_id: persona.config.video_model_id,
     llm: {
       llm_codename: persona.llm.llm_codename,
@@ -41,6 +42,7 @@ export async function loadAvailableToolNames(persona: TomoriState): Promise<Set<
       task_management_enabled: persona.config.task_management_enabled,
       cross_channel_messaging_enabled: persona.config.cross_channel_messaging_enabled,
       danbooru_enabled: persona.config.danbooru_enabled,
+      motion_viewer_enabled: persona.config.motion_viewer_enabled,
     },
   };
   try {

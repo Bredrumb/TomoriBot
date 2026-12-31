@@ -1,4 +1,6 @@
+import { getMotionViewerFilePolicy } from "@/types/motionViewer";
 import { resolveAutomaticVoiceSource } from "@/utils/speech/voiceSourceResolution";
+import { motionViewerRoute } from "@/utils/provider/mediaCapabilities";
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type {
@@ -59,6 +61,12 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
           task_management_enabled: current.config.task_management_enabled,
           cross_channel_messaging_enabled: current.config.cross_channel_messaging_enabled,
           danbooru_enabled: current.config.danbooru_enabled,
+          motion_viewer_enabled: current.config.motion_viewer_enabled,
+          motion_viewer_max_input_mb: current.config.motion_viewer_max_input_mb,
+          motion_viewer_gif_mode: current.config.motion_viewer_gif_mode,
+          motion_viewer_grid_resolution: current.config.motion_viewer_grid_resolution,
+          motion_viewer_frames_per_grid: current.config.motion_viewer_frames_per_grid,
+          motion_viewer_max_grids: current.config.motion_viewer_max_grids,
         },
       },
     };
@@ -81,7 +89,7 @@ export function isBuiltInToolAvailable(tool: Tool, provider: string, context: To
     tool.isAvailableFor(provider) &&
     tool.isAvailableForContext?.(provider, context) !== false &&
     meetsModelCapabilityRequirements(tool, context.tomoriState.llm) &&
-    (!tool.requiresFeatureFlag || checkFeatureFlag(tool.requiresFeatureFlag, context)) &&
+    (!tool.requiresFeatureFlag || checkFeatureFlag(tool.requiresFeatureFlag, provider, context.tomoriState)) &&
     (!tool.requiresPermissions?.length || checkPermissions(tool.requiresPermissions, context))
   );
 }
@@ -208,7 +216,7 @@ export function getAvailableToolsForContext(
         continue;
       }
 
-      if (tool.requiresFeatureFlag && !checkFeatureFlagOnly(tool.requiresFeatureFlag, stateForContext)) {
+      if (tool.requiresFeatureFlag && !checkFeatureFlag(tool.requiresFeatureFlag, provider, stateForContext)) {
         continue;
       }
 
@@ -370,14 +378,16 @@ function meetsModelCapabilityRequirements(tool: Tool, llm: ToolAvailabilityLlmSt
   );
 }
 
-function checkFeatureFlag(featureFlag: string, context: ToolContext): boolean {
-  const featureFlags = configToFeatureFlags(context.tomoriState.config);
-  return featureFlags[featureFlag] ?? false;
-}
-
-function checkFeatureFlagOnly(featureFlag: string, stateForContext: ToolStateForContext): boolean {
-  const featureFlags = configToFeatureFlags(stateForContext.config);
-  return featureFlags[featureFlag] ?? false;
+function checkFeatureFlag(
+  featureFlag: string,
+  provider: string,
+  state: Pick<ToolStateForContext, "config" | "llm" | "vision_llm">,
+): boolean {
+  if (!configToFeatureFlags(state.config)[featureFlag]) return false;
+  return (
+    featureFlag !== "motion_viewer" ||
+    (getMotionViewerFilePolicy().maxMb > 0 && motionViewerRoute(provider, state) !== null)
+  );
 }
 
 function checkPermissions(requiredPermissions: string[], context: ToolContext): boolean {

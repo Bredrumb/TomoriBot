@@ -1,3 +1,4 @@
+import { motionViewerConfigSchema } from "@/types/motionViewer";
 import { lorebookEntryInputSchema, LOREBOOK_ENTRIES_PER_SCOPE_MAX } from "@/modules/lorebooks/db/types";
 import {
   responseReviewItemsSchema,
@@ -235,6 +236,12 @@ const serverCapabilitiesConfigExportSchema = z.object({
   cross_channel_messaging_enabled: z.boolean().optional(),
   manage_message_enabled: z.boolean().optional(),
   videogen_enabled: z.boolean().optional(),
+  motion_viewer_enabled: z.boolean().optional(),
+  motion_viewer_max_input_mb: motionViewerConfigSchema.shape.motion_viewer_max_input_mb.optional(),
+  motion_viewer_gif_mode: motionViewerConfigSchema.shape.motion_viewer_gif_mode.optional(),
+  motion_viewer_grid_resolution: motionViewerConfigSchema.shape.motion_viewer_grid_resolution.optional(),
+  motion_viewer_frames_per_grid: motionViewerConfigSchema.shape.motion_viewer_frames_per_grid.optional(),
+  motion_viewer_max_grids: motionViewerConfigSchema.shape.motion_viewer_max_grids.optional(),
   voice_message_enabled: z.boolean().optional(),
   thread_creation_enabled: z.boolean().optional(),
   user_blocking_enabled: z.boolean().optional(),

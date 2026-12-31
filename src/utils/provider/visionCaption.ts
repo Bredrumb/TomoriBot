@@ -122,10 +122,10 @@ export function resolveVisionApiModelName(
 
 // Callers enforcing their own deadline must pass timeoutMs rather than only abortSignal, since fallback
 // VISION_CAPTION_TIMEOUT_MS can silently win.
-export async function analyzeImageWithVisionModel(input: {
+export async function analyzeImagesWithVisionModel(input: {
   serverId: number;
   locale?: string;
-  image: VisionImage;
+  images: VisionImage[];
   prompt: string;
   // Cached vision row is only a fast-path hint, because a resolved credential for a different model reloads the
   // matching row instead.
@@ -165,7 +165,7 @@ export async function analyzeImageWithVisionModel(input: {
 
   try {
     const text = await withProviderUsageContext(creds.usageContext, async () =>
-      dispatchVisionRequest(provider, model, input.image, input.prompt, signal, creds),
+      dispatchVisionRequest(provider, model, input.images, input.prompt, signal, creds),
     );
     if (!text.trim()) {
       return { ok: false, provider, model, failure: { reason: "empty_response" } };
@@ -225,23 +225,23 @@ class UnsupportedVisionProviderError extends Error {
 async function dispatchVisionRequest(
   provider: string,
   model: string,
-  image: VisionImage,
+  images: VisionImage[],
   prompt: string,
   signal: AbortSignal,
   creds: Awaited<ReturnType<typeof resolveCapabilityCredentials>>,
 ): Promise<string> {
   if (GOOGLE_SDK_PROVIDERS.has(provider)) {
-    return await callGoogleSdkVision(provider, creds.apiKey, model, image, prompt, signal);
+    return await callGoogleSdkVision(provider, creds.apiKey, model, images, prompt, signal);
   }
 
   if (provider === "anthropic") {
-    return await callAnthropicVision(creds.apiKey, model, image, prompt, signal);
+    return await callAnthropicVision(creds.apiKey, model, images, prompt, signal);
   }
 
   return await callOpenAiCompatibleVision({
     creds,
     model,
-    images: [image],
+    images,
     prompt,
     signal,
     maxTokens: resolveVisionCaptionMaxOutputTokens(),
@@ -267,13 +267,13 @@ async function callGoogleSdkVision(
   provider: string,
   apiKey: string,
   model: string,
-  image: VisionImage,
+  images: VisionImage[],
   prompt: string,
   signal: AbortSignal,
 ): Promise<string> {
   const client = buildGoogleClient(provider, apiKey);
 
-  const parts: Part[] = [{ text: prompt }, { inlineData: { data: image.data, mimeType: image.mimeType } }];
+  const parts: Part[] = [{ text: prompt }, ...images.map(({ data, mimeType }) => ({ inlineData: { data, mimeType } }))];
 
   const result = await client.models.generateContent({
     model,
@@ -303,7 +303,7 @@ function buildGoogleClient(provider: string, apiKey: string): GoogleGenAI {
 async function callAnthropicVision(
   apiKey: string,
   model: string,
-  image: VisionImage,
+  images: VisionImage[],
   prompt: string,
   signal: AbortSignal,
 ): Promise<string> {
@@ -321,7 +321,10 @@ async function callAnthropicVision(
         {
           role: "user",
           content: [
-            { type: "image", source: { type: "base64", media_type: image.mimeType, data: image.data } },
+            ...images.map(({ data, mimeType }) => ({
+              type: "image",
+              source: { type: "base64", media_type: mimeType, data },
+            })),
             { type: "text", text: prompt },
           ],
         },
