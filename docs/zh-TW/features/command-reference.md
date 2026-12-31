@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使用的同一批指令建構器與繁體中文說明產生的（尚未翻譯的說明會以英文顯示）。
 
-頂層指令群組：**48**。可執行的斜線指令：**100**。
+頂層指令群組：**48**。可執行的斜線指令：**101**。
 
 ## `/booru`
 
@@ -248,6 +248,7 @@ Copy your connections between servers you manage.
 | `/persona generate` | AI 生成人格（需要相容的供應商） |
 | `/persona import` | 從 PNG、JSON、CHARX 或 TomoriBot ZIP 組合包匯入人格 |
 | `/persona remove` | 從伺服器移除 alter 人格 |
+| `/persona replace` | 取代人格的角色設定，並保留其身分與記憶 |
 
 ## `/personal`
 

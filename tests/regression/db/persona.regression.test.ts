@@ -29,6 +29,7 @@ import {
   personaSpriteRepository,
   personaRepository,
 } from "@/utils/db/repositories";
+import { encryptApiKey } from "@/utils/security/crypto";
 import { PersonaTriggerConflictError } from "@/utils/db/repositories/PersonaRepository";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
@@ -959,6 +960,136 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       expect(mirrorRow.attribute_list).toEqual(["_rt_private_edited", "_rt_added_public"]);
     } finally {
       await personaRepository.replaceAttributes(refs.personaId, []);
+    }
+  });
+
+  it("replaces a character in place, retires old voice bindings and keeps assignments and memories", async () => {
+    const naming = { prefixes: { neutral: "Dear" }, suffixes: {}, addressTerms: {} };
+    const [preset] = await testSql<TomoriPresetRow[]>`
+      INSERT INTO persona_presets (persona_preset_name, persona_preset_desc, preset_lineage_id,
+        preset_language, preset_trigger_words, preset_avatar_shared_url, preset_naming_config)
+      VALUES ('_rt_linked', '_rt_live', 900110, 'ja', ARRAY['_rt_linked'], 'data/avatars/presets/900110/ja.png', ${naming}::jsonb)
+      RETURNING *
+    `;
+    const source = await personaRepository.createAlterPersona({
+      serverId: refs.serverId,
+      nickname: "_rt_original",
+      attributes: [],
+      sampleDialoguesIn: [],
+      sampleDialoguesOut: [],
+    });
+    if (!source?.persona_id) throw new Error("Missing replacement fixture");
+    const personaId = source.persona_id;
+    const lineage = Number(source.persona_lineage_id);
+    const target = {
+      personaId,
+      serverId: refs.serverId,
+      guildId: FIXTURE_IDS.serverDiscId,
+      expectedLineageId: lineage,
+      expectedIsAlter: true,
+      expectedNickname: source.persona_nickname,
+    };
+    const key = await encryptApiKey("fixture-google");
+    const [provider] = await testSql`INSERT INTO saved_provider_configs (server_id,provider,api_key,key_version)
+      VALUES (${refs.serverId},'google',${key.encrypted},${key.version}) RETURNING saved_config_id,credential_revision`;
+    try {
+      await testSql`INSERT INTO speech_voice_bindings
+        (persona_id,saved_config_id,credential_revision,transport,prompt_hash,voice_id)
+        VALUES (${personaId},${provider.saved_config_id},${provider.credential_revision},'google','_rt_voice','_rt_voice')`;
+      await personaRepository.setVoiceConfig(personaId, {
+        speech_voice_sample_id: null,
+        speech_voice_id: "_rt_old",
+        speech_voice_name: "Old",
+        speech_voice_design_prompt: "Old",
+        voice_source_priority: "design",
+        gemini_live_voice_name: "Kore",
+        inherited_voice_design_prompt: "Old",
+        keep_preset_voice_reference: true,
+      });
+      await personaRepository.setContextNote(personaId, "_rt_context", 3);
+      await personaRepository.updateNamingConfig(personaId, { ...naming, prefixes: { neutral: "Old" } });
+      await testSql`INSERT INTO channel_persona_whitelist (server_id,channel_disc_id,persona_id)
+        VALUES (${refs.serverId},'_rt_selected',${personaId})`;
+      await testSql`INSERT INTO server_memories (server_id,persona_id,persona_lineage_id,user_id,content)
+        VALUES (${refs.serverId},${personaId},${lineage},${refs.userId},'_rt_bound')`;
+      await testSql`INSERT INTO personal_memories (user_id,persona_lineage_id,content)
+        VALUES (${refs.userId},${lineage},'_rt_bound')`;
+      await getCachedAllPersonas(FIXTURE_IDS.serverDiscId);
+
+      expect(await personaRepository.replaceCharacter({ ...target, expectedIsAlter: false, preset })).toBeNull();
+      expect(
+        await personaRepository.replaceCharacter({ ...target, expectedLineageId: lineage + 1, preset }),
+      ).toBeNull();
+      expect(await personaRepository.replaceCharacter({ ...target, guildId: "_rt_other", preset })).toBeNull();
+      expect(await personaRepository.replaceCharacter({ ...target, preset })).not.toBeNull();
+      const linked = (await getCachedAllPersonas(FIXTURE_IDS.serverDiscId)).find((p) => p.persona_id === personaId);
+      expect(linked?.is_pointer).toBe(true);
+      expect(linked?.persona_nickname).toBe(preset.persona_preset_name);
+      expect(linked?.naming_config).toEqual(naming);
+      const [storedNaming] = await testSql`SELECT prefixes FROM persona_naming_configs WHERE persona_id=${personaId}`;
+      expect(storedNaming.prefixes).toEqual(naming.prefixes);
+      const [voice] = await testSql`SELECT v.*, b.pending_delete FROM persona_voice_configs v
+        JOIN speech_voice_bindings b USING(persona_id) WHERE persona_id=${personaId}`;
+      expect(voice).toMatchObject({
+        pending_delete: true,
+        speech_voice_id: null,
+        gemini_live_voice_name: null,
+        inherited_voice_design_prompt: null,
+        keep_preset_voice_reference: false,
+        speech_voice_design_prompt: null,
+      });
+
+      expect(await personaRepository.addTrigger(personaId, ["_rt_local"])).toBe(true);
+      const linkedTarget = { ...target, expectedNickname: preset.persona_preset_name };
+      expect(await personaRepository.replaceCharacter({ ...linkedTarget, preset })).not.toBeNull();
+      await testSql`UPDATE persona_presets SET preset_trigger_words = ARRAY['_rt_updated']
+        WHERE persona_preset_id = ${preset.persona_preset_id}`;
+      const refreshed = (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId)).find(
+        (p) => p.persona_id === personaId,
+      );
+      expect(refreshed?.trigger_words).toEqual(["_rt_updated"]);
+
+      const card = {
+        tomori_nickname: "_rt_new",
+        attribute_list: ["_rt_private", "_rt_public"],
+        attribute_public_flags: [false, true],
+        sample_dialogues_in: ["Hello"],
+        sample_dialogues_out: ["Hi"],
+        trigger_words: ["_rt_trigger", "_rt_unique"],
+        persona_prompt: "_rt_new_prompt",
+        speech_voice_design_prompt: "Bright",
+        voice_source_priority: "design" as const,
+        natural_nudge_interests: [{ label: "Stars", description: "The night sky." }],
+        natural_nudge_talkativeness: 3,
+        persona_lineage_id: 12345,
+      };
+      const replaced = await personaRepository.replaceCharacter({ ...linkedTarget, card });
+      expect(replaced?.skippedTriggers).toEqual(["_rt_trigger"]);
+      const resolved = (await getCachedAllPersonas(FIXTURE_IDS.serverDiscId)).find((p) => p.persona_id === personaId);
+      expect(resolved).toMatchObject({
+        is_pointer: false,
+        is_alter: true,
+        persona_nickname: card.tomori_nickname,
+        trigger_words: ["_rt_unique"],
+        context_note: "_rt_context",
+        webhook_avatar_url: preset.preset_avatar_shared_url,
+        speech_voice_design_prompt: "Bright",
+        voice_source_priority: "design",
+      });
+      expect(Number(resolved?.persona_lineage_id)).toBe(lineage);
+      expect(resolved?.persona_attributes?.map((row) => row.is_public)).toEqual([false, true]);
+      const [linkedRows] = await testSql`SELECT count(*)::int AS n FROM channel_persona_whitelist w
+        JOIN server_memories m USING(persona_id) JOIN personal_memories u USING(persona_lineage_id)
+        WHERE w.persona_id=${personaId} AND w.channel_disc_id='_rt_selected'
+        AND m.content='_rt_bound' AND u.content='_rt_bound' AND m.persona_lineage_id=${lineage}`;
+      expect(linkedRows.n).toBe(1);
+    } finally {
+      await testSql`DELETE FROM saved_provider_configs WHERE saved_config_id=${provider.saved_config_id}`;
+      await testSql`DELETE FROM server_memories WHERE persona_lineage_id=${lineage}`;
+      await testSql`DELETE FROM personal_memories WHERE persona_lineage_id=${lineage}`;
+      await testSql`DELETE FROM personas WHERE persona_id=${personaId}`;
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_id=${preset.persona_preset_id}`;
+      invalidateTomoriStateCache(FIXTURE_IDS.serverDiscId);
     }
   });
 

@@ -172,6 +172,25 @@ The shared schema used by other providers stays unchanged. Local validation stil
 noncompliant output without exporting a card; validation receipts preserve the inputs and show the
 failed requirement without suggesting an API-key problem.
 
+## Character replacement
+
+`/persona replace` requires Administrator on both the initial interaction and the confirmation.
+The command accepts an SFW preset or a PNG or JSON card. `replacePersonaCharacter` handles the
+avatar upload and Discord profile updates. `PersonaRepository.replaceCharacter` locks the server
+and checks the persona's ID, lineage, name and main or alter role inside the transaction. An
+explicit lorebook change also requires the same entries the manager reviewed.
+
+The write replaces the character and its selected lorebook together. The persona ID and lineage
+stay in place, so channel assignments, personal and server memories, and other settings such as
+the context note stay attached. Cards provide their own attributes, voice description, naming,
+triggers, nudges and generation settings. A JSON card keeps the avatar current at the time of the
+write. An official preset restores its shared sprites and reference. Old voice bindings are
+marked for deletion. Stored samples and provider credentials remain available.
+
+The bot invalidates caches after commit. It removes the previous character's own images and
+reports a Discord profile update failure separately, so a failed nickname or avatar update
+does not repeat the database write.
+
 ## Source pointers
 
 - `src/db/seed/catalog/personas/` & `src/db/seed/catalog/personaSeed.ts`: Canonical preset catalog and startup seed logic.

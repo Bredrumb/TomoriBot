@@ -29,7 +29,15 @@ facts and memories that each persona can hold, see [Memory](/features/knowledge/
 - `/persona default`: switch to one of the built-in default characters.
 - `/persona export`: back up or share persona files.
 - `/persona import`: import a shared character card (Sillytavern, etc.) or a TomoriBot card as a Main persona or an Alter persona.
+- `/persona replace` lets a server administrator change a character while keeping its memories,
+  main or alter role, and channel assignments. Choose a built-in character or upload an SFW PNG or
+  JSON card. Export the old character first if you want to keep its settings and sprites.
+  A JSON card keeps the current avatar.
 - `/persona remove`: delete an alter persona.
+
+When replacing a character, the lorebook stays as it is unless you choose **Import** or **Clear**.
+Import reads the entries in the card. An empty list clears the book. Review the confirmation
+carefully because personas with the same memory lineage on that server share the book.
 
 ### Moving a persona to another server
 

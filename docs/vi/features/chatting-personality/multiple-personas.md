@@ -16,7 +16,10 @@ Tên, avatar, đặc điểm, phong cách nói chuyện và hành vi của Tomor
 - `/persona generate`: yêu cầu AI tạo persona từ lời nhắc và hình ảnh (yêu cầu nhà cung cấp hỗ trợ đầu ra có cấu trúc). Bạn cũng có thể cung cấp thẻ TomoriBot hoặc thẻ SillyTavern hiện có (xem [Hỗ trợ SillyTavern](/vi/features/integrations/sillytavern-support/)).
 - `/persona default`: chuyển sang một trong các nhân vật mặc định có sẵn.
 - `/persona export` và `/persona import`: sao lưu hoặc chia sẻ các tệp persona. Nhập hỗ trợ thêm persona làm persona alter bằng trình kích hoạt và hình đại diện webhook của riêng persona đó.
+- `/persona replace` cho phép quản trị viên máy chủ thay nhân vật mà vẫn giữ bộ nhớ, vai trò persona chính hoặc alter và các kênh đã gán. Chọn nhân vật có sẵn hoặc tải lên thẻ PNG hay JSON SFW. Hãy xuất nhân vật cũ trước nếu bạn muốn giữ cài đặt và sprite của nhân vật đó. Thẻ JSON sẽ giữ ảnh đại diện hiện tại.
 - `/persona remove`: xóa persona alter.
+
+Khi thay nhân vật, lorebook vẫn được giữ nguyên trừ khi bạn chọn **Nhập lorebook từ thẻ** hoặc **Xóa lorebook hiện tại**. Tùy chọn này đọc các mục trong thẻ. Danh sách trống sẽ xóa lorebook. Hãy xem kỹ phần xác nhận vì các persona có cùng nguồn gốc bộ nhớ trên máy chủ sẽ dùng chung lorebook.
 
 ### Chuyển persona sang máy chủ khác
 

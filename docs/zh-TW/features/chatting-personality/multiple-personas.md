@@ -20,7 +20,10 @@ TomoriBot的名稱、頭像、性格、說話風格與行為都保存在人格�
 - `/persona generate`：讓人工智慧根據提示和影像產生人格（需要支援結構化輸出的供應商）。你也可以提供現有的TomoriBot預設集或SillyTavern角色卡（請參閱[SillyTavern支援](/zh-TW/features/integrations/sillytavern-support/)）。
 - `/persona default`：切換到內建預設角色之一。
 - `/persona export`和`/persona import`：備份或共用人格檔案。匯入時可以新增alter人格，並設定其觸發詞與網路鉤子頭像。
+- `/persona replace`：伺服器管理員可以更換角色，同時保留人格的記憶、主要人格或alter身分，以及頻道指派。可選擇內建角色，或上傳符合SFW要求的PNG或JSON角色卡。若要保留舊人格的設定與立繪，請先匯出舊人格。JSON角色卡不含頭像，因此會保留目前的頭像。
 - `/persona remove`：刪除alter人格。
+
+取代角色時，除非你選擇 `從角色卡匯入世界書` 或 `清除現有世界書`，否則會保留原本的世界書。匯入會讀取角色卡中的條目。空白清單會清除世界書。請仔細確認，因為此伺服器中記憶同脈相同的人格會共用這本世界書。
 
 ### 將人格移到另一個伺服器
 
