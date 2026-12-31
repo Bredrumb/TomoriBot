@@ -103,6 +103,14 @@ export const DOCS_LOCALES = [
     descriptionMaxLength: 160,
   }),
   defineDocsLocale({
+    id: "de",
+    botLocaleCode: "de",
+    lang: "de",
+    label: "Deutsch",
+    docsTree: false,
+    descriptionMaxLength: 160,
+  }),
+  defineDocsLocale({
     id: "ja",
     botLocaleCode: "ja",
     lang: "ja",

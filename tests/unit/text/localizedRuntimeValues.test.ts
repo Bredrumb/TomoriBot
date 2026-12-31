@@ -44,7 +44,8 @@ describe("localized durations", () => {
 
   it("follows the authored locale and falls back to English with its sentence", () => {
     expect(formatLocalizedDuration(TWO_DAYS_21_HOURS_5_MINUTES, "ja")).toContain("時間");
-    expect(formatLocalizedDuration(TWO_DAYS_21_HOURS_5_MINUTES, "de")).toContain("hours");
+    expect(formatLocalizedDuration(TWO_DAYS_21_HOURS_5_MINUTES, "fr")).toContain("hours");
+    expect(formatLocalizedDuration(TWO_DAYS_21_HOURS_5_MINUTES, "de")).toContain("Stunden");
     expect(formatLocalizedDuration(0, "ja")).toBe("今すぐ");
     expect(formatLocalizedDuration(30_000, "ja")).toBe("1分未満");
   });
@@ -54,7 +55,8 @@ describe("localized absolute times and counts", () => {
   it("formats dates in the resolved authored locale and keeps English as the default", () => {
     expect(formatTimeWithOffset(CHRISTMAS_AFTERNOON_UTC, 0)).toContain("December");
     expect(formatTimeWithOffset(CHRISTMAS_AFTERNOON_UTC, 9, undefined, "ja")).toContain("2026年12月26日");
-    expect(formatTimeWithOffset(CHRISTMAS_AFTERNOON_UTC, 0, undefined, "de")).toContain("December");
+    expect(formatTimeWithOffset(CHRISTMAS_AFTERNOON_UTC, 0, undefined, "de")).toContain("Dezember");
+    expect(formatTimeWithOffset(CHRISTMAS_AFTERNOON_UTC, 0, undefined, "fr")).toContain("December");
   });
 
   it("groups integers with the resolved authored locale", () => {

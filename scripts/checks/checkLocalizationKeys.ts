@@ -1,6 +1,8 @@
+import { getCommandLocalizationAliases } from "@/utils/discord/commandLocalizationAliases";
 import { join } from "node:path";
 import { readFile, readdir } from "node:fs/promises";
 import { Glob } from "bun";
+import { CONDITIONING_ACTION_LOCALE_KEYS } from "@/utils/conditioning/conditioning";
 import { PROTOCOL_KEYS } from "@/utils/discord/embedProtocol";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { DISCORD_BUTTON_LABEL_MAX } from "@/utils/discord/ui/componentsV2Limits";
@@ -270,90 +272,12 @@ function isCommandDescriptionKey(key: string): boolean {
   return /^commands\.[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.command_description$/.test(key);
 }
 
-function getLocalizationAliases(key: string): string[] {
-  const aliases: string[] = [];
-
-  const staticAliases: Record<string, string> = {
-    "commands.memory.description": "commands.teach.memory.description",
-    "commands.conditioning.reward.description": "commands.reward.description",
-    "commands.conditioning.punish.description": "commands.punish.description",
-    "commands.persona.attribute.description": "commands.teach.attribute.description",
-    "commands.persona.sample-dialogue.description": "commands.teach.sampledialogue.description",
-    "commands.persona.prompt.description": "commands.teach.personaprompt.description",
-    "commands.memory.document.description": "commands.teach.document.description",
-    "commands.memory.personal.description": "commands.teach.memory.personal.description",
-    "commands.memory.server.description": "commands.teach.memory.server.description",
-    "commands.persona.attribute.add.description": "commands.teach.attribute.description",
-    "commands.persona.attribute.remove.description": "commands.forget.attribute.description",
-    "commands.persona.sample-dialogue.add.description": "commands.teach.sampledialogue.description",
-    "commands.persona.sample-dialogue.remove.description": "commands.forget.sampledialogue.description",
-    "commands.persona.prompt.set.description": "commands.teach.personaprompt.description",
-    "commands.persona.prompt.remove.description": "commands.forget.personaprompt.description",
-    "commands.memory.document.add.description": "commands.teach.document.description",
-    "commands.memory.document.remove.description": "commands.forget.document.description",
-    "commands.memory.personal.add.description": "commands.teach.memory.personal.description",
-    "commands.memory.personal.remove.description": "commands.forget.memory.personal.description",
-    "commands.memory.server.add.description": "commands.teach.memory.server.description",
-    "commands.memory.server.remove.description": "commands.forget.memory.server.description",
-    "commands.nsfw.persona.default.type_description": "commands.persona.default.type_description",
-    "commands.nsfw.persona.default.type_choice_default": "commands.persona.default.type_choice_default",
-    "commands.nsfw.persona.default.type_choice_alter": "commands.persona.default.type_choice_alter",
-    "commands.nsfw.persona.default.triggers_description": "commands.persona.default.triggers_description",
-    "commands.nsfw.persona.import.file_description": "commands.persona.import.file_description",
-    "commands.nsfw.persona.import.type_description": "commands.persona.import.type_description",
-    "commands.nsfw.persona.import.triggers_description": "commands.persona.import.triggers_description",
-    "commands.nsfw.persona.import.memories_description": "commands.persona.import.memories_description",
-    "commands.nsfw.persona.import.type_choice_main": "commands.persona.import.type_choice_main",
-    "commands.nsfw.persona.import.type_choice_alter": "commands.persona.import.type_choice_alter",
-    "commands.nsfw.persona.import.memories_choice_preserve": "commands.persona.import.memories_choice_preserve",
-    "commands.nsfw.persona.import.memories_choice_fork": "commands.persona.import.memories_choice_fork",
-  };
-
-  const staticAlias = staticAliases[key];
-  if (staticAlias) {
-    aliases.push(staticAlias);
-  }
-
-  const pathAliases: Record<string, string> = {
-    "commands.config.bot-permissions.description": "commands.config.permissions.description",
-    "commands.config.send-limit.description": "commands.config.sendlimit.description",
-    "commands.server.always-reply.description": "commands.server.alwaysreply.description",
-    "commands.server.deliberate-trigger-mode.description": "commands.server.deliberatetriggermode.description",
-    "commands.personal.deliberate-trigger-mode.description": "commands.personal.deliberatetriggermode.description",
-    "commands.config.model-fallback.remove.description": "commands.config.remove.modelfallback.description",
-  };
-  const pathAlias = pathAliases[key];
-  if (pathAlias) {
-    aliases.push(pathAlias);
-  }
-
-  const systemPromptMatch = key.match(/^commands\.config\.system-prompt\.(set|remove|preset)\.description$/);
-  if (systemPromptMatch) {
-    const aliasByAction: Record<string, string> = {
-      set: "commands.config.prompt.change.command_description",
-      remove: "commands.config.prompt.clear.command_description",
-      preset: "commands.config.prompt.preset.command_description",
-    };
-    aliases.push(aliasByAction[systemPromptMatch[1]]);
-  }
-
-  const conditioningMatch = key.match(
-    /^commands\.conditioning\.(reward|punish)\.([a-z0-9-]+)\.(description|reason_description)$/,
-  );
-  if (conditioningMatch) {
-    const [, type, actionKey, suffix] = conditioningMatch;
-    aliases.push(`commands.${type}.${actionKey}.${suffix}`);
-  }
-
-  return aliases;
-}
-
 function resolveLocalizationKey(key: string, availableKeys: Set<string>): string | null {
   if (availableKeys.has(key)) {
     return key;
   }
 
-  for (const alias of getLocalizationAliases(key)) {
+  for (const alias of getCommandLocalizationAliases(key)) {
     if (availableKeys.has(alias)) {
       return alias;
     }
@@ -1090,6 +1014,18 @@ export async function extractRegisteredDescriptionKeys(): Promise<Map<string, Se
     }
   }
 
+  const conditioningSource = "src/utils/conditioning/conditioningInteractionCommand.ts";
+  for (const action of Object.values(CONDITIONING_ACTION_LOCALE_KEYS)) {
+    add(action.description, conditioningSource);
+    add(action.persona_description, conditioningSource);
+    add(action.user_description, conditioningSource);
+    add(action.generate_image_description, conditioningSource);
+    add(action.style_snippet_description, conditioningSource);
+    add(action.reason_description, conditioningSource);
+  }
+  add("commands.punish.jail.hours_description", conditioningSource);
+  add("commands.reward.feed.food_description", conditioningSource);
+
   // `resolveRootDescriptionKey()` swaps /legal's root description for this one when the
   // NovelAI-gated leaves are disabled, so it reaches Discord on a subset of deployments only.
   add("commands.legal.license-only.description", "src/utils/discord/commandLoader.ts");
@@ -1133,7 +1069,7 @@ export async function checkRegisteredDescriptionLengths(
     for (const [key, sources] of registeredKeys) {
       // Aliases are checked alongside the key itself rather than instead of it: the loader may
       // resolve either, and both shapes are genuine command descriptions.
-      for (const candidate of [key, ...getLocalizationAliases(key)]) {
+      for (const candidate of [key, ...getCommandLocalizationAliases(key)]) {
         if (seen.has(candidate) || !keysInLocale.has(candidate)) continue;
         seen.add(candidate);
 

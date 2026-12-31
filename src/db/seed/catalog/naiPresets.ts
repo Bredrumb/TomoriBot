@@ -10,6 +10,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         isDefault: true,
         desc: "NovelAI's published default sampling preset for Xialong.",
         i18n: {
+          de: "NovelAIs offizielle Standardvorgabe für das Sampling mit Xialong.",
           ja: "NovelAIが公開しているXialongの標準サンプリングプリセット。",
         },
         parameters: {
@@ -41,6 +42,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         isDefault: true,
         desc: "Balanced and relaxed, a reliable all-purpose preset for natural roleplay.",
         i18n: {
+          de: "Ausgewogen und entspannt. Ein verlässlicher Allrounder für natürliches Rollenspiel.",
           ja: "バランスが取れたリラックスしたプリセット。自然なロールプレイに最適。",
           "pt-BR": "Equilibrada e relaxada, uma predefinição versátil e confiável para roleplay natural.",
           "es-419": "Equilibrado y relajado, preajuste confiable para roleplay natural.",
@@ -76,6 +78,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Crisp and focused, lower temperature with Typical Sampling for steady, disciplined prose.",
         i18n: {
+          de: "Klar und fokussiert. Niedrige Temperatur und Typical Sampling sorgen für einen ruhigen Stil.",
           ja: "温度低めでTypical Samplingを使用。落ち着いた規律ある文体に最適。",
           "pt-BR": "Focada e precisa, temperatura menor com Typical Sampling para prosa firme e disciplinada.",
           "es-419": "Preciso y enfocado, con menor temperatura y Typical Sampling para prosa firme.",
@@ -110,6 +113,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Smooth and grounded, blends top-K and tail-free for consistent, natural storytelling.",
         i18n: {
+          de: "Flüssig und bodenständig. Top-K und Tail-Free sorgen für einen natürlichen Erzählfluss.",
           ja: "トップKとテールフリーを組み合わせた滑らかで安定した文体。",
           "pt-BR": "Suave e realista, mistura top-K e tail-free para narração natural e consistente.",
           "es-419": "Suave y estable, combina top-K y tail-free para una narración natural.",
@@ -143,6 +147,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Bold repetition-fighter, very aggressive phrase rep penalty keeps outputs fresh and varied.",
         i18n: {
+          de: "Sehr starke Abzüge für wiederholte Formulierungen halten die Texte frisch und abwechslungsreich.",
           ja: "非常に攻撃的なフレーズ繰り返しペナルティで新鮮でバラエティ豊かな出力を実現。",
           "pt-BR": "Combate repetições, penalidade de frase agressiva mantém as respostas variadas.",
           "es-419": "Combate repeticiones con una penalización agresiva para respuestas variadas.",
@@ -177,6 +182,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Mirostat entropy sampling, experimental entropy-based sampler for unpredictable, cosmic outputs.",
         i18n: {
+          de: "Experimentelles Mirostat-Sampling auf Entropiebasis für unberechenbare, kosmische Texte.",
           ja: "ミロスタットエントロピーサンプリング。予測不可能で宇宙的な出力のための実験的サンプラー。",
           "pt-BR": "Amostragem Mirostat, experimental para respostas cósmicas e imprevisíveis.",
           "es-419": "Muestreo de entropía Mirostat para resultados cósmicos e impredecibles.",
@@ -211,6 +217,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Light and clean, fresher top-K outputs with minimal phrase repetition penalty.",
         i18n: {
+          de: "Leicht und klar. Top-K mit minimalen Abzügen für wiederholte Formulierungen.",
           ja: "軽くクリーンなトップK出力。フレーズ繰り返しペナルティを最小化。",
           "pt-BR": "Leve e limpa, respostas top-K com penalidade mínima de repetição de frase.",
           "es-419": "Ligero y limpio, con salidas top-K frescas y mínima penalización de repetición.",
@@ -245,6 +252,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "High-energy mirostat writer, creative and dynamic at temperature 1.5 with strong anti-repetition.",
         i18n: {
+          de: "Mirostat mit Temperatur 1,5 und starkem Schutz vor Wiederholungen für kreative, dynamische Texte.",
           ja: "高エネルギーなミロスタットライター。温度1.5で創造的かつダイナミック、強い反復防止付き。",
           "pt-BR": "Mirostat de alta energia, dinâmico e criativo (temp 1.5) com forte antirrepetição.",
           "es-419": "Mirostat enérgico y creativo (temp. 1.5) con fuerte control de repeticiones.",
@@ -279,6 +287,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Multi-sampler blend, layered top-K/P/A/Typical for rich narrative variety.",
         i18n: {
+          de: "Kombiniert Top-K, Top-P, Top-A und Typical Sampling für abwechslungsreiche Geschichten.",
           ja: "複数のサンプラーを組み合わせた豊かなナラティブバリエーション。",
           "pt-BR": "Mistura de amostradores top-K/P/A/Typical para rica variedade de narração.",
           "es-419": "Mezcla top-K/P/A/Typical para una gran variedad narrativa.",
@@ -315,6 +324,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Refined narrative, tuned for written prose quality using top-A and Typical Sampling.",
         i18n: {
+          de: "Top-A und Typical Sampling für stilistisch ausgefeilte Prosa.",
           ja: "洗練されたナラティブ。トップAとTypical Samplingによる高品質な文章向け。",
           "pt-BR": "Narrativa refinada, ajustada para qualidade de prosa (top-A e Typical Sampling).",
           "es-419": "Narrativa refinada, optimizada para prosa de calidad con top-A y Typical Sampling.",
@@ -349,6 +359,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Maximum chaos, very high temperature (2.5) for maximally experimental and unpredictable text.",
         i18n: {
+          de: "Maximales Chaos. Die sehr hohe Temperatur von 2,5 sorgt für experimentelle, unberechenbare Texte.",
           ja: "最大カオス。温度2.5による極めて実験的で予測不可能なテキスト生成。",
           "pt-BR": "Caos máximo (temp 2.5) para textos extremamente experimentais e imprevisíveis.",
           "es-419": "Caos máximo, temperatura muy alta (2.5) para texto experimental e impredecible.",
@@ -381,6 +392,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Quiet and mellow, top-A and Typical with aggressive phrase guard for tranquil outputs.",
         i18n: {
+          de: "Ruhig und sanft. Top-A und Typical Sampling mit starkem Schutz vor wiederholten Formulierungen.",
           ja: "トップAとTypical、攻撃的フレーズガードで穏やかで落ち着いた出力を実現。",
           "pt-BR": "Calma e suave, top-A e Typical com guarda de frase agressiva para saídas tranquilas.",
           "es-419": "Tranquilo y suave, top-A y Typical con control agresivo de frases.",
@@ -414,6 +426,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Sharp and precise, very low temperature (0.895) for highly deterministic, focused responses.",
         i18n: {
+          de: "Präzise und fokussiert. Die sehr niedrige Temperatur von 0,895 macht Antworten gut vorhersehbar.",
           ja: "非常に低い温度（0.895）による高度に決定論的でフォーカスした応答。",
           "pt-BR": "Afiada e precisa, temperatura baixa (0.895) para respostas determinísticas.",
           "es-419": "Agudo y preciso, temperatura muy baja (0.895) para respuestas deterministas.",
@@ -446,6 +459,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "kayra",
         desc: "Daemon-driven mirostat, comprehensive multi-sampler with high entropy for creative writing.",
         i18n: {
+          de: "Daemon kombiniert Mirostat und weitere Sampler mit hoher Entropie für kreatives Schreiben.",
           ja: "デーモン駆動のミロスタット。高エントロピーの包括的マルチサンプラーでクリエイティブライティングに最適。",
           "es-419": "Mirostat impulsado por daemon, con alta entropía para escritura creativa.",
           "zh-TW": "由 Daemon 驅動的 Mirostat，高熵的完整多取樣器組合，適合創意寫作。",
@@ -482,6 +496,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         isDefault: true,
         desc: "Novel-style writing, Shosetsu (小説) tuned for structured narrative with strong rep control.",
         i18n: {
+          de: "Shosetsu (小説) für strukturiertes Erzählen im Romanstil mit starkem Schutz vor Wiederholungen.",
           ja: "「小説」スタイル。整理されたナラティブと強い反復制御に最適化。",
           "pt-BR": "Estilo romance, Shosetsu (小説) ajustado para narrativa estruturada e controle de repetição.",
           "es-419": "Estilo novela, Shosetsu (小説) para narrativa estructurada y control de repeticiones.",
@@ -520,6 +535,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "erato",
         desc: "Fruity and vivid, complex sampler chain with mirostat for elaborate and colorful prose.",
         i18n: {
+          de: "Lebhaft und farbenfroh. Eine komplexe Sampler-Kette mit Mirostat für detailreiche Prosa.",
           ja: "複雑なサンプラーチェーンとミロスタットで鮮やかで精巧な文体を実現。",
           "pt-BR": "Vívida, cadeia complexa de amostradores com mirostat para prosa colorida e elaborada.",
           "es-419": "Vívido, con cadena compleja de muestreo y mirostat para prosa elaborada y colorida.",
@@ -558,6 +574,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "erato",
         desc: "Classic and balanced, standard tail-free sampling for coherent, flowing narrative.",
         i18n: {
+          de: "Klassisch und ausgewogen. Tail-Free Sampling für stimmige, flüssige Geschichten.",
           ja: "クラシックでバランスの取れた、テールフリーサンプリングによる一貫した滑らかなナラティブ。",
           "pt-BR": "Clássica e equilibrada, tail-free padrão para uma narrativa coerente e fluida.",
           "es-419": "Clásico y equilibrado, tail-free estándar para narrativa coherente y fluida.",
@@ -596,6 +613,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "erato",
         desc: "Wild and expansive, high top-K (300) for more varied and adventurous outputs.",
         i18n: {
+          de: "Wild und ausladend. Ein hoher Top-K-Wert (300) sorgt für mehr Vielfalt und gewagte Wendungen.",
           ja: "高いトップK（300）による多様で冒険的な出力。",
           "pt-BR": "Selvagem e expansiva, alto top-K (300) para resultados mais aventureiros.",
           "es-419": "Salvaje y amplio, top-K alto (300) para resultados variados y aventureros.",
@@ -634,6 +652,7 @@ export const naiPresetSections: CatalogSection<NaiPresetInput>[] = [
         modelTarget: "erato",
         desc: "Zany and unpredictable, high frequency/presence penalties for maximally varied outputs.",
         i18n: {
+          de: "Schräg und unberechenbar. Hohe Abzüge für Häufigkeit und Präsenz sorgen für maximale Vielfalt.",
           ja: "高い頻度・存在ペナルティによる最大限に多様な出力。",
           "pt-BR": "Excêntrica, altas penalidades de presença/frequência para máxima variedade.",
           "es-419": "Excéntrico e impredecible, con altas penalizaciones para máxima variedad.",

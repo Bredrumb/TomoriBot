@@ -68,6 +68,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Deprecated. Use gemini-3.6-flash.",
         i18n: {
+          de: "Veraltet. Nutze gemini-3.6-flash.",
           ja: "非推奨です。gemini-3.6-flashを使用してください。",
           "pt-BR": "Obsoleto. Use gemini-3.6-flash.",
           "es-419": "Obsoleto. Usa gemini-3.6-flash.",
@@ -93,6 +94,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Lightweight version optimized for speed and efficiency (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Schlanke Version, auf Tempo und Effizienz optimiert (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "速度と効率を最適化した軽量版モデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Versão leve otimizada para velocidade e eficiência (obsoleto, use gemini-3.5-flash-lite)",
           "es-419": "Versión ligera optimizada para velocidad y eficiencia (obsoleto, usa gemini-3.5-flash-lite)",
@@ -117,6 +119,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Deprecated. Use gemini-3.6-flash.",
         i18n: {
+          de: "Veraltet. Nutze gemini-3.6-flash.",
           ja: "非推奨です。gemini-3.6-flashを使用してください。",
           "pt-BR": "Obsoleto. Use gemini-3.6-flash.",
           "es-419": "Obsoleto. Usa gemini-3.6-flash.",
@@ -141,6 +144,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Experimental model for general-purpose applications (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Experimentelles Allzweckmodell (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "実験的な汎用アプリケーション向けモデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Modelo experimental para uso geral (obsoleto, use gemini-3.5-flash-lite)",
           "es-419": "Modelo experimental para aplicaciones de uso general (obsoleto, usa gemini-3.5-flash-lite)",
@@ -166,6 +170,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Balanced model for general-purpose applications (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Ausgewogenes Allzweckmodell (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "汎用アプリケーション向けのバランス型モデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Modelo balanceado para uso geral (obsoleto, use gemini-3.5-flash-lite)",
           "es-419": "Modelo equilibrado para aplicaciones de uso general (obsoleto, usa gemini-3.5-flash-lite)",
@@ -190,6 +195,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Most capable model for complex reasoning and analysis (deprecated, use gemini-3.8-flash)",
         i18n: {
+          de: "Leistungsstärkstes Modell für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.8-flash)",
           ja: "複雑な推論と分析に最も優れたモデル（非推奨、gemini-3.8-flashを使用）",
           "pt-BR": "Modelo mais capaz para raciocínio complexo e análise (obsoleto, use gemini-3.8-flash)",
           "es-419": "El modelo más capaz para razonamiento y análisis complejos (obsoleto, usa gemini-3.8-flash)",
@@ -213,6 +219,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest model with enhanced performance and capabilities (deprecated, use gemini-3.6-flash)",
         i18n: {
+          de: "Aktuelles Modell mit höherer Leistung und mehr Funktionen (veraltet, nutze gemini-3.6-flash)",
           ja: "強化されたパフォーマンスと機能を備えた最新のモデル（非推奨、gemini-3.6-flashを使用）",
           "pt-BR": "Modelo mais recente com desempenho aprimorado (obsoleto, use gemini-3.6-flash)",
           "es-419": "Modelo más reciente con rendimiento y capacidades mejoradas (obsoleto, usa gemini-3.6-flash)",
@@ -236,6 +243,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest preview model with enhanced performance and capabilities (deprecated, use gemini-3.6-flash)",
         i18n: {
+          de: "Aktuelles Vorschaumodell mit höherer Leistung und mehr Funktionen (veraltet, nutze gemini-3.6-flash)",
           ja: "強化されたパフォーマンスと機能を備えた最新のプレビューモデル（非推奨、gemini-3.6-flashを使用）",
           "pt-BR": "Modelo de visualização mais recente (obsoleto, use gemini-3.6-flash)",
           "es-419": "Modelo de vista previa más reciente con rendimiento mejorado (obsoleto, usa gemini-3.6-flash)",
@@ -260,6 +268,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Gemini 3.1 Flash Lite preview model with full multimodal and tool capabilities (deprecated, use gemini-3.1-flash-lite)",
         i18n: {
+          de: "Vorschau von Gemini 3.1 Flash Lite mit voller Unterstützung für multimodale Eingaben und Tools (veraltet, nutze gemini-3.1-flash-lite)",
           ja: "ツール利用を含むフルマルチモーダル機能に対応した最新のGemini 3.1 Flash Liteプレビューモデル（非推奨、gemini-3.1-flash-liteを使用）",
           "pt-BR": "Obsoleto. Use gemini-3.1-flash-lite.",
           "es-419": "Obsoleto. Usa gemini-3.1-flash-lite.",
@@ -286,6 +295,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.1 Flash Lite stable model with full multimodal and tool capabilities",
         i18n: {
+          de: "Stabiles Gemini 3.1 Flash Lite mit voller Unterstützung für multimodale Eingaben und Tools",
           ja: "ツール利用を含むフルマルチモーダル機能に対応したGemini 3.1 Flash Lite安定版モデル",
           "pt-BR": "Modelo estável Gemini 3.1 Flash Lite multimodal e com ferramentas",
           "es-419": "Modelo estable Gemini 3.1 Flash Lite con capacidades multimodales y de herramientas",
@@ -311,6 +321,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast and efficient Gemini 3.5 Flash model for general-purpose applications (deprecated, use gemini-3.6-flash)",
         i18n: {
+          de: "Gemini 3.5 Flash, schneller und effizienter Allrounder (veraltet, nutze gemini-3.6-flash)",
           ja: "汎用アプリケーション向けの高速で効率的なGemini 3.5 Flashモデル（非推奨、gemini-3.6-flashを使用）",
           "pt-BR": "Modelo Gemini 3.5 Flash rápido e eficiente para uso geral (obsoleto, use gemini-3.6-flash)",
           "es-419":
@@ -336,6 +347,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.5 Flash Lite stable model with full multimodal and tool capabilities",
         i18n: {
+          de: "Stabiles Gemini 3.5 Flash Lite mit voller Unterstützung für multimodale Eingaben und Tools",
           ja: "ツール利用を含むフルマルチモーダル機能に対応したGemini 3.5 Flash Lite安定版モデル",
           "pt-BR": "Modelo estável Gemini 3.5 Flash Lite multimodal e com ferramentas",
           "es-419": "Modelo estable Gemini 3.5 Flash Lite con capacidades multimodales y de herramientas",
@@ -358,6 +370,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and efficient Gemini 3.6 Flash model for general-purpose applications",
         i18n: {
+          de: "Gemini 3.6 Flash für schnelle, effiziente Antworten bei vielfältigen Aufgaben",
           ja: "汎用アプリケーション向けの高速で効率的なGemini 3.6 Flashモデル",
           "pt-BR": "Modelo Gemini 3.6 Flash rápido e eficiente para uso geral",
           "es-419": "Modelo Gemini 3.6 Flash rápido y eficiente para aplicaciones de uso general",
@@ -381,6 +394,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3.7 Flash model for general-purpose applications (deprecated, use gemini-3.8-flash)",
         i18n: {
+          de: "Gemini 3.7 Flash für vielfältige Aufgaben (veraltet, nutze gemini-3.8-flash)",
           ja: "汎用アプリケーション向けのGemini 3.7 Flashモデル（非推奨、gemini-3.8-flashを使用）",
           "pt-BR": "Modelo Gemini 3.7 Flash para uso geral (obsoleto, use gemini-3.8-flash)",
           "es-419": "Modelo Gemini 3.7 Flash para aplicaciones de uso general (obsoleto, usa gemini-3.8-flash)",
@@ -400,6 +414,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Advanced Gemini 3.5 Pro model for complex reasoning and analysis (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3.5 Pro für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "複雑な推論と分析向けの高度なGemini 3.5 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR":
             "Modelo avançado Gemini 3.5 Pro para raciocínio complexo e análise (obsoleto, use gemini-3.1-pro-preview)",
@@ -426,6 +441,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Preview model focused on advanced reasoning and analysis (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Vorschau für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "高度な推論と分析に特化したプレビューモデル（非推奨、gemini-3.1-pro-preview を使用）",
           "pt-BR": "Modelo de prévia focado em raciocínio avançado (obsoleto, use gemini-3.1-pro-preview)",
           "es-419": "Modelo de vista previa centrado en razonamiento avanzado (obsoleto, usa gemini-3.1-pro-preview)",
@@ -450,6 +466,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest Gemini 3.1 Pro model focused on advanced reasoning and analysis (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3.1 Pro für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "高度な推論と分析に特化した最新のGemini 3.1 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR":
             "Modelo Gemini 3.1 Pro mais recente focado em raciocínio avançado e análise (obsoleto, use gemini-3.1-pro-preview)",
@@ -475,6 +492,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest Gemini 3.1 Pro preview model focused on advanced reasoning and analysis",
         i18n: {
+          de: "Neueste Vorschau von Gemini 3.1 Pro für komplexe Schlussfolgerungen und Analysen",
           ja: "高度な推論と分析に特化した最新のGemini 3.1 Proプレビューモデル",
           "pt-BR": "Prévia do Gemini 3.1 Pro focado em raciocínio avançado",
           "es-419": "Vista previa de Gemini 3.1 Pro centrada en razonamiento avanzado",
@@ -493,6 +511,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Google Gemma 4 31B IT model with tool use, image understanding, and structured output support",
         i18n: {
+          de: "Google Gemma 4 31B IT mit Tools, Bildverständnis und strukturierter Ausgabe",
           ja: "ツール利用・画像理解・構造化出力に対応するGoogleのGemma 4 31B ITモデル",
           "pt-BR": "Gemma 4 31B IT com ferramentas, visão e saída estruturada",
           "es-419": "Gemma 4 31B IT de Google con herramientas, comprensión de imágenes y salida estructurada",
@@ -511,6 +530,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Google Gemma 4 26B A4B IT MoE model with tool use, image understanding, and structured output support",
         i18n: {
+          de: "Google Gemma 4 26B A4B IT MoE mit Tools, Bildverständnis und strukturierter Ausgabe",
           ja: "ツール利用・画像理解・構造化出力に対応するGoogleのGemma 4 26B A4B IT MoEモデル",
           "pt-BR": "Gemma 4 26B A4B IT MoE com ferramentas, visão e saída estruturada",
           "es-419": "Gemma 4 26B A4B IT MoE de Google con herramientas, visión y salida estructurada",
@@ -528,6 +548,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Instruction-tuned Gemma model with image understanding",
         i18n: {
+          de: "Auf Anweisungen abgestimmtes Gemma-Modell mit Bildverständnis",
           ja: "画像理解に対応した指示調整済みGemmaモデル",
           "pt-BR": "Modelo Gemma ajustado por instruções com compreensão de imagem",
           "es-419": "Modelo Gemma ajustado por instrucciones con comprensión de imagen",
@@ -550,6 +571,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview tuned for agentic workflows that use custom tools and bash",
+        i18n: { de: "Schlanke Version über Vertex AI, auf Tempo und Effizienz optimiert" },
       },
       {
         provider: "google",
@@ -566,6 +588,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         ...GEMINI_FLASH_INTRO_PRICING,
         isFree: true,
         desc: "Fast multimodal Gemini 3.8 model for reasoning and general-purpose tasks",
+        i18n: { de: "Schnelles multimodales Gemini 3.8 für Schlussfolgerungen und allgemeine Aufgaben" },
       },
       {
         provider: "google",
@@ -581,6 +604,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Gemini 4 Carbon reasoning model for complex engineering and scientific tasks",
+        i18n: { de: "Gemini 4 Carbon für komplexe technische und wissenschaftliche Aufgaben" },
       },
       {
         provider: "google",
@@ -597,6 +621,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         outputPricePerMillion: 7.5,
         isFree: true,
         desc: "Gemini 4 Hydrogen model for fast reasoning and everyday tasks",
+        i18n: { de: "Gemini 4 Hydrogen für schnelle Schlussfolgerungen und alltägliche Aufgaben" },
       },
       {
         provider: "google",
@@ -613,6 +638,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         outputPricePerMillion: 7.5,
         isFree: true,
         desc: "Gemini Helium model for fast reasoning and everyday tasks",
+        i18n: { de: "Gemini Helium für schnelle Schlussfolgerungen und alltägliche Aufgaben" },
       },
       {
         provider: "google",
@@ -629,6 +655,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Gemini 4 Argon frontier reasoning model for complex engineering and agentic workflows",
+        i18n: { de: "Gemini 4 Argon für anspruchsvolle technische Aufgaben und Abläufe mit KI-Agenten" },
       },
       {
         provider: "google",
@@ -644,6 +671,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 3,
         outputPricePerMillion: 15,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis",
+        i18n: { de: "Gemini 4 Neon für Programmieren mit KI-Agenten, Tools und Analysen" },
       },
     ],
   },
@@ -668,6 +696,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Lightweight version optimized for speed and efficiency via Vertex AI (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Schlanke Version über Vertex AI, auf Tempo und Effizienz optimiert (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "Vertex AI経由の速度と効率を最適化した軽量版モデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR":
             "Versão leve otimizada para velocidade e eficiência via Vertex AI (obsoleto, use gemini-3.5-flash-lite)",
@@ -694,6 +723,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Balanced model for general-purpose applications via Vertex AI (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Ausgewogenes Allzweckmodell über Vertex AI (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "Vertex AI経由の汎用アプリケーション向けバランス型モデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Modelo balanceado para uso geral via Vertex AI (obsoleto, use gemini-3.5-flash-lite)",
           "es-419": "Modelo equilibrado para uso general vía Vertex AI (obsoleto, usa gemini-3.5-flash-lite)",
@@ -718,6 +748,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Most capable model for complex reasoning and analysis via Vertex AI (deprecated, use gemini-3.8-flash)",
         i18n: {
+          de: "Leistungsstärkstes Modell über Vertex AI für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.8-flash)",
           ja: "Vertex AI経由の複雑な推論と分析に最も優れたモデル（非推奨、gemini-3.8-flashを使用）",
           "pt-BR":
             "Modelo mais capaz para raciocínio complexo e análise via Vertex AI (obsoleto, use gemini-3.8-flash)",
@@ -742,6 +773,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest model with enhanced performance and capabilities via Vertex AI (deprecated, model not available on Vertex, use gemini-3.5-flash)",
         i18n: {
+          de: "Leistungsstärkeres Modell (veraltet, auf Vertex AI nicht verfügbar, nutze gemini-3.5-flash)",
           ja: "Vertex AI経由の強化されたパフォーマンスと機能を備えた最新のモデル（非推奨、Vertexでは利用不可、gemini-3.5-flashを使用）",
           "zh-TW":
             "經由 Vertex AI、效能與功能全面強化的最新模型（已淘汰，Vertex 不提供此模型，請改用 gemini-3.5-flash）",
@@ -764,6 +796,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest preview model with enhanced performance and capabilities via Vertex AI (deprecated, use gemini-3.5-flash)",
         i18n: {
+          de: "Aktuelles Vorschaumodell über Vertex AI mit höherer Leistung und mehr Funktionen (veraltet, nutze gemini-3.5-flash)",
           ja: "Vertex AI経由の強化されたパフォーマンスと機能を備えた最新のプレビューモデル（非推奨、gemini-3.5-flashを使用）",
           "pt-BR": "Obsoleto. Use gemini-3.5-flash.",
           "es-419": "Obsoleto. Usa gemini-3.5-flash.",
@@ -788,6 +821,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Gemini 3.1 Flash Lite preview model with full multimodal and tool capabilities via Vertex AI (deprecated, use gemini-3.1-flash-lite)",
         i18n: {
+          de: "Vorschau von Gemini 3.1 Flash Lite über Vertex AI mit multimodalen Eingaben und Tools (veraltet, nutze gemini-3.1-flash-lite)",
           ja: "Vertex AI経由のツール利用を含むフルマルチモーダル機能に対応した最新のGemini 3.1 Flash Liteプレビューモデル（非推奨、gemini-3.1-flash-liteを使用）",
           "pt-BR": "Obsoleto. Use gemini-3.1-flash-lite.",
           "es-419": "Obsoleto. Usa gemini-3.1-flash-lite.",
@@ -813,6 +847,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.1 Flash Lite stable model with full multimodal and tool capabilities via Vertex AI",
         i18n: {
+          de: "Stabiles Gemini 3.1 Flash Lite über Vertex AI mit multimodalen Eingaben und Tools",
           ja: "Vertex AI経由のツール利用を含むフルマルチモーダル機能に対応したGemini 3.1 Flash Lite安定版モデル",
           "zh-TW": "經由 Vertex AI、具備完整多模態與工具功能的 Gemini 3.1 Flash Lite 穩定版模型",
           vi: "Model ổn định Gemini 3.1 Flash Lite đầy đủ đa phương thức và công cụ qua Vertex AI",
@@ -834,6 +869,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and efficient Gemini 3.5 Flash model for general-purpose applications via Vertex AI",
         i18n: {
+          de: "Gemini 3.5 Flash über Vertex AI für schnelle, effiziente Antworten bei vielfältigen Aufgaben",
           ja: "Vertex AI経由の汎用アプリケーション向けの高速で効率的なGemini 3.5 Flashモデル",
           "pt-BR": "Gemini 3.5 Flash rápido e eficiente para uso geral via Vertex AI",
           "es-419": "Gemini 3.5 Flash rápido y eficiente para uso general vía Vertex AI",
@@ -857,6 +893,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.5 Flash Lite stable model with full multimodal and tool capabilities via Vertex AI",
         i18n: {
+          de: "Stabiles Gemini 3.5 Flash Lite über Vertex AI mit multimodalen Eingaben und Tools",
           ja: "Vertex AI経由のツール利用を含むフルマルチモーダル機能に対応したGemini 3.5 Flash Lite安定版モデル",
           "zh-TW": "經由 Vertex AI、具備完整多模態與工具功能的 Gemini 3.5 Flash Lite 穩定版模型",
           vi: "Model ổn định Gemini 3.5 Flash Lite đầy đủ đa phương thức và công cụ qua Vertex AI",
@@ -877,6 +914,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and efficient Gemini 3.6 Flash model for general-purpose applications via Vertex AI",
         i18n: {
+          de: "Gemini 3.6 Flash über Vertex AI für schnelle, effiziente Antworten bei vielfältigen Aufgaben",
           ja: "Vertex AI経由の汎用アプリケーション向けの高速で効率的なGemini 3.6 Flashモデル",
           "pt-BR": "Gemini 3.6 Flash rápido e eficiente para uso geral via Vertex AI",
           "es-419": "Gemini 3.6 Flash rápido y eficiente para uso general vía Vertex AI",
@@ -899,6 +937,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.7 Flash model for general-purpose applications via Vertex AI",
         i18n: {
+          de: "Gemini 3.7 Flash über Vertex AI für vielfältige Aufgaben",
           ja: "Vertex AI経由の汎用アプリケーション向けのGemini 3.7 Flashモデル",
           "pt-BR": "Modelo Gemini 3.7 Flash para uso geral via Vertex AI",
           "es-419": "Gemini 3.7 Flash para uso general vía Vertex AI",
@@ -918,6 +957,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Advanced Gemini 3.5 Pro model for complex reasoning and analysis via Vertex AI (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3.5 Pro über Vertex AI für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "Vertex AI経由の複雑な推論と分析向けの高度なGemini 3.5 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR":
             "Gemini 3.5 Pro avançado para raciocínio complexo e análise via Vertex AI (obsoleto, use gemini-3.1-pro-preview)",
@@ -946,6 +986,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Gemini 3.1 Pro model focused on advanced reasoning and analysis via Vertex AI (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3.1 Pro über Vertex AI für komplexe Schlussfolgerungen und Analysen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "Vertex AI経由の高度な推論と分析に特化した最新のGemini 3.1 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR": "Gemini 3.1 Pro focado em raciocínio avançado via Vertex AI (obsoleto, use gemini-3.1-pro-preview)",
           "es-419":
@@ -972,6 +1013,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest Gemini 3.1 Pro preview model focused on advanced reasoning and analysis via Vertex AI",
         i18n: {
+          de: "Neueste Vorschau von Gemini 3.1 Pro über Vertex AI für komplexe Schlussfolgerungen und Analysen",
           ja: "Vertex AI経由の高度な推論と分析に特化した最新のGemini 3.1 Proプレビューモデル",
           "zh-TW": "經由 Vertex AI、專注進階推理與分析的最新 Gemini 3.1 Pro 預覽模型",
           vi: "Bản xem trước Gemini 3.1 Pro qua Vertex AI",
@@ -988,6 +1030,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Vision-capable Vertex-hosted Gemma 4.31B IT model with tool use and structured output (video disabled) (deprecated, model not available on Vertex)",
         i18n: {
+          de: "Gemma 4.31B IT mit Bildern, Tools und strukturierter Ausgabe, ohne Video (auf Vertex AI eingestellt)",
           ja: "動画非対応ながらツール利用と構造化出力をサポートするVertex AI向けGemma 4.31B ITモデル (非推奨、Vertexでは利用不可)",
           "zh-TW":
             "由 Vertex 代管、支援視覺與工具使用及結構化輸出的 Gemma 4.31B IT 模型（不支援影片）（已淘汰，Vertex 已不提供此模型）",
@@ -1004,6 +1047,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Instruction-tuned Gemma model with image understanding via Vertex AI",
         i18n: {
+          de: "Auf Anweisungen abgestimmtes Gemma-Modell mit Bildverständnis über Vertex AI",
           ja: "Vertex AI経由の画像理解に対応した指示調整済みGemmaモデル",
           "pt-BR": "Modelo Gemma com compreensão de imagem via Vertex AI",
           "es-419": "Modelo Gemma ajustado por instrucciones con comprensión de imagen vía Vertex AI",
@@ -1026,6 +1070,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview via Vertex AI tuned for agentic workflows that use custom tools and bash",
+        i18n: { de: "Gemini 2.0 Flash über Vertex AI Express" },
       },
       {
         provider: "vertex",
@@ -1041,6 +1086,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         ...GEMINI_FLASH_INTRO_PRICING,
         desc: "Fast multimodal Gemini 3.8 model for reasoning and general-purpose tasks via Vertex AI",
+        i18n: { de: "Schnelles multimodales Gemini 3.8 über Vertex AI für Schlussfolgerungen und allgemeine Aufgaben" },
       },
       {
         provider: "vertex",
@@ -1056,6 +1102,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Gemini 4 Carbon reasoning model for complex engineering and scientific tasks via Vertex AI",
+        i18n: { de: "Gemini 4 Carbon über Vertex AI für komplexe technische und wissenschaftliche Aufgaben" },
       },
       {
         provider: "vertex",
@@ -1071,6 +1118,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.5,
         outputPricePerMillion: 7.5,
         desc: "Gemini 4 Hydrogen model for fast reasoning and everyday tasks via Vertex AI",
+        i18n: { de: "Gemini 4 Hydrogen über Vertex AI für schnelle Schlussfolgerungen und alltägliche Aufgaben" },
       },
       {
         provider: "vertex",
@@ -1086,6 +1134,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Gemini 4 Argon frontier reasoning model for complex engineering and agentic workflows via Vertex AI",
+        i18n: { de: "Gemini 4 Argon über Vertex AI für anspruchsvolle technische Aufgaben und Abläufe mit KI-Agenten" },
       },
       {
         provider: "vertex",
@@ -1101,6 +1150,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 3,
         outputPricePerMillion: 15,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis via Vertex AI",
+        i18n: { de: "Gemini 4 Neon über Vertex AI für Programmieren mit KI-Agenten, Tools und Analysen" },
       },
     ],
   },
@@ -1121,6 +1171,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 2.0 Flash model available through Vertex AI Express (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Gemini 2.0 Flash über Vertex AI Express (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "Vertex AI Expressで利用できるGemini 2.0 Flashモデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Modelo Gemini 2.0 Flash via Vertex AI Express (obsoleto, use gemini-3.5-flash-lite)",
           "es-419":
@@ -1143,6 +1194,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 2.0 Flash Lite model available through Vertex AI Express (deprecated, use gemini-3.5-flash-lite)",
         i18n: {
+          de: "Gemini 2.0 Flash Lite über Vertex AI Express (veraltet, nutze gemini-3.5-flash-lite)",
           ja: "Vertex AI Expressで利用できるGemini 2.0 Flash Liteモデル（非推奨、gemini-3.5-flash-liteを使用）",
           "pt-BR": "Modelo Gemini 2.0 Flash Lite via Vertex AI Express (obsoleto, use gemini-3.5-flash-lite)",
           "es-419":
@@ -1165,6 +1217,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 2.5 Flash Lite model available through Vertex AI Express (deprecated, use gemini-2.5-flash-lite)",
         i18n: {
+          de: "Gemini 2.5 Flash Lite über Vertex AI Express (veraltet, nutze gemini-2.5-flash-lite)",
           ja: "Vertex AI Expressで利用できるGemini 2.5 Flash Liteモデル（非推奨、gemini-2.5-flash-liteを使用）",
           "pt-BR": "Modelo Gemini 2.5 Flash Lite via Vertex AI Express (obsoleto, use gemini-2.5-flash-lite)",
           "es-419":
@@ -1187,6 +1240,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Preview Gemini 2.5 Flash Lite model available through Vertex AI Express (deprecated, use gemini-2.5-flash-lite)",
         i18n: {
+          de: "Vorschau von Gemini 2.5 Flash Lite über Vertex AI Express (veraltet, nutze gemini-2.5-flash-lite)",
           ja: "Vertex AI Expressで利用できるGemini 2.5 Flash Liteプレビューモデル（非推奨、gemini-2.5-flash-liteを使用）",
           "pt-BR": "Obsoleto. Use gemini-2.5-flash-lite.",
           "es-419": "Obsoleto. Usa gemini-2.5-flash-lite.",
@@ -1210,6 +1264,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Lightweight Gemini 2.5 Flash Lite model via Vertex AI Express",
         i18n: {
+          de: "Schlankes Gemini 2.5 Flash Lite über Vertex AI Express",
           ja: "Vertex AI Express経由の軽量Gemini 2.5 Flash Liteモデル",
           "pt-BR": "Modelo leve Gemini 2.5 Flash Lite via Vertex AI Express",
           "es-419": "Modelo ligero Gemini 2.5 Flash Lite vía Vertex AI Express",
@@ -1232,6 +1287,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Balanced Gemini 2.5 Flash model via Vertex AI Express",
         i18n: {
+          de: "Ausgewogenes Gemini 2.5 Flash über Vertex AI Express",
           ja: "Vertex AI Express経由のバランス型Gemini 2.5 Flashモデル",
           "pt-BR": "Modelo balanceado Gemini 2.5 Flash via Vertex AI Express",
           "es-419": "Modelo equilibrado Gemini 2.5 Flash vía Vertex AI Express",
@@ -1253,6 +1309,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Most capable Gemini 2.5 Pro model via Vertex AI Express",
         i18n: {
+          de: "Gemini 2.5 Pro, das stärkste Modell über Vertex AI Express",
           ja: "Vertex AI Express経由で利用できる最も高性能なGemini 2.5 Proモデル",
           "pt-BR": "Modelo mais capaz Gemini 2.5 Pro via Vertex AI Express",
           "es-419": "El Gemini 2.5 Pro más capaz vía Vertex AI Express",
@@ -1273,6 +1330,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3 Flash model via Vertex AI Express (deprecated, model not available on Vertex, use gemini-3.5-flash)",
         i18n: {
+          de: "Gemini 3 Flash über Vertex AI Express (veraltet, nicht verfügbar, nutze gemini-3.5-flash)",
           ja: "Vertex AI Express経由で利用できるGemini 3 Flashモデル（非推奨、Vertexでは利用不可、gemini-3.5-flashを使用）",
           "zh-TW":
             "經由 Vertex AI Express 的 Gemini 3 Flash 模型（已淘汰，Vertex 不提供此模型，請改用 gemini-3.5-flash）",
@@ -1293,6 +1351,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Preview Gemini 3 Flash model via Vertex AI Express (deprecated, use gemini-3.5-flash)",
         i18n: {
+          de: "Vorschau von Gemini 3 Flash über Vertex AI Express (veraltet, nutze gemini-3.5-flash)",
           ja: "Vertex AI Express経由で利用できるGemini 3 Flashプレビューモデル（非推奨、gemini-3.5-flashを使用）",
           "pt-BR": "Obsoleto. Use gemini-3.5-flash.",
           "es-419": "Obsoleto. Usa gemini-3.5-flash.",
@@ -1315,6 +1374,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3 Pro model focused on reasoning via Vertex AI Express (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3 Pro über Vertex AI Express mit Schwerpunkt auf Schlussfolgerungen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "Vertex AI Express経由の推論特化Gemini 3 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR": "Gemini 3 Pro focado em raciocínio via Vertex AI Express (obsoleto, use gemini-3.1-pro-preview)",
           "es-419":
@@ -1338,6 +1398,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Preview Gemini 3 Pro model focused on reasoning via Vertex AI Express (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Vorschau von Gemini 3 Pro über Vertex AI Express mit Schwerpunkt auf Schlussfolgerungen (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "Vertex AI Express経由の推論特化Gemini 3 Proプレビューモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR": "Prévia do Gemini 3 Pro via Vertex AI Express (obsoleto) (obsoleto, use gemini-3.1-pro-preview)",
           "es-419":
@@ -1361,6 +1422,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3.1 Pro model via Vertex AI Express (deprecated, use gemini-3.1-pro-preview)",
         i18n: {
+          de: "Gemini 3.1 Pro über Vertex AI Express (veraltet, nutze gemini-3.1-pro-preview)",
           ja: "Vertex AI Express経由のGemini 3.1 Proモデル（非推奨、gemini-3.1-pro-previewを使用）",
           "pt-BR": "Gemini 3.1 Pro via Vertex AI Express (obsoleto, use gemini-3.1-pro-preview)",
           "es-419": "Gemini 3.1 Pro vía Vertex AI Express (obsoleto, usa gemini-3.1-pro-preview)",
@@ -1382,6 +1444,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest Gemini 3.1 Pro preview model via Vertex AI Express",
         i18n: {
+          de: "Neueste Vorschau von Gemini 3.1 Pro über Vertex AI Express",
           ja: "Vertex AI Express経由の最新Gemini 3.1 Proプレビューモデル",
           "pt-BR": "Prévia mais recente do Gemini 3.1 Pro via Vertex AI Express",
           "es-419": "Última vista previa de Gemini 3.1 Pro vía Vertex AI Express",
@@ -1402,6 +1465,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Gemini 3.5 Flash Lite stable model via Vertex AI Express",
         i18n: {
+          de: "Stabile Version von Gemini 3.5 Flash Lite über Vertex AI Express",
           ja: "Vertex AI Express経由のGemini 3.5 Flash Lite安定版モデル",
           "pt-BR": "Modelo estável Gemini 3.5 Flash Lite via Vertex AI Express",
           "es-419": "Modelo estable Gemini 3.5 Flash Lite vía Vertex AI Express",
@@ -1423,6 +1487,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and efficient Gemini 3.5 Flash model for general-purpose applications via Vertex AI Express",
         i18n: {
+          de: "Gemini 3.5 Flash über Vertex AI Express für schnelle, effiziente Antworten bei vielfältigen Aufgaben",
           ja: "Vertex AI Express経由の汎用アプリケーション向けの高速で効率的なGemini 3.5 Flashモデル",
           "pt-BR": "Gemini 3.5 Flash rápido e eficiente via Vertex AI Express",
           "es-419": "Gemini 3.5 Flash rápido y eficiente para uso general vía Vertex AI Express",
@@ -1442,6 +1507,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and efficient Gemini 3.6 Flash model for general-purpose applications via Vertex AI Express",
         i18n: {
+          de: "Gemini 3.6 Flash über Vertex AI Express für schnelle, effiziente Antworten bei vielfältigen Aufgaben",
           ja: "Vertex AI Express経由の汎用アプリケーション向けの高速で効率的なGemini 3.6 Flashモデル",
           "pt-BR": "Gemini 3.6 Flash rápido e eficiente via Vertex AI Express",
           "es-419": "Gemini 3.6 Flash rápido y eficiente para uso general vía Vertex AI Express",
@@ -1462,6 +1528,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest Gemini 3.7 Flash model for general-purpose applications via Vertex AI Express",
         i18n: {
+          de: "Neuestes Gemini 3.7 Flash über Vertex AI Express für vielfältige Aufgaben",
           ja: "Vertex AI Express経由の汎用アプリケーション向けの最新Gemini 3.7 Flashモデル",
           "pt-BR": "Gemini 3.7 Flash mais recente via Vertex AI Express",
           "es-419": "El Gemini 3.7 Flash más reciente para uso general vía Vertex AI Express",
@@ -1482,6 +1549,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         seesImages: true,
         supportsStructoutput: true,
         desc: "Gemini 4 Neon reasoning model for agentic coding, tool use, and analysis via Vertex AI Express",
+        i18n: { de: "Neuestes Rollenspielmodell von NovelAI mit mehr Kreativität und stimmigeren Charakteren" },
       },
     ],
   },
@@ -1496,6 +1564,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         hasTools: false,
         desc: "Latest NovelAI roleplay model with enhanced creativity and character consistency",
         i18n: {
+          de: "Neuestes NovelAI-Modell für kreativeres Rollenspiel mit konsistenteren Charakteren",
           ja: "創造性とキャラクター一貫性を強化した最新のNovelAIロールプレイモデル",
           "pt-BR": "Modelo NovelAI para roleplay com criatividade e consistência aprimoradas",
           "es-419": "El modelo de rol de NovelAI más reciente, con creatividad y consistencia de personaje mejoradas",
@@ -1510,6 +1579,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         hasTools: false,
         desc: "Xialong creative writing and roleplay model, requires an active NovelAI Opus subscription",
         i18n: {
+          de: "Xialong für kreatives Schreiben und Rollenspiel. Erfordert ein aktives NovelAI-Opus-Abo",
           ja: "創作とロールプレイ向けのXialongモデル。有効なNovelAI Opusサブスクリプションが必要です",
           "pt-BR": "Modelo Xialong para escrita criativa e roleplay, exige uma assinatura NovelAI Opus ativa",
           "es-419": "Modelo Xialong para escritura creativa y rol, requiere una suscripción activa a NovelAI Opus",
@@ -1523,6 +1593,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "kayra-v1",
         desc: "Legacy Kayra model for storytelling and roleplay",
         i18n: {
+          de: "Älteres Kayra-Modell für Geschichten und Rollenspiel",
           ja: "ストーリーテリングとロールプレイ向けのレガシーKayraモデル",
           "pt-BR": "Modelo legado Kayra para storytelling e roleplay",
           "es-419": "Modelo Kayra heredado para narrativa y juego de rol",
@@ -1536,6 +1607,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "llama-3-erato-v1",
         desc: "Based on the Llama 3 70B Base model, trained on the most high-quality NovelAI storytelling dataset",
         i18n: {
+          de: "Basiert auf Llama 3 70B Base, trainiert mit NovelAIs hochwertigstem Datensatz für Geschichten",
           ja: "Llama 3 70Bベースモデルを基に、NovelAI最高品質のストーリーテリングデータセットで学習したモデル",
           "pt-BR": "Baseado no Llama 3 70B, treinado no melhor dataset de storytelling da NovelAI",
           "es-419": "Basado en Llama 3 70B, entrenado con el mejor conjunto de datos narrativos de NovelAI",
@@ -1560,6 +1632,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "General-use model that can see images and is also great in role-play (deprecated, use stepfun/step-3.5-flash)",
         i18n: {
+          de: "Allrounder mit Bildverständnis und Talent für Rollenspiel (veraltet, nutze stepfun/step-3.5-flash)",
           ja: "画像を見ることができ、ロールプレイにも優れた汎用モデル（非推奨、stepfun/step-3.5-flash を使用）",
           "pt-BR": "Modelo geral com visão, ótimo para roleplay (obsoleto)",
           "es-419": "Modelo con visión, también excelente para el rol (obsoleto, usa stepfun/step-3.5-flash)",
@@ -1575,6 +1648,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast Stepfun model with tool support only",
         i18n: {
+          de: "Schnelles Stepfun-Modell, unterstützt nur Tools",
           ja: "ツール利用のみに対応した高速Stepfunモデル",
           "pt-BR": "Modelo rápido Stepfun apenas com suporte a ferramentas",
           "es-419": "Modelo rápido de Stepfun solo con soporte de herramientas",
@@ -1592,6 +1666,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "State-of-the-art human-aligned model that also performs natural role-play",
         i18n: {
+          de: "Spitzenmodell, auf menschliche Vorlieben abgestimmt und stark im natürlichen Rollenspiel",
           ja: "自然なロールプレイも可能な最先端の人間調整型モデル",
           "pt-BR": "Modelo avançado alinhado a humanos, excelente para roleplay natural",
           "es-419": "Modelo de vanguardia alineado con humanos, también natural en el juego de rol",
@@ -1609,6 +1684,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest State-of-the-art human-aligned model that also performs natural role-play",
         i18n: {
+          de: "Neuestes Spitzenmodell, auf menschliche Vorlieben abgestimmt und stark im natürlichen Rollenspiel",
           ja: "最新の自然なロールプレイも可能な最先端の人間調整型モデル",
           "pt-BR": "Modelo avançado mais recente, excelente para roleplay natural",
           "es-419": "El más reciente modelo de vanguardia alineado con humanos, natural en el juego de rol",
@@ -1625,6 +1701,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast GLM 4.7 variant for responsive general-purpose tasks",
         i18n: {
+          de: "Schnelle Variante von GLM 4.7 für vielfältige Aufgaben mit kurzen Antwortzeiten",
           ja: "応答性の高い汎用タスク向けの高速GLM 4.7バリアント",
           "pt-BR": "Variante rápida do GLM 4.7 para tarefas gerais",
           "es-419": "Variante rápida de GLM 4.7 para tareas generales con respuesta ágil",
@@ -1643,6 +1720,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Latest GLM 5 model with advanced natural language understanding and roleplay capabilities (deprecated, use ~z-ai/glm-latest)",
         i18n: {
+          de: "GLM 5 mit starkem Sprachverständnis, gut im Rollenspiel (veraltet, nutze ~z-ai/glm-latest)",
           ja: "高度な自然言語理解とロールプレイ機能を備えた最新のGLM 5モデル",
           "pt-BR": "GLM 5 com compreensão avançada de linguagem natural e roleplay",
           "es-419": "El modelo GLM 5 más reciente, con comprensión avanzada del lenguaje natural y capacidad de rol",
@@ -1662,6 +1740,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Multimodal GLM model for visual understanding, document analysis, video input, and tool use (deprecated, use ~z-ai/glm-flash-latest)",
         i18n: {
+          de: "GLM für Bilder, Dokumente, Videos und Tools (veraltet, nutze ~z-ai/glm-flash-latest)",
           ja: "視覚理解・文書分析・動画入力・ツール利用に対応するマルチモーダルGLMモデル",
           "pt-BR": "GLM multimodal para visão, análise de documentos, vídeo e ferramentas",
           "es-419": "Modelo GLM multimodal para comprensión visual, análisis de documentos, video y herramientas",
@@ -1679,6 +1758,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free OpenRouter Pony Alpha model with tools and structured output support (DEPRECATED)",
         i18n: {
+          de: "Kostenloses OpenRouter Pony Alpha mit Tools und strukturierter Ausgabe (veraltet)",
           ja: "ツールと構造化出力に対応した無料のOpenRouter Pony Alphaモデル（非推奨）",
           "pt-BR": "Modelo gratuito Pony Alpha via OpenRouter com ferramentas (OBSOLETO)",
           "es-419": "Modelo gratuito Pony Alpha de OpenRouter con herramientas y salida estructurada (OBSOLETO)",
@@ -1697,6 +1777,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Uncensored model specializing in creative writing and role-play",
         i18n: {
+          de: "Unzensiertes Modell für kreatives Schreiben und Rollenspiel",
           ja: "創作とロールプレイに特化した無検閲モデル",
           "pt-BR": "Modelo sem censura especializado em escrita criativa e roleplay",
           "es-419": "Modelo sin censura especializado en escritura creativa y juego de rol",
@@ -1714,6 +1795,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Cost-efficient Experimental Model that is also great in role-play",
         i18n: {
+          de: "Günstiges experimentelles Modell, auch für Rollenspiel gut geeignet",
           ja: "ロールプレイにも優れたコスト効率の良い実験モデル",
           "pt-BR": "Modelo experimental econômico, ótimo para roleplay",
           "es-419": "Modelo experimental económico, también excelente para el rol",
@@ -1731,6 +1813,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Cost-efficient stable model that is also great in role-play (deprecated, use ~deepseek/deepseek-flash-latest)",
         i18n: {
+          de: "Günstiges stabiles Modell, gut im Rollenspiel (veraltet, nutze ~deepseek/deepseek-flash-latest)",
           ja: "ロールプレイにも優れたコスト効率の良い安定版モデル（非推奨、~deepseek/deepseek-flash-latestを使用）",
           "zh-TW": "角色扮演表現出色、兼顧成本效益的穩定版模型（已淘汰，請改用 ~deepseek/deepseek-flash-latest）",
           vi: "Model ổn định giá rẻ cho nhập vai (đã lỗi thời, hãy dùng ~deepseek/deepseek-flash-latest)",
@@ -1748,6 +1831,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast and cost-efficient stable model that is also great in roleplay (deprecated, use ~deepseek/deepseek-flash-latest)",
         i18n: {
+          de: "Schnell, günstig, stabil und gut im Rollenspiel (veraltet, nutze ~deepseek/deepseek-flash-latest)",
           ja: "ロールプレイにも優れた高速でコスト効率の良い安定版モデル（非推奨、~deepseek/deepseek-flash-latestを使用）",
           "zh-TW": "角色扮演表現出色、快速且兼顧成本效益的穩定版模型（已淘汰，請改用 ~deepseek/deepseek-flash-latest）",
           vi: "Model nhanh, giá rẻ cho nhập vai (đã lỗi thời, hãy dùng ~deepseek/deepseek-flash-latest)",
@@ -1773,6 +1857,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the DeepSeek Flash family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe DeepSeek Flash",
           ja: "DeepSeek Flashファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente da família DeepSeek Flash",
           "es-419": "Siempre redirige al modelo más reciente de la familia DeepSeek Flash",
@@ -1791,6 +1876,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isUncensored: true,
         supportsStructoutput: true,
         desc: "Uncensored reasoning model great at roleplaying; does not use tools",
+        i18n: { de: "Leistungsstarkes Chimera DeepSeek, besonders gut für Rollenspiel geeignet" },
       },
       {
         provider: "openrouter",
@@ -1802,6 +1888,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Advanced Chimera DeepSeek model that is great at role-playing",
         i18n: {
+          de: "Leistungsfähiges Chimera-DeepSeek-Modell, besonders gut fürs Rollenspiel",
           ja: "ロールプレイに優れた高度なChimera DeepSeekモデル",
           "pt-BR": "Modelo avançado Chimera DeepSeek, ótimo para roleplay",
           "es-419": "Modelo avanzado Chimera DeepSeek, excelente para el juego de rol",
@@ -1820,6 +1907,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast and efficient general-purpose model",
         i18n: {
+          de: "Schnelles und effizientes Allzweckmodell",
           ja: "高速かつ効率的な汎用モデル",
           "pt-BR": "Modelo de uso geral rápido e eficiente",
           "es-419": "Modelo de uso general rápido y eficiente",
@@ -1840,6 +1928,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest fast and efficient general-purpose model",
         i18n: {
+          de: "Neuestes schnelles und effizientes Allzweckmodell",
           ja: "高速かつ効率的な汎用モデル",
           "pt-BR": "Modelo de uso geral mais recente, rápido e eficiente",
           "es-419": "El modelo de uso general más reciente, rápido y eficiente",
@@ -1857,6 +1946,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest Grok model from xAI",
         i18n: {
+          de: "Verwendet immer das neueste Grok-Modell von xAI",
           ja: "xAIの最新Grokモデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo Grok mais recente da xAI",
           "es-419": "Siempre redirige al modelo Grok más reciente de xAI",
@@ -1877,6 +1967,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3 Flash preview via OpenRouter with tool use, image understanding, and YouTube video support (deprecated, use ~google/gemini-flash-latest)",
         i18n: {
+          de: "Gemini 3 Flash über OpenRouter, Vorschau mit Tools, Bildverständnis und YouTube-Videos (veraltet, nutze ~google/gemini-flash-latest)",
           ja: "OpenRouter経由でツール利用・画像理解・YouTube動画処理に対応したGemini 3 Flashプレビュー（非推奨、~google/gemini-flash-latestを使用）",
           "pt-BR": "Obsoleto. Use ~google/gemini-flash-latest.",
           "es-419": "Obsoleto. Usa ~google/gemini-flash-latest.",
@@ -1901,6 +1992,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Gemini 3.1 Flash Lite preview via OpenRouter with full multimodal, tool, and YouTube video capabilities (deprecated, use google/gemini-3.1-flash-lite)",
         i18n: {
+          de: "Vorschau von Gemini 3.1 Flash Lite über OpenRouter mit multimodalen Eingaben, Tools und YouTube-Videos (veraltet, nutze google/gemini-3.1-flash-lite)",
           ja: "OpenRouter経由でフルマルチモーダル機能・ツール利用・YouTube動画処理に対応した最新のGemini 3.1 Flash Liteプレビューモデル（非推奨、google/gemini-3.1-flash-liteを使用）",
           "pt-BR": "Obsoleto. Use google/gemini-3.1-flash-lite.",
           "es-419": "Obsoleto. Usa google/gemini-3.1-flash-lite.",
@@ -1923,6 +2015,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Efficient multimodal Gemini model for low-latency, high-volume workloads",
         i18n: {
+          de: "Effizientes multimodales Gemini-Modell für viele Anfragen mit kurzen Antwortzeiten",
           ja: "低レイテンシかつ高スループットのワークロード向けに最適化された効率的なマルチモーダルGeminiモデル",
           "zh-TW": "適合低延遲、高流量工作負載的高效率多模態 Gemini 模型",
           vi: "Model Gemini đa phương thức hiệu quả cho khối lượng công việc lớn, độ trễ thấp",
@@ -1940,6 +2033,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Gemini 3 Pro preview via OpenRouter with tool, image, video, and YouTube support (deprecated, use ~google/gemini-pro-latest)",
         i18n: {
+          de: "Gemini 3 Pro über OpenRouter, Vorschau mit Tools, Bildern, Videos und YouTube (veraltet, nutze ~google/gemini-pro-latest)",
           ja: "OpenRouter経由でツール利用・画像理解・動画・YouTube処理に対応したGemini 3 Proプレビュー（非推奨、~google/gemini-pro-latestを使用）",
           "pt-BR": "Obsoleto. Use ~google/gemini-pro-latest.",
           "es-419": "Obsoleto. Usa ~google/gemini-pro-latest.",
@@ -1963,6 +2057,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Gemini 3.1 Pro preview via OpenRouter with tool, image, video, and YouTube support (deprecated, use ~google/gemini-pro-latest)",
         i18n: {
+          de: "Vorschau von Gemini 3.1 Pro über OpenRouter mit Tools, Bildern, Videos und YouTube (veraltet, nutze ~google/gemini-pro-latest)",
           ja: "OpenRouter経由でツール利用・画像理解・動画・YouTube処理に対応した最新のGemini 3.1 Proプレビュー（非推奨、~google/gemini-pro-latestを使用）",
           "pt-BR":
             "Prévia do Gemini 3.1 Pro via OpenRouter com visão, vídeo e YouTube (obsoleto, use ~google/gemini-pro-latest)",
@@ -1985,6 +2080,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Google Gemini Flash family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe Google Gemini Flash",
           ja: "Google Gemini Flashファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente da família Gemini Flash",
           "es-419": "Siempre redirige al modelo más reciente de la familia Gemini Flash",
@@ -2004,6 +2100,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Google Gemini Pro family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe Google Gemini Pro",
           ja: "Google Gemini Proファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente da família Gemini Pro",
           "es-419": "Siempre redirige al modelo más reciente de la familia Gemini Pro",
@@ -2023,6 +2120,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "OpenRouter-hosted Google Gemma 4.31B IT model with tool use, vision, and structured output support (video disabled)",
         i18n: {
+          de: "Google Gemma 4.31B IT über OpenRouter mit Tools, Bildern und strukturierter Ausgabe (ohne Video)",
           ja: "動画非対応ながらツール利用・画像理解・構造化出力に対応するOpenRouter経由のGoogle Gemma 4.31B ITモデル",
           "zh-TW": "由 OpenRouter 代管、支援工具使用、視覺與結構化輸出的 Google Gemma 4.31B IT 模型（不支援影片）",
           vi: "Model Google Gemma 4.31B IT qua OpenRouter có công cụ, thị giác, cấu trúc (tắt video)",
@@ -2039,6 +2137,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Free OpenRouter-hosted Google Gemma 4.31B IT model with tool use, vision, and structured output support (video disabled)",
         i18n: {
+          de: "Google Gemma 4.31B IT gratis über OpenRouter mit Tools, Bild und strukturierter Ausgabe (ohne Video)",
           ja: "動画非対応ながらツール利用・画像理解・構造化出力に対応するOpenRouter経由の無料版Google Gemma 4.31B ITモデル",
           "zh-TW": "由 OpenRouter 代管、支援工具使用、視覺與結構化輸出的免費 Google Gemma 4.31B IT 模型（不支援影片）",
           vi: "Model Google Gemma 4.31B IT miễn phí qua OpenRouter có công cụ, thị giác (tắt video)",
@@ -2055,6 +2154,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "State-of-the-art performance in complex tasks and problems, also great in role-playing and creative writing",
         i18n: {
+          de: "Spitzenleistung bei komplexen Aufgaben, auch stark im Rollenspiel und beim kreativen Schreiben",
           ja: "複雑なタスクや問題に優れた最先端性能を持ち、ロールプレイや創作にも秀でたモデル",
           "pt-BR": "Desempenho avançado em tarefas complexas, ótimo para roleplay e escrita",
           "es-419":
@@ -2075,6 +2175,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Balanced Claude model with strong quality, speed, and cost tradeoffs",
         i18n: {
+          de: "Ausgewogenes Claude-Modell mit gutem Verhältnis von Qualität, Tempo und Kosten",
           ja: "品質・速度・コストのバランスに優れたClaudeモデル",
           "pt-BR": "Modelo Claude balanceado com ótima qualidade, velocidade e custo",
           "es-419": "Modelo Claude equilibrado con buen balance de calidad, velocidad y costo",
@@ -2091,6 +2192,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Anthropic Claude Sonnet family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe Anthropic Claude Sonnet",
           ja: "Anthropic Claude Sonnetファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente Claude Sonnet",
           "es-419": "Siempre redirige al modelo más reciente de la familia Claude Sonnet",
@@ -2108,6 +2210,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Anthropic Claude Opus family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe Anthropic Claude Opus",
           ja: "Anthropic Claude Opusファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente Claude Opus",
           "es-419": "Siempre redirige al modelo más reciente de la familia Claude Opus",
@@ -2128,6 +2231,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Lightweight version of claude-sonnet-4.5",
         i18n: {
+          de: "Schlanke Version von claude-sonnet-4.5",
           ja: "claude-sonnet-4.5の軽量版",
           "pt-BR": "Versão leve do claude-sonnet-4.5",
           "es-419": "Versión ligera de claude-sonnet-4.5",
@@ -2144,6 +2248,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Anthropic Claude Haiku family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe Anthropic Claude Haiku",
           ja: "Anthropic Claude Haikuファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente Claude Haiku",
           "es-419": "Siempre redirige al modelo más reciente de la familia Claude Haiku",
@@ -2163,6 +2268,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "State-of-the-art performance in complex tasks and problems",
         i18n: {
+          de: "Spitzenleistung bei komplexen Aufgaben und Problemen",
           ja: "複雑なタスクや問題に優れた最先端性能",
           "pt-BR": "Desempenho avançado em tarefas e problemas complexos",
           "es-419": "Rendimiento de vanguardia en tareas y problemas complejos",
@@ -2184,6 +2290,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "State-of-the-art performance, more conversational",
         i18n: {
+          de: "Spitzenleistung mit natürlicherem Gesprächsstil",
           ja: "複雑なタスクや問題に優れた最先端性能",
           "pt-BR": "Desempenho avançado, mais coloquial",
           "es-419": "Rendimiento de vanguardia, más conversacional",
@@ -2201,6 +2308,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always resolves to OpenAI's latest Instant chat model used in ChatGPT",
         i18n: {
+          de: "Verwendet immer das neueste Instant-Chatmodell von OpenAI, das in ChatGPT zum Einsatz kommt",
           ja: "ChatGPTで使用されるOpenAIの最新Instantチャットモデルへ常に解決されます",
           "pt-BR": "Sempre resolve para o modelo Instant mais recente da OpenAI (ChatGPT)",
           "es-419": "Siempre apunta al modelo Instant más reciente de OpenAI usado en ChatGPT",
@@ -2218,6 +2326,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Mistral’s most capable model to date, cheap and multimodal",
         i18n: {
+          de: "Mistrals bisher stärkstes Modell, günstig und multimodal",
           ja: "Mistral史上最も高性能で、低コストなマルチモーダルモデル",
           "pt-BR": "Modelo mais capaz da Mistral, econômico e multimodal",
           "es-419": "El modelo más capaz de Mistral hasta ahora, económico y multimodal",
@@ -2233,6 +2342,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Lightweight tool-capable model designed for creative writing and role-playing",
         i18n: {
+          de: "Schlankes Modell mit Tools für kreatives Schreiben und Rollenspiel",
           ja: "創作（文章執筆・ロールプレイ）に特化した軽量ツール対応モデル",
           "pt-BR": "Modelo leve com ferramentas, projetado para escrita criativa e roleplay",
           "es-419": "Modelo ligero con herramientas, diseñado para la escritura creativa y el juego de rol",
@@ -2250,6 +2360,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Multimodal lightweight general-purpose model from Mistral",
         i18n: {
+          de: "Schlankes multimodales Allzweckmodell von Mistral",
           ja: "Mistralの軽量マルチモーダル汎用モデル",
           "pt-BR": "Modelo multimodal leve de uso geral da Mistral",
           "es-419": "Modelo multimodal ligero de uso general de Mistral",
@@ -2266,6 +2377,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free general-purpose model that also performs good role-play",
         i18n: {
+          de: "Kostenloses Allzweckmodell, auch für Rollenspiel gut geeignet",
           ja: "ロールプレイにも優れた無料の汎用モデル",
           "pt-BR": "Modelo de uso geral gratuito, também bom para roleplay",
           "es-419": "Modelo gratuito de uso general, también bueno para el rol",
@@ -2281,6 +2393,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free general-purpose model",
         i18n: {
+          de: "Kostenloses Allzweckmodell",
           ja: "無料の汎用モデル",
           "pt-BR": "Modelo de uso geral gratuito",
           "es-419": "Modelo gratuito de uso general",
@@ -2299,6 +2412,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free model for solving complex tasks and problems",
         i18n: {
+          de: "Kostenloses Modell für komplexe Aufgaben und Probleme",
           ja: "複雑なタスクや問題の解決に適した無料モデル",
           "pt-BR": "Modelo gratuito para resolver tarefas e problemas complexos",
           "es-419": "Modelo gratuito para resolver tareas y problemas complejos",
@@ -2316,6 +2430,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free multimodal model with enhanced reasoning and vision capabilities",
         i18n: {
+          de: "Kostenloses multimodales Modell mit besserem logischem Denken und Bildverständnis",
           ja: "強化された推論とビジョン機能を備えた無料のマルチモーダルモデル",
           "pt-BR": "Modelo multimodal gratuito com raciocínio e visão aprimorados",
           "es-419": "Modelo multimodal gratuito con razonamiento y visión mejorados",
@@ -2332,6 +2447,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free lightweight model with thinking mode for reasoning and agent tasks",
         i18n: {
+          de: "Kostenloses, schlankes Modell mit Denkmodus für logische Aufgaben und Agenten",
           ja: "推論とエージェントタスク向けのシンキングモードを備えた無料軽量モデル",
           "pt-BR": "Modelo leve gratuito com modo de pensamento para raciocínio",
           "es-419": "Modelo ligero gratuito con modo de pensamiento para razonamiento y tareas de agente",
@@ -2348,6 +2464,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free experimental model for creative storytelling and character interaction",
         i18n: {
+          de: "Kostenloses experimentelles Modell für kreative Geschichten und die Interaktion mit Charakteren",
           ja: "創作とキャラクター対話に特化した無料の実験モデル",
           "pt-BR": "Modelo experimental gratuito para storytelling criativo e interação",
           "es-419": "Modelo experimental gratuito para narrativa creativa e interacción de personajes",
@@ -2366,6 +2483,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Qwen 3.5 35B A3B model with tool use, vision, and structured output support (deprecated)",
         i18n: {
+          de: "Qwen 3.5 35B A3B mit Tools, Bildverständnis und strukturierter Ausgabe (veraltet)",
           ja: "ツール利用・画像理解・構造化出力に対応したQwen 3.5 35B A3Bモデル（非推奨）",
           "pt-BR": "Modelo Qwen 3.5 35B A3B com ferramentas e visão (obsoleto)",
           "es-419": "Modelo Qwen 3.5 35B A3B con herramientas, visión y salida estructurada (obsoleto)",
@@ -2386,6 +2504,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Qwen 3.5 27B model with tool use, vision, and structured output support",
         i18n: {
+          de: "Qwen 3.5 27B mit Tools, Bildverständnis und strukturierter Ausgabe",
           ja: "ツール利用・画像理解・構造化出力に対応したQwen 3.5 27Bモデル",
           "pt-BR": "Modelo Qwen 3.5 27B com ferramentas e visão",
           "es-419": "Modelo Qwen 3.5 27B con herramientas, visión y salida estructurada",
@@ -2406,6 +2525,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast Qwen 3.5 Flash (02-23) model with tool use, vision, and structured output support",
         i18n: {
+          de: "Schnelles Qwen 3.5 Flash (02-23) mit Tools, Bildverständnis und strukturierter Ausgabe",
           ja: "ツール利用・画像理解・構造化出力に対応した高速Qwen 3.5 Flash（02-23）モデル",
           "pt-BR": "Modelo rápido Qwen 3.5 Flash (02-23) com ferramentas e visão",
           "es-419": "Modelo rápido Qwen 3.5 Flash (02-23) con herramientas, visión y salida estructurada",
@@ -2424,6 +2544,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Nemotron model with tool use and structured output support",
         i18n: {
+          de: "Nemotron mit Tools und strukturierter Ausgabe",
           ja: "ツール利用と構造化出力に対応したNemotronモデル",
           "pt-BR": "Modelo Nemotron com suporte a ferramentas e saída estruturada",
           "es-419": "Modelo Nemotron con herramientas y salida estructurada",
@@ -2441,6 +2562,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Free Nemotron model with tool use and structured output support (deprecated, use non-free variant)",
         i18n: {
+          de: "Kostenloses Nemotron mit Tools und strukturierter Ausgabe (veraltet, nutze die Bezahlversion)",
           ja: "ツール利用と構造化出力に対応した無料のNemotronモデル（非推奨、有料バージョンを使用）",
           "pt-BR": "Modelo gratuito Nemotron com ferramentas e saída estruturada (obsoleto)",
           "es-419":
@@ -2459,6 +2581,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Moonshot AI's state-of-the-art native multimodal model",
         i18n: {
+          de: "Nativ multimodales Spitzenmodell von Moonshot AI",
           ja: "Moonshot AIの最先端ネイティブ・マルチモーダルモデル",
           "pt-BR": "Modelo multimodal nativo de última geração da Moonshot AI",
           "es-419": "El modelo multimodal nativo de vanguardia de Moonshot AI",
@@ -2478,6 +2601,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest Moonshot AI native multimodal model",
         i18n: {
+          de: "Neuestes nativ multimodales Modell von Moonshot AI",
           ja: "Moonshot AIの最新ネイティブ・マルチモーダルモデル",
           "pt-BR": "Modelo multimodal nativo mais recente da Moonshot AI",
           "es-419": "El modelo multimodal nativo más reciente de Moonshot AI",
@@ -2495,6 +2619,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the MoonshotAI Kimi family",
         i18n: {
+          de: "Verwendet immer das neueste Modell der Reihe MoonshotAI Kimi",
           ja: "MoonshotAI Kimiファミリーの最新モデルへ常にリダイレクトされます",
           "pt-BR": "Redireciona sempre para o modelo mais recente MoonshotAI Kimi",
           "es-419": "Siempre redirige al modelo más reciente de la familia Kimi de MoonshotAI",
@@ -2512,6 +2637,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Multimodal reasoning for long coding tasks, research, and tool use",
+        i18n: { de: "Multimodales Modell für längere Programmieraufgaben, Recherche und Tools" },
       },
       {
         provider: "openrouter",
@@ -2524,6 +2650,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Cost-efficient omnimodal model for agentic tasks and image and video understanding (deprecated, use xiaomi/mimo-v2.6-flash)",
         i18n: {
+          de: "Günstiges omnimodales Modell für Agenten, Bilder und Videos (veraltet, nutze xiaomi/mimo-v2.6-flash)",
           ja: "エージェントタスクと画像・動画理解に対応するコスト効率の高いオムニモーダルモデル",
           "pt-BR": "Modelo omnimodal econômico para tarefas autônomas, imagens e vídeos",
           "es-419": "Modelo omnimodal económico para tareas agénticas y comprensión de imagen y video",
@@ -2538,6 +2665,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Cheap role-play fine-tune of DeepSeek with no tools, vision, or structured output support",
         i18n: {
+          de: "Günstige DeepSeek-Variante für Rollenspiel, ohne Tools, Bildverständnis oder strukturierte Ausgabe",
           ja: "ツール・画像理解・構造化出力に対応しない、DeepSeekベースの低コストなロールプレイ特化ファインチューニングモデル",
           "zh-TW": "不支援工具、視覺與結構化輸出的平價 DeepSeek 角色扮演微調模型",
           vi: "Bản tinh chỉnh nhập vai giá rẻ của DeepSeek, không hỗ trợ công cụ, thị giác hay cấu trúc",
@@ -2550,6 +2678,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Legacy codename (deprecated, use other-model)",
         i18n: {
+          de: "Alter Codename (veraltet, nutze other-model)",
           ja: "旧コードネーム（非推奨、other-modelを使用）",
           "pt-BR": "Codinome legado (obsoleto, use other-model)",
           "es-419": "Nombre de código heredado (obsoleto, usa other-model)",
@@ -2569,6 +2698,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Advanced: Use any OpenRouter model by entering its codename",
         i18n: {
+          de: "Für Fortgeschrittene. Wähle per Codename ein beliebiges OpenRouter-Modell aus",
           ja: "上級者向け：コードネームを入力して任意のOpenRouterモデルを使用",
           "pt-BR": "Avançado: Use qualquer modelo OpenRouter inserindo seu codinome",
           "es-419": "Avanzado: usa cualquier modelo de OpenRouter escribiendo su nombre de código",
@@ -2588,6 +2718,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Extremely efficient and cheap multimodal model, recommended to pair with a blind model for image captioning",
         i18n: {
+          de: "Sehr günstiges, effizientes Modell für Bildbeschreibungen als Ergänzung zu Modellen ohne Bildanalyse",
           ja: "非常に効率的で安価なマルチモーダルモデル、画像キャプション用にテキスト専用モデルとペアリングすることを推奨",
           "zh-TW": "極度高效且便宜的多模態模型，建議搭配不具視覺的模型來產生圖片說明",
           vi: "Model đa phương thức giá rẻ, khuyên dùng cùng model văn bản thuần để chú thích ảnh",
@@ -2604,6 +2735,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Z.ai GLM Flash family",
+        i18n: {
+          de: "Schnelles, günstiges Standardmodell DeepSeek Flash mit Bildanalyse, Tools und strukturierter Ausgabe",
+        },
       },
       {
         provider: "openrouter",
@@ -2612,6 +2746,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Z.ai GLM family",
+        i18n: { de: "Verweist immer auf das neueste Modell der GLM-Reihe von Z.ai" },
       },
 
       {
@@ -2622,6 +2757,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the OpenAI GPT Luna family",
+        i18n: { de: "Verweist immer auf das neueste Modell der GPT-Luna-Reihe von OpenAI" },
       },
       {
         provider: "openrouter",
@@ -2631,6 +2767,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the OpenAI GPT Sol family",
+        i18n: { de: "Verweist immer auf das neueste Modell der GPT-Sol-Reihe von OpenAI" },
       },
       {
         provider: "openrouter",
@@ -2640,6 +2777,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the OpenAI GPT Astra family",
+        i18n: { de: "Verweist immer auf das neueste Modell der GPT-Astra-Reihe von OpenAI" },
       },
 
       {
@@ -2650,6 +2788,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isReasoning: true,
         supportsStructoutput: true,
         desc: "Always redirects to the latest model in the Anthropic Claude Fable family",
+        i18n: { de: "Verweist immer auf das neueste Modell der Claude-Fable-Reihe von Anthropic" },
       },
 
       {
@@ -2664,6 +2803,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.14,
         outputPricePerMillion: 0.28,
         desc: "Cost-efficient MiMo V2.6 Flash model for agentic tasks and multimodal understanding",
+        i18n: { de: "Kostengünstiges MiMo V2.6 Flash für KI-Agenten und multimodale Eingaben" },
       },
 
       {
@@ -2678,6 +2818,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.15,
         outputPricePerMillion: 0.47,
         desc: "Multimodal Qwen 3.8 Flash model with image/video understanding, reasoning, and tool use",
+        i18n: { de: "Qwen 3.8 Flash mit Bild- und Videoverständnis, Schlussfolgerungen und Tools" },
       },
       {
         provider: "openrouter",
@@ -2690,6 +2831,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.06,
         outputPricePerMillion: 0.36,
         desc: "Low-cost multimodal reasoning and tool use for text, images, and video",
+        i18n: { de: "Günstiges multimodales Modell für Schlussfolgerungen und Tools mit Text, Bildern und Videos" },
       },
     ],
   },
@@ -2712,6 +2854,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and cost-efficient default DeepSeek Flash model with image vision, tool support, and structured output",
         i18n: {
+          de: "Schnelles und kostengünstiges DeepSeek Flash mit Bildverständnis, Tools und strukturierter Ausgabe",
           ja: "画像認識、ツール利用、構造化出力に対応した、高速でコスト効率の良いデフォルトのDeepSeek Flashモデル",
           "pt-BR": "Modelo padrão DeepSeek Flash rápido e econômico com visão e ferramentas",
           "es-419":
@@ -2732,6 +2875,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast and cost-efficient DeepSeek v4 model with tool support and structured output (deprecated, use deepseek-flash)",
         i18n: {
+          de: "DeepSeek v4, flott und günstig mit Tools und strukturierter Ausgabe (veraltet, nutze deepseek-flash)",
           ja: "ツール利用と構造化出力に対応した、高速でコスト効率の良いDeepSeek v4モデル（非推奨、deepseek-flashを使用）",
           "pt-BR": "Modelo DeepSeek v4 rápido e econômico com ferramentas (obsoleto, use deepseek-flash)",
           "es-419":
@@ -2753,6 +2897,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "DeepSeek v4 Flash model with image vision capabilities (deprecated, use deepseek-flash)",
         i18n: {
+          de: "DeepSeek v4 Flash mit Bildverständnis (veraltet, nutze deepseek-flash)",
           ja: "画像認識機能を持つDeepSeek v4 Flashモデル（非推奨、deepseek-flashを使用）",
           "pt-BR": "Modelo DeepSeek v4 Flash com capacidade de visão (obsoleto, use deepseek-flash)",
           "es-419": "Modelo DeepSeek v4 Flash con capacidad de visión de imágenes (obsoleto, use deepseek-flash)",
@@ -2773,6 +2918,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Experimental DeepSeek v4 Flash model with image vision capabilities (deprecated, use deepseek-flash)",
         i18n: {
+          de: "Experimentelles DeepSeek v4 Flash mit Bildverständnis (veraltet, nutze deepseek-flash)",
           ja: "画像認識機能を持つ実験的なDeepSeek v4 Flashモデル（非推奨、deepseek-flashを使用）",
           "pt-BR": "Modelo experimental DeepSeek v4 Flash com capacidade de visão (obsoleto, use deepseek-flash)",
           "es-419":
@@ -2795,6 +2941,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Highly capable DeepSeek v4 model with tool support and structured output",
         i18n: {
+          de: "Leistungsstarkes DeepSeek v4 mit Tools und strukturierter Ausgabe",
           ja: "ツール利用と構造化出力に対応した、高性能なDeepSeek v4モデル",
           "pt-BR": "DeepSeek v4 de alta capacidade com ferramentas e saída estruturada",
           "es-419": "Modelo DeepSeek v4 muy capaz, con herramientas y salida estructurada",
@@ -2814,6 +2961,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "DeepSeek chat model for general text generation, seeded tool use, and JSON structured output (deprecated, use deepseek-flash)",
         i18n: {
+          de: "DeepSeek-Chatmodell für Texte mit Tools und JSON-Ausgabe (veraltet, nutze deepseek-flash)",
           ja: "汎用テキスト生成、シード済みツール利用、JSON構造化出力に対応したDeepSeekチャットモデル（非推奨、deepseek-flashを使用）",
           "zh-TW":
             "適合一般文字生成、內建工具使用與 JSON 結構化輸出的 DeepSeek 聊天模型（已淘汰，請改用 deepseek-flash）",
@@ -2835,6 +2983,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Reasoning-focused DeepSeek model with thinking mode, seeded tool use, and JSON structured output (deprecated, use deepseek-flash)",
         i18n: {
+          de: "DeepSeek mit Denkmodus, Tools und JSON-Ausgabe (veraltet, nutze deepseek-flash)",
           ja: "シンキングモード、シード済みツール利用、JSON構造化出力に対応した、推論特化のDeepSeekモデル（非推奨、deepseek-flashを使用）",
           "zh-TW":
             "具備思考模式、內建工具使用與 JSON 結構化輸出、專注推理的 DeepSeek 模型（已淘汰，請改用 deepseek-flash）",
@@ -2859,6 +3008,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Default NVIDIA NIM chat model with tool support and structured output",
         i18n: {
+          de: "Standard-Chatmodell von NVIDIA NIM mit Tools und strukturierter Ausgabe",
           ja: "ツール利用と構造化出力に対応した、NVIDIA NIMのデフォルトチャットモデル",
           "pt-BR": "Modelo de chat padrão NVIDIA NIM com suporte a ferramentas",
           "es-419": "Modelo de chat predeterminado de NVIDIA NIM con herramientas y salida estructurada",
@@ -2877,6 +3027,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Most capable multimodal NVIDIA NIM model in TomoriBot's curated set",
         i18n: {
+          de: "Stärkstes multimodales Modell von NVIDIA NIM in TomoriBots Modellauswahl",
           ja: "TomoriBotの厳選NVIDIA NIMセット内で最も高性能なマルチモーダルモデル",
           "pt-BR": "Modelo multimodal NVIDIA NIM mais capaz na seleção do TomoriBot",
           "es-419": "El modelo multimodal NVIDIA NIM más capaz del catálogo seleccionado de TomoriBot",
@@ -2891,6 +3042,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "General-purpose NVIDIA NIM text model without tool or structured-output support",
         i18n: {
+          de: "Vielseitiges Textmodell von NVIDIA NIM ohne Tools oder strukturierte Ausgabe",
           ja: "ツール利用や構造化出力に対応しない、NVIDIA NIMの汎用テキストモデル",
           "pt-BR": "Modelo de texto de uso geral NVIDIA NIM (sem ferramentas)",
           "es-419": "Modelo de texto NVIDIA NIM de uso general sin herramientas ni salida estructurada",
@@ -2908,6 +3060,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Tool-capable NVIDIA NIM GLM model with structured output support",
         i18n: {
+          de: "GLM über NVIDIA NIM mit Tools und strukturierter Ausgabe",
           ja: "ツール利用と構造化出力に対応した、NVIDIA NIMのGLMモデル",
           "pt-BR": "Modelo NVIDIA NIM GLM com ferramentas e saída estruturada",
           "es-419": "Modelo GLM de NVIDIA NIM con herramientas y salida estructurada",
@@ -2925,6 +3078,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Latest tool-capable NVIDIA NIM GLM 5.2 model with structured output support",
         i18n: {
+          de: "Neuestes GLM 5.2 über NVIDIA NIM mit Tools und strukturierter Ausgabe",
           ja: "ツール利用と構造化出力に対応した、最新のNVIDIA NIM GLM 5.2モデル",
           "pt-BR": "Modelo mais recente NVIDIA NIM GLM 5.2 com suporte a ferramentas",
           "es-419": "El más reciente modelo NVIDIA NIM GLM 5.2 con herramientas y salida estructurada",
@@ -2941,6 +3095,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast NVIDIA NIM chat model with tool support only",
         i18n: {
+          de: "Schnelles Chatmodell von NVIDIA NIM, unterstützt nur Tools",
           ja: "ツール利用のみに対応した高速NVIDIA NIMチャットモデル",
           "pt-BR": "Modelo de chat rápido NVIDIA NIM apenas com ferramentas",
           "es-419": "Modelo de chat rápido de NVIDIA NIM solo con herramientas",
@@ -2957,6 +3112,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Vision-capable NVIDIA NIM Gemma model for image understanding",
         i18n: {
+          de: "Gemma über NVIDIA NIM für die Bildanalyse",
           ja: "画像理解に対応した、NVIDIA NIMのGemmaビジョンモデル",
           "pt-BR": "Modelo NVIDIA NIM Gemma com visão para compreensão de imagens",
           "es-419": "Modelo Gemma de NVIDIA NIM con visión para comprensión de imágenes",
@@ -2976,6 +3132,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Vision-capable NVIDIA NIM Gemma 4.31B IT model with tool use and structured output (video disabled)",
         i18n: {
+          de: "Gemma 4.31B IT über NVIDIA NIM mit Bildanalyse, Tools und strukturierter Ausgabe (ohne Video)",
           ja: "動画非対応ながらツール利用と構造化出力に対応するNVIDIA NIM向けGemma 4.31B ITモデル",
           "pt-BR": "NVIDIA NIM Gemma 4.31B IT com ferramentas e visão (sem vídeo)",
           "es-419": "Gemma 4.31B IT de NVIDIA NIM con visión, herramientas y salida estructurada (sin video)",
@@ -2994,6 +3151,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Fast and cost-efficient DeepSeek v4 model via NVIDIA NIM with tool support and structured output",
         i18n: {
+          de: "Schnelles, günstiges DeepSeek v4 über NVIDIA NIM mit Tools und strukturierter Ausgabe",
           ja: "NVIDIA NIM経由でツール利用と構造化出力に対応した、高速でコスト効率の良いDeepSeek v4モデル",
           "pt-BR": "DeepSeek v4 rápido e econômico via NVIDIA NIM com ferramentas",
           "es-419": "DeepSeek v4 rápido y económico vía NVIDIA NIM, con herramientas y salida estructurada",
@@ -3012,6 +3170,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "DeepSeek v4 Flash 0731 version via NVIDIA NIM",
         i18n: {
+          de: "DeepSeek v4 Flash in der Version 0731 über NVIDIA NIM",
           ja: "NVIDIA NIM経由のDeepSeek v4 Flash 0731バージョン",
           "pt-BR": "DeepSeek v4 Flash versão 0731 via NVIDIA NIM",
           "es-419": "Versión 0731 de DeepSeek v4 Flash vía NVIDIA NIM",
@@ -3030,6 +3189,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "MiniMax M3 Preview — multimodal MoE vision-language model with reasoning, coding, and tool-calling capabilities",
         i18n: {
+          de: "MiniMax M3 Preview, multimodales MoE-Modell für logisches Denken, Programmieren und Tool-Aufrufe",
           ja: "MiniMax M3 Preview — 推論・コーディング・ツール呼び出し対応のマルチモーダルMoEビジョン言語モデル",
           "zh-TW": "MiniMax M3 Preview：具備推理、程式撰寫與工具呼叫能力的多模態 MoE 視覺語言模型",
           vi: "MiniMax M3 Preview: MoE thị giác-ngôn ngữ đa phương thức có suy luận, lập trình và công cụ",
@@ -3046,6 +3206,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Kimi K2.6 — 1T multimodal MoE for long-horizon coding, agentic tool use, and image/video understanding",
         i18n: {
+          de: "Kimi K2.6 (1T MoE) für lange Programmieraufgaben, autonome Tool-Nutzung sowie Bild- und Videoanalyse",
           ja: "Kimi K2.6 — 長期コーディング・エージェントツール利用・画像/動画理解向け1TマルチモーダルMoEモデル",
           "zh-TW": "Kimi K2.6：適合長時間程式開發、代理工具使用與圖像、影片理解的 1T 多模態 MoE 模型",
           vi: "Kimi K2.6: MoE 1T đa phương thức cho lập trình dài hạn, công cụ agent và hiểu ảnh/video",
@@ -3065,6 +3226,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isFree: true,
         desc: "Nemotron 3 Ultra 550B — open hybrid Mamba-Transformer MoE with 1M context for agentic reasoning, coding, and planning",
         i18n: {
+          de: "Nemotron 3 Ultra 550B, offenes Mamba-Transformer-MoE für Agenten, Code und Planung (1 Mio. Token)",
           ja: "Nemotron 3 Ultra 550B — エージェント推論・コーディング・計画向けの1Mコンテキスト対応オープンハイブリッドMamba-Transformer MoEモデル",
           "zh-TW":
             "Nemotron 3 Ultra 550B：具備 1M 脈絡、適合代理推理、程式開發與規劃的開放式混合 Mamba-Transformer MoE 模型",
@@ -3082,6 +3244,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isFree: true,
         desc: "Fast and lightweight Nemotron 3.5 Lightning 30B model for general-purpose applications",
         i18n: {
+          de: "Schnelles und schlankes Nemotron 3.5 Lightning 30B für vielfältige Aufgaben",
           ja: "汎用アプリケーション向けの高速で軽量なNemotron 3.5 Lightning 30Bモデル",
           "pt-BR": "Nemotron 3.5 Lightning 30B rápido e leve para aplicações gerais",
           "es-419": "Nemotron 3.5 Lightning 30B, rápido y ligero, para aplicaciones de uso general",
@@ -3102,6 +3265,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "DeepSeek v4.1 Flash via NVIDIA NIM with reasoning, tool use, and image understanding",
         i18n: {
+          de: "DeepSeek v4.1 Flash über NVIDIA NIM mit logischem Denken, Tools und Bildverständnis",
           ja: "NVIDIA NIM経由で推論、ツール利用、画像理解に対応したDeepSeek v4.1 Flash",
           "pt-BR": "DeepSeek v4.1 Flash via NVIDIA NIM com raciocínio, ferramentas e visão",
           "es-419": "DeepSeek v4.1 Flash vía NVIDIA NIM con razonamiento, herramientas y visión",
@@ -3120,6 +3284,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Most capable NVIDIA NIM model in TomoriBot's curated set: GLM 5.3 with tool use and structured output",
         i18n: {
+          de: "GLM 5.3 mit Tools und strukturierter Ausgabe, TomoriBots stärkstes Modell über NVIDIA NIM",
           ja: "TomoriBotの厳選NVIDIA NIMセットで最も高性能なモデル。ツール利用と構造化出力に対応したGLM 5.3",
           "pt-BR": "Modelo NVIDIA NIM mais capaz da seleção do TomoriBot: GLM 5.3 com ferramentas e saída estruturada",
           "es-419":
@@ -3139,6 +3304,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Nemotron 3 Super 120B via NVIDIA NIM: quick to respond, with tool use",
         i18n: {
+          de: "Nemotron 3 Super 120B über NVIDIA NIM mit kurzen Antwortzeiten und Tools",
           ja: "NVIDIA NIM経由のNemotron 3 Super 120B。応答が速く、ツール利用に対応",
           "pt-BR": "Nemotron 3 Super 120B via NVIDIA NIM: resposta rápida, com ferramentas",
           "es-419": "Nemotron 3 Super 120B vía NVIDIA NIM: responde rápido y usa herramientas",
@@ -3158,6 +3324,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Lightweight OpenAI gpt-oss 20B via NVIDIA NIM with tool use and structured output",
         i18n: {
+          de: "Schlankes OpenAI gpt-oss 20B über NVIDIA NIM mit Tools und strukturierter Ausgabe",
           ja: "NVIDIA NIM経由の軽量なOpenAI gpt-oss 20B。ツール利用と構造化出力に対応",
           "pt-BR": "OpenAI gpt-oss 20B leve via NVIDIA NIM com ferramentas e saída estruturada",
           "es-419": "OpenAI gpt-oss 20B ligero vía NVIDIA NIM con herramientas y salida estructurada",
@@ -3176,6 +3343,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isFree: true,
         desc: "Nemotron 3 Nano Omni 30B via NVIDIA NIM: small reasoning model with tool use and image understanding",
         i18n: {
+          de: "Nemotron 3 Nano Omni 30B über NVIDIA NIM, kleines Reasoning-Modell mit Tools und Bildverständnis",
           ja: "NVIDIA NIM経由のNemotron 3 Nano Omni 30B。ツール利用と画像理解に対応した小型推論モデル",
           "pt-BR": "Nemotron 3 Nano Omni 30B via NVIDIA NIM: modelo de raciocínio compacto com ferramentas e visão",
           "es-419":
@@ -3195,6 +3363,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isDeprecated: true,
         desc: "Llama 3.2 11B Vision via NVIDIA NIM: small vision model with tool use",
         i18n: {
+          de: "Llama 3.2 11B Vision über NVIDIA NIM, kleines Modell für Bildanalyse mit Tools",
           ja: "NVIDIA NIM経由のLlama 3.2 11B Vision。ツール利用に対応した小型ビジョンモデル",
           "pt-BR": "Llama 3.2 11B Vision via NVIDIA NIM: modelo de visão compacto com ferramentas",
           "es-419": "Llama 3.2 11B Vision vía NVIDIA NIM: modelo de visión compacto con herramientas",
@@ -3214,6 +3383,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0,
         outputPricePerMillion: 0,
         desc: "High-speed multimodal DiffusionGemma model with reasoning, tool use, and image understanding via NVIDIA NIM",
+        i18n: {
+          de: "Schnelles multimodales DiffusionGemma über NVIDIA NIM mit logischem Denken, Tools und Bildanalyse",
+        },
       },
       {
         provider: "nvidia",
@@ -3227,6 +3399,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0,
         outputPricePerMillion: 0,
         desc: "Free NVIDIA NIM Nemotron 3.5 Super VL for reasoning, tool use, and image/video understanding (262K hosted context)",
+        i18n: {
+          de: "Gratis über NVIDIA NIM. Nemotron 3.5 Super VL mit Reasoning, Tools, Bild und Video (262K Kontext)",
+        },
       },
       {
         provider: "nvidia",
@@ -3240,6 +3415,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0,
         outputPricePerMillion: 0,
         desc: "Moonshot AI Kimi K3 via NVIDIA NIM for multimodal reasoning, image understanding, and tool use",
+        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
       },
     ],
   },
@@ -3260,6 +3436,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Text-only GLM model great for roleplaying",
         i18n: {
+          de: "Reines Textmodell von GLM, besonders gut fürs Rollenspiel",
           ja: "ロールプレイ向けに最適化されたテキスト専用GLMモデル",
           "pt-BR": "Modelo GLM apenas de texto, excelente para roleplay",
           "es-419": "Modelo GLM solo de texto, excelente para el rol",
@@ -3280,6 +3457,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Vision-capable GLM model with image understanding, tool use, and structured output",
         i18n: {
+          de: "GLM mit Bildverständnis, Tools und strukturierter Ausgabe",
           ja: "画像理解、ツール利用、構造化出力に対応したビジョン対応GLMモデル",
           "pt-BR": "Modelo GLM com capacidade de visão, ferramentas e saída estruturada",
           "es-419": "Modelo GLM con visión, comprensión de imagen, herramientas y salida estructurada",
@@ -3300,6 +3478,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast vision-capable GLM model routed through the Z.ai Coding endpoint",
         i18n: {
+          de: "Schnelles GLM mit Bildverständnis über den Coding-Endpunkt von Z.ai",
           ja: "Z.ai Codingエンドポイント経由で利用する高速なビジョン対応GLMモデル",
           "pt-BR": "Modelo rápido GLM com visão roteado via endpoint Z.ai Coding",
           "es-419": "Modelo GLM rápido con visión, enrutado por el endpoint de Z.ai Coding",
@@ -3321,6 +3500,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Reasoning-capable GLM model with thinking mode, tool use, and structured output",
         i18n: {
+          de: "GLM mit Denkmodus, Tools und strukturierter Ausgabe",
           ja: "シンキングモード、ツール利用、構造化出力に対応した推論対応GLMモデル",
           "pt-BR": "GLM capaz de raciocínio com modo de pensamento e ferramentas",
           "es-419": "Modelo GLM con razonamiento, modo de pensamiento, herramientas y salida estructurada",
@@ -3341,6 +3521,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast GLM model routed through the Z.ai Coding endpoint",
         i18n: {
+          de: "Schnelles GLM über den Coding-Endpunkt von Z.ai",
           ja: "Z.ai Codingエンドポイント経由で利用する高速GLMモデル",
           "pt-BR": "Modelo GLM rápido roteado pelo endpoint Z.ai Coding",
           "es-419": "Modelo GLM rápido enrutado por el endpoint de Z.ai Coding",
@@ -3362,6 +3543,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Most capable GLM model with advanced reasoning, tool use, and structured output",
         i18n: {
+          de: "Stärkstes GLM für komplexe Schlussfolgerungen mit Tools und strukturierter Ausgabe",
           ja: "高度な推論、ツール利用、構造化出力に対応した最も高性能なGLMモデル",
           "pt-BR": "Modelo GLM mais capaz com raciocínio avançado e ferramentas",
           "es-419": "El modelo GLM más capaz, con razonamiento avanzado, herramientas y salida estructurada",
@@ -3383,6 +3565,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "GLM 5.1 model with advanced reasoning and tool support",
         i18n: {
+          de: "GLM 5.1 für komplexe Schlussfolgerungen mit Tool-Unterstützung",
           ja: "高度な推論・ツール対応のGLM 5.1モデル",
           "pt-BR": "Modelo GLM 5.1 com raciocínio e ferramentas",
           "es-419": "Modelo GLM 5.1 con razonamiento avanzado y herramientas",
@@ -3403,6 +3586,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast variant of GLM-5 with tool support",
         i18n: {
+          de: "Schnelle Variante von GLM-5 mit Tool-Unterstützung",
           ja: "GLM-5の高速版（ツール対応）",
           "pt-BR": "Variante rápida do GLM-5 com suporte a ferramentas",
           "es-419": "Variante rápida de GLM-5 con soporte de herramientas",
@@ -3425,6 +3609,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Vision-capable GLM-5 Turbo tuned for long contexts and reliable tool chains",
         i18n: {
+          de: "GLM-5 Turbo mit Bildverständnis, optimiert für lange Kontexte und zuverlässige Tool-Ketten",
           ja: "長文コンテキスト対応と安定したツール連携に調整されたビジョン対応GLM-5 Turboモデル",
           "pt-BR": "GLM-5 Turbo com visão ajustado para contextos longos",
           "es-419": "GLM-5 Turbo con visión, ajustado para contextos largos y cadenas de herramientas confiables",
@@ -3448,6 +3633,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.15,
         outputPricePerMillion: 0.5,
         desc: "Cost-efficient multimodal GLM 5.3 model for reasoning, coding, image/video understanding, and tool use",
+        i18n: {
+          de: "Günstiges GLM 5.3 für logisches Denken, Programmieren, Bild- und Videoanalyse sowie Tool-Nutzung",
+        },
       },
       {
         provider: "zaicoding",
@@ -3461,6 +3649,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship GLM 5.3 model for complex coding, reasoning, and long-horizon agent tasks",
+        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
       },
       {
         provider: "zaicoding",
@@ -3477,6 +3666,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship reasoning model for long coding tasks with image and video input",
+        i18n: { de: "Spitzenmodell für komplexe Programmieraufgaben mit Bild- und Videoeingabe" },
       },
     ],
   },
@@ -3495,6 +3685,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Text-only GLM model great for roleplaying",
         i18n: {
+          de: "Reines Textmodell von GLM, besonders gut fürs Rollenspiel",
           ja: "ロールプレイ向けに最適化されたテキスト専用GLMモデル",
           "pt-BR": "Modelo GLM apenas de texto, excelente para roleplay",
           "es-419": "Modelo GLM solo de texto, excelente para el rol",
@@ -3515,6 +3706,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Vision-capable GLM model from the general Z.ai API",
         i18n: {
+          de: "GLM mit Bildverständnis über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用するビジョン対応GLMモデル",
           "pt-BR": "Modelo GLM com visão da API Z.ai geral",
           "es-419": "Modelo GLM con visión de la API general de Z.ai",
@@ -3536,6 +3728,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isFree: true,
         desc: "Fast vision-capable GLM model from the general Z.ai API",
         i18n: {
+          de: "Schnelles GLM mit Bildverständnis über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用する高速なビジョン対応GLMモデル",
           "pt-BR": "Modelo rápido GLM com visão da API Z.ai geral",
           "es-419": "Modelo GLM rápido con visión de la API general de Z.ai",
@@ -3557,6 +3750,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Reasoning-capable GLM model from the general Z.ai API",
         i18n: {
+          de: "GLM für logisches Denken über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用する推論対応GLMモデル",
           "pt-BR": "Modelo GLM com raciocínio da API Z.ai geral",
           "es-419": "Modelo GLM con razonamiento de la API general de Z.ai",
@@ -3578,6 +3772,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isFree: true,
         desc: "Fast GLM model from the general Z.ai API",
         i18n: {
+          de: "Schnelles GLM über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用する高速GLMモデル",
           "pt-BR": "Modelo GLM rápido da API Z.ai geral",
           "es-419": "Modelo GLM rápido de la API general de Z.ai",
@@ -3599,6 +3794,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Most capable GLM model from the general Z.ai API",
         i18n: {
+          de: "Stärkstes GLM über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用する最も高性能なGLMモデル",
           "pt-BR": "Modelo GLM mais capaz da API Z.ai geral",
           "es-419": "El modelo GLM más capaz de la API general de Z.ai",
@@ -3620,6 +3816,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "GLM 5.1 model from the general Z.ai API",
         i18n: {
+          de: "GLM 5.1 über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用するGLM 5.1モデル",
           "pt-BR": "Modelo GLM 5.1 da API Z.ai geral",
           "es-419": "Modelo GLM 5.1 de la API general de Z.ai",
@@ -3640,6 +3837,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast variant of GLM-5 from the general Z.ai API",
         i18n: {
+          de: "Schnelle Variante von GLM-5 über die allgemeine API von Z.ai",
           ja: "通常のZ.ai APIで利用するGLM-5の高速版",
           "pt-BR": "Variante rápida do GLM-5 da API Z.ai geral",
           "es-419": "Variante rápida de GLM-5 de la API general de Z.ai",
@@ -3662,6 +3860,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Vision-capable GLM-5 Turbo tuned for long contexts and reliable tool chains",
         i18n: {
+          de: "GLM-5 Turbo mit Bildverständnis, optimiert für lange Kontexte und zuverlässige Tool-Ketten",
           ja: "長文コンテキスト対応と安定したツール連携に調整されたビジョン対応GLM-5 Turboモデル",
           "pt-BR": "GLM-5 Turbo com visão ajustado para contextos longos",
           "es-419": "GLM-5 Turbo con visión, ajustado para contextos largos y cadenas de herramientas confiables",
@@ -3685,6 +3884,9 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.15,
         outputPricePerMillion: 0.5,
         desc: "Cost-efficient multimodal GLM 5.3 model for reasoning, coding, image/video understanding, and tool use",
+        i18n: {
+          de: "Günstiges GLM 5.3 für logisches Denken, Programmieren, Bild- und Videoanalyse sowie Tool-Nutzung",
+        },
       },
       {
         provider: "zai",
@@ -3700,6 +3902,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.37,
         outputPricePerMillion: 1.25,
         desc: "GLM 5.3 FlashX model for multimodal reasoning, coding, and tool use",
+        i18n: { de: "Schnelles, günstiges Claude-Modell für alltägliche Aufgaben" },
       },
 
       {
@@ -3714,6 +3917,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship GLM 5.3 model for complex coding, reasoning, and long-horizon agent tasks",
+        i18n: { de: "GLM für reinen Text, besonders gut für Rollenspiel geeignet" },
       },
       {
         provider: "zai",
@@ -3730,6 +3934,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 1.4,
         outputPricePerMillion: 4.4,
         desc: "Flagship reasoning model for long coding tasks with image and video input",
+        i18n: { de: "Spitzenmodell für komplexe Programmieraufgaben mit Bild- und Videoeingabe" },
       },
     ],
   },
@@ -3752,6 +3957,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Fast and cost-efficient Claude model for general tasks",
         i18n: {
+          de: "Schnelles und kostengünstiges Claude-Modell für allgemeine Aufgaben",
           ja: "汎用タスク向けの高速でコスト効率の良いClaudeモデル",
           "pt-BR": "Modelo Claude rápido e econômico para tarefas gerais",
           "es-419": "Modelo Claude rápido y económico para tareas generales",
@@ -3773,6 +3979,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Balanced Claude model — best mix of quality, speed, and cost",
         i18n: {
+          de: "Ausgewogenes Claude-Modell mit dem besten Verhältnis von Qualität, Tempo und Kosten",
           ja: "品質・速度・コストの最適なバランスを持つClaudeモデル",
           "pt-BR": "Modelo Claude balanceado — melhor mistura de qualidade, velocidade e custo",
           "es-419": "Modelo Claude equilibrado: la mejor combinación de calidad, velocidad y costo",
@@ -3795,6 +4002,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Most capable Claude model with extended thinking for complex reasoning",
         i18n: {
+          de: "Stärkstes Claude-Modell mit erweitertem Denkmodus für komplexe Schlussfolgerungen",
           ja: "複雑な推論向けの拡張思考機能を持つ最高性能のClaudeモデル",
           "pt-BR": "Modelo Claude mais capaz com raciocínio estendido",
           "es-419": "El modelo Claude más capaz, con pensamiento extendido para razonamiento complejo",
@@ -3817,6 +4025,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Most capable Claude model with extended thinking for complex reasoning",
         i18n: {
+          de: "Stärkstes Claude-Modell mit erweitertem Denkmodus für komplexe Schlussfolgerungen",
           ja: "複雑な推論向けの拡張思考機能を持つ最高性能のClaudeモデル",
           "pt-BR": "Modelo Claude mais capaz com raciocínio estendido",
           "es-419": "El modelo Claude más capaz, con pensamiento extendido para razonamiento complejo",
@@ -3839,6 +4048,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Next-generation intelligence for long-running agents",
         i18n: {
+          de: "Modell der nächsten Generation für Agenten, die über längere Zeit selbstständig arbeiten",
           ja: "長時間実行エージェント向けの次世代インテリジェンス",
           "pt-BR": "Inteligência de última geração para agentes de longa execução",
           "es-419": "Inteligencia de nueva generación para agentes de ejecución prolongada",
@@ -3861,6 +4071,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Next-generation flagship Claude model for complex reasoning and long-running agents",
         i18n: {
+          de: "Neues Claude-Spitzenmodell für komplexe Schlussfolgerungen und lange Agentenaufgaben",
           ja: "複雑な推論と長時間実行エージェント向けの次世代フラッグシップClaudeモデル",
           "pt-BR": "Claude de última geração para raciocínio complexo",
           "es-419": "Claude insignia de nueva generación para razonamiento complejo y agentes de larga duración",
@@ -3883,6 +4094,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         supportsStructoutput: true,
         desc: "Next-generation balanced Claude model for coding, reasoning, and agentic tasks",
         i18n: {
+          de: "Neues, ausgewogenes Claude-Modell für Programmieren, logisches Denken und Agentenaufgaben",
           ja: "コーディング・推論・エージェントタスク向けの次世代バランス型Claudeモデル",
           "pt-BR": "Claude balanceado de última geração para código e raciocínio",
           "es-419": "Claude equilibrado de nueva generación para programación, razonamiento y tareas agénticas",
@@ -3906,6 +4118,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Claude model for long-running agentic coding, complex systems work, and knowledge tasks",
+        i18n: { de: "Selbst gehosteter, OpenAI-kompatibler Endpunkt (Ollama, KoboldCPP, vLLM, LocalAI)" },
       },
       {
         provider: "anthropic",
@@ -3921,6 +4134,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 10,
         outputPricePerMillion: 50,
         desc: "Claude model for demanding reasoning and long-horizon agentic work",
+        i18n: { de: "Claude für anspruchsvolle Schlussfolgerungen und umfangreiche Aufgaben mit KI-Agenten" },
       },
 
       {
@@ -3937,6 +4151,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 10,
         desc: "Fast Claude model balancing speed and intelligence for everyday coding, reasoning, and agentic work",
+        i18n: { de: "Schnelles Claude-Modell für alltägliches Programmieren, Schlussfolgerungen und KI-Agenten" },
       },
       {
         provider: "anthropic",
@@ -3953,6 +4168,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 0.1,
         outputPricePerMillion: 0.5,
         desc: "Fastest and most cost-efficient Claude model for high-volume everyday tasks",
+        i18n: { de: "Schnellstes und günstigstes Claude-Modell für viele alltägliche Anfragen" },
       },
       {
         provider: "anthropic",
@@ -3967,6 +4183,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 8,
         outputPricePerMillion: 40,
         desc: "Claude model for demanding reasoning, long-horizon agentic work, and large-context tasks",
+        i18n: { de: "Claude für anspruchsvolle Schlussfolgerungen, umfangreiche Agentenaufgaben und große Kontexte" },
       },
       {
         provider: "anthropic",
@@ -3981,6 +4198,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 2,
         outputPricePerMillion: 10,
         desc: "Balanced Claude model for everyday coding, document analysis, and tool use",
+        i18n: { de: "Ausgewogenes Claude-Modell für alltägliche Programmieraufgaben, Dokumentenanalyse und Tools" },
       },
       {
         provider: "anthropic",
@@ -3995,6 +4213,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         inputPricePerMillion: 4,
         outputPricePerMillion: 20,
         desc: "Claude model for long-running coding tasks, complex visualizations, and dense charts",
+        i18n: { de: "Claude für längere Programmieraufgaben, komplexe Visualisierungen und dichte Diagramme" },
       },
     ],
   },
@@ -4011,6 +4230,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isUncensored: true,
         desc: "Self-hosted OpenAI-compatible endpoint (Ollama, KoboldCPP, vLLM, LocalAI)",
         i18n: {
+          de: "Selbst gehosteter OpenAI-kompatibler Endpunkt (Ollama, KoboldCPP, vLLM, LocalAI)",
           ja: "セルフホスト型OpenAI互換エンドポイント（Ollama、KoboldCPP、vLLM、LocalAI）",
           "pt-BR": "Endpoint self-hosted compatível com OpenAI (Ollama, vLLM, etc.)",
           "es-419": "Endpoint autoalojado compatible con OpenAI (Ollama, KoboldCPP, vLLM, LocalAI)",
@@ -4044,6 +4264,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-nano-banana-2.1",
         desc: "Use for most images and photo edits; strong at text, infographics, and consistent characters.",
         i18n: {
+          de: "Für Bilder und Fotobearbeitung, besonders gut bei Text, Infografiken und konsistenten Charakteren.",
           ja: "ほとんどの画像生成や写真編集向け。文字、インフォグラフィック、キャラクターの一貫性に強いです。",
           "pt-BR": "Ideal para quase toda imagem e edição; forte em texto, infográficos e personagens consistentes.",
           "es-419": "Ideal para casi toda imagen y edición; fuerte en texto, infografías y personajes coherentes.",
@@ -4058,6 +4279,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDefault: true,
         desc: "Older Gemini model for quick, simple images and edits; prefer newer Gemini models when available.",
         i18n: {
+          de: "Älteres Gemini für schnelle, einfache Bilder und Bearbeitungen. Wähle nach Möglichkeit ein neueres Gemini.",
           ja: "簡単な画像や編集を素早く行える旧世代のGeminiモデル。新しいGeminiモデルがあればそちらを推奨します。",
           "pt-BR": "Modelo Gemini antigo para imagens e edições simples e rápidas; prefira modelos Gemini mais novos.",
           "es-419": "Gemini anterior para imágenes y ediciones simples y rápidas; prefiere los Gemini más nuevos.",
@@ -4071,6 +4293,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3.1-flash-image",
         desc: "Use for fast general images and edits; prefer Nano Banana 2.1 when both are available.",
         i18n: {
+          de: "Für schnelle Bilder und Bearbeitungen. Wähle nach Möglichkeit Nano Banana 2.1.",
           ja: "高速な汎用の画像生成や編集向け。両方使える場合はNano Banana 2.1を推奨します。",
           "pt-BR": "Ideal para imagens e edições rápidas; prefira o Nano Banana 2.1 se houver os dois.",
           "es-419": "Ideal para imágenes y ediciones generales rápidas; prefiere Nano Banana 2.1 si están ambos.",
@@ -4085,6 +4308,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Latest fast image generation preview model with Gemini 3.1 Flash (deprecated, use gemini-3.1-flash-image)",
         i18n: {
+          de: "Schnelle Bilderzeugung mit Gemini 3.1 Flash (Vorschau veraltet, nutze gemini-3.1-flash-image)",
           ja: "Gemini 3.1 Flashによる最新の高速画像生成プレビューモデル（非推奨、gemini-3.1-flash-imageを使用）",
           "zh-TW": "採用 Gemini 3.1 Flash 的最新快速圖像生成預覽模型（已淘汰，請改用 gemini-3.1-flash-image）",
           vi: "Model tạo ảnh xem trước với Gemini 3.1 Flash (đã lỗi thời, hãy dùng gemini-3.1-flash-image)",
@@ -4096,6 +4320,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3-pro-image",
         desc: "Use for complex, detailed scenes and infographics; slower and pricier than Flash models.",
         i18n: {
+          de: "Für detailreiche Szenen und Infografiken. Langsamer und teurer als Flash-Modelle.",
           ja: "複雑で精細なシーンやインフォグラフィック向け。Flashモデルより低速で高価です。",
           "pt-BR": "Ideal para cenas complexas e detalhadas e infográficos; mais lento e caro que os modelos Flash.",
           "es-419": "Ideal para escenas complejas y detalladas e infografías; más lento y costoso que los Flash.",
@@ -4110,6 +4335,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Advanced image generation model with higher resolution support (1K/2K/4K) and enhanced quality (deprecated, use gemini-3-pro-image)",
         i18n: {
+          de: "Bilderzeugung in höherer Qualität mit 1K, 2K oder 4K (veraltet, nutze gemini-3-pro-image)",
           ja: "高解像度対応（1K/2K/4K）と強化された品質を備えた高度な画像生成モデル（非推奨、gemini-3-pro-imageを使用）",
           "zh-TW": "支援更高解析度（1K/2K/4K）與強化品質的進階圖像生成模型（已淘汰，請改用 gemini-3-pro-image）",
           vi: "Model tạo ảnh nâng cao hỗ trợ 1K/2K/4K (đã lỗi thời, hãy dùng gemini-3-pro-image)",
@@ -4121,6 +4347,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3.1-flash-lite-image",
         desc: "Use for cheap, high-volume images where speed matters more than detail.",
         i18n: {
+          de: "Für viele günstige Bilder, wenn es vor allem auf Tempo ankommt.",
           ja: "速度を重視し、低コストで大量に画像を生成する用途向けです。",
           "pt-BR": "Ideal para imagens baratas em grande volume, quando a velocidade importa mais que o detalhe.",
           "es-419": "Ideal para imágenes económicas en gran volumen, donde importa más la velocidad que el detalle.",
@@ -4140,6 +4367,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDefault: true,
         desc: "Use for most images and photo edits; strong at text, infographics, and consistent characters.",
         i18n: {
+          de: "Für Bilder und Fotobearbeitung, besonders gut bei Text, Infografiken und konsistenten Charakteren.",
           ja: "ほとんどの画像生成や写真編集向け。文字、インフォグラフィック、キャラクターの一貫性に強いです。",
           "pt-BR": "Ideal para quase toda imagem e edição; forte em texto, infográficos e personagens consistentes.",
           "es-419": "Ideal para casi toda imagen y edición; fuerte en texto, infografías y personajes coherentes.",
@@ -4153,6 +4381,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "google/gemini-2.5-flash-image",
         desc: "Older Gemini model for quick, simple images and edits; prefer newer Gemini models when available.",
         i18n: {
+          de: "Älteres Gemini für schnelle, einfache Bilder und Bearbeitungen. Wähle nach Möglichkeit ein neueres Gemini.",
           ja: "簡単な画像や編集を素早く行える旧世代のGeminiモデル。新しいGeminiモデルがあればそちらを推奨します。",
           "pt-BR": "Modelo Gemini antigo para imagens e edições simples e rápidas; prefira modelos Gemini mais novos.",
           "es-419": "Gemini anterior para imágenes y ediciones simples y rápidas; prefiere los Gemini más nuevos.",
@@ -4166,6 +4395,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "google/gemini-3.1-flash-image-preview",
         desc: "Use for fast general images and edits; prefer Nano Banana 2.1 when both are available.",
         i18n: {
+          de: "Für schnelle Bilder und Bearbeitungen. Wähle nach Möglichkeit Nano Banana 2.1.",
           ja: "高速な汎用の画像生成や編集向け。両方使える場合はNano Banana 2.1を推奨します。",
           "pt-BR": "Ideal para imagens e edições rápidas; prefira o Nano Banana 2.1 se houver os dois.",
           "es-419": "Ideal para imágenes y ediciones generales rápidas; prefiere Nano Banana 2.1 si están ambos.",
@@ -4180,6 +4410,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Not a valid OpenRouter model ID (deprecated, use google/gemini-3.1-flash-image-preview)",
         i18n: {
+          de: "Ungültige OpenRouter-Modell-ID (veraltet, nutze google/gemini-3.1-flash-image-preview)",
           ja: "有効なOpenRouterモデルIDではありません（非推奨、google/gemini-3.1-flash-image-previewを使用）",
           "pt-BR": "ID OpenRouter inválido (obsoleto)",
           "es-419": "No es un ID de modelo válido en OpenRouter (obsoleto, usa google/gemini-3.1-flash-image-preview)",
@@ -4193,6 +4424,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "google/gemini-3-pro-image-preview",
         desc: "Use for complex, detailed scenes and infographics; slower and pricier than Flash models.",
         i18n: {
+          de: "Für detailreiche Szenen und Infografiken. Langsamer und teurer als Flash-Modelle.",
           ja: "複雑で精細なシーンやインフォグラフィック向け。Flashモデルより低速で高価です。",
           "pt-BR": "Ideal para cenas complexas e detalhadas e infográficos; mais lento e caro que os modelos Flash.",
           "es-419": "Ideal para escenas complejas y detalladas e infografías; más lento y costoso que los Flash.",
@@ -4207,6 +4439,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Not a valid OpenRouter model ID (deprecated, use google/gemini-3-pro-image-preview)",
         i18n: {
+          de: "Ungültige OpenRouter-Modell-ID (veraltet, nutze google/gemini-3-pro-image-preview)",
           ja: "有効なOpenRouterモデルIDではありません（非推奨、google/gemini-3-pro-image-previewを使用）",
           "pt-BR": "ID OpenRouter inválido (obsoleto)",
           "es-419": "No es un ID de modelo válido en OpenRouter (obsoleto, usa google/gemini-3-pro-image-preview)",
@@ -4220,6 +4453,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "google/gemini-3.1-flash-lite-image",
         desc: "Use for cheap, high-volume images where speed matters more than detail.",
         i18n: {
+          de: "Für viele günstige Bilder, wenn es vor allem auf Tempo ankommt.",
           ja: "速度を重視し、低コストで大量に画像を生成する用途向けです。",
           "pt-BR": "Ideal para imagens baratas em grande volume, quando a velocidade importa mais que o detalhe.",
           "es-419": "Ideal para imágenes económicas en gran volumen, donde importa más la velocidad que el detalle.",
@@ -4233,6 +4467,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "openai/gpt-5.4-image-2",
         desc: "Use for complex prompts with many specific details, layouts, or text; slower and pricier.",
         i18n: {
+          de: "Für komplexe Prompts mit vielen Details, Layoutvorgaben oder Text. Langsamer und teurer.",
           ja: "細かい指定、レイアウト、文字が多い複雑なプロンプト向け。低速で高価です。",
           "pt-BR": "Ideal para prompts complexos com muitos detalhes, layouts ou texto; mais lento e caro.",
           "es-419": "Ideal para prompts complejos con muchos detalles, diseños o texto; más lento y costoso.",
@@ -4246,6 +4481,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "openai/gpt-5-image",
         desc: "Use for detailed prompts that need careful instruction following; slower and pricier.",
         i18n: {
+          de: "Für detaillierte Prompts mit genauen Vorgaben. Langsamer und teurer.",
           ja: "指示に忠実に従う必要がある詳細なプロンプト向け。低速で高価です。",
           "pt-BR": "Ideal para prompts detalhados que exigem seguir instruções com cuidado; mais lento e caro.",
           "es-419": "Ideal para prompts detallados que exigen seguir bien las instrucciones; más lento y costoso.",
@@ -4258,6 +4494,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         provider: "openrouter",
         codename: "google/gemini-nano-banana-3",
         desc: "Use for precise photo edits and consistent characters across revisions.",
+        i18n: { de: "Für präzise Fotobearbeitungen und wiedererkennbare Charaktere über mehrere Versionen hinweg." },
       },
     ],
   },
@@ -4269,6 +4506,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-nano-banana-2.1",
         desc: "Use for most images and photo edits; strong at text and consistent characters (global location).",
         i18n: {
+          de: "Für Bilder und Fotobearbeitung, besonders gut bei Text und konsistenten Charakteren (globaler Standort).",
           ja: "ほとんどの画像生成や写真編集向け。文字とキャラクターの一貫性に強いです（globalロケーション）。",
           "pt-BR": "Ideal para quase toda imagem e edição; forte em texto e personagens consistentes (região global).",
           "es-419": "Ideal para casi toda imagen y edición; fuerte en texto y personajes coherentes (región global).",
@@ -4283,6 +4521,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDefault: true,
         desc: "Older Gemini model for quick, simple images and edits; prefer newer Gemini models when available.",
         i18n: {
+          de: "Älteres Gemini für schnelle, einfache Bilder und Bearbeitungen. Wähle nach Möglichkeit ein neueres Gemini.",
           ja: "簡単な画像や編集を素早く行える旧世代のGeminiモデル。新しいGeminiモデルがあればそちらを推奨します。",
           "pt-BR": "Modelo Gemini antigo para imagens e edições simples e rápidas; prefira modelos Gemini mais novos.",
           "es-419": "Gemini anterior para imágenes y ediciones simples y rápidas; prefiere los Gemini más nuevos.",
@@ -4296,6 +4535,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3.1-flash-image",
         desc: "Use for fast general images and edits; prefer Nano Banana 2.1 when both are available.",
         i18n: {
+          de: "Für schnelle Bilder und Bearbeitungen. Wähle nach Möglichkeit Nano Banana 2.1.",
           ja: "高速な汎用の画像生成や編集向け。両方使える場合はNano Banana 2.1を推奨します。",
           "pt-BR": "Ideal para imagens e edições rápidas; prefira o Nano Banana 2.1 se houver os dois.",
           "es-419": "Ideal para imágenes y ediciones generales rápidas; prefiere Nano Banana 2.1 si están ambos.",
@@ -4310,6 +4550,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Latest fast image generation via Vertex AI with Gemini 3.1 Flash Image Preview (deprecated, use gemini-3.1-flash-image)",
         i18n: {
+          de: "Gemini 3.1 Flash Image Preview über Vertex AI (veraltet, nutze gemini-3.1-flash-image)",
           ja: "Gemini 3.1 Flash Image PreviewによるVertex AI経由の最新高速画像生成（非推奨、gemini-3.1-flash-imageを使用）",
           "zh-TW":
             "經由 Vertex AI、採用 Gemini 3.1 Flash Image Preview 的最新快速圖像生成（已淘汰，請改用 gemini-3.1-flash-image）",
@@ -4323,6 +4564,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3-pro-image",
         desc: "Use for complex, detailed scenes and infographics; slower and pricier than Flash models.",
         i18n: {
+          de: "Für detailreiche Szenen und Infografiken. Langsamer und teurer als Flash-Modelle.",
           ja: "複雑で精細なシーンやインフォグラフィック向け。Flashモデルより低速で高価です。",
           "pt-BR": "Ideal para cenas complexas e detalhadas e infográficos; mais lento e caro que os modelos Flash.",
           "es-419": "Ideal para escenas complejas y detalladas e infografías; más lento y costoso que los Flash.",
@@ -4337,6 +4579,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Advanced image generation via Vertex AI with enhanced quality and resolution options (deprecated, use gemini-3-pro-image)",
         i18n: {
+          de: "Hochwertige Bilder in mehreren Auflösungen über Vertex AI (veraltet, nutze gemini-3-pro-image)",
           ja: "Vertex AI経由の強化された品質と解像度オプションを備えた高度な画像生成（非推奨、gemini-3-pro-imageを使用）",
           "zh-TW": "經由 Vertex AI、具備強化品質與解析度選項的進階圖像生成（已淘汰，請改用 gemini-3-pro-image）",
           vi: "Tạo ảnh nâng cao qua Vertex AI (đã lỗi thời, hãy dùng gemini-3-pro-image)",
@@ -4348,6 +4591,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3.1-flash-lite-image",
         desc: "Use for cheap, high-volume images where speed matters more than detail.",
         i18n: {
+          de: "Für viele günstige Bilder, wenn es vor allem auf Tempo ankommt.",
           ja: "速度を重視し、低コストで大量に画像を生成する用途向けです。",
           "pt-BR": "Ideal para imagens baratas em grande volume, quando a velocidade importa mais que o detalhe.",
           "es-419": "Ideal para imágenes económicas en gran volumen, donde importa más la velocidad que el detalle.",
@@ -4367,6 +4611,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDefault: true,
         desc: "Older Gemini model for quick, simple images and edits; prefer newer Gemini models when available.",
         i18n: {
+          de: "Älteres Gemini für schnelle, einfache Bilder und Bearbeitungen. Wähle nach Möglichkeit ein neueres Gemini.",
           ja: "簡単な画像や編集を素早く行える旧世代のGeminiモデル。新しいGeminiモデルがあればそちらを推奨します。",
           "pt-BR": "Modelo Gemini antigo para imagens e edições simples e rápidas; prefira modelos Gemini mais novos.",
           "es-419": "Gemini anterior para imágenes y ediciones simples y rápidas; prefiere los Gemini más nuevos.",
@@ -4380,6 +4625,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3.1-flash-image",
         desc: "Use for fast general images and edits; prefer Nano Banana 2.1 when both are available.",
         i18n: {
+          de: "Für schnelle Bilder und Bearbeitungen. Wähle nach Möglichkeit Nano Banana 2.1.",
           ja: "高速な汎用の画像生成や編集向け。両方使える場合はNano Banana 2.1を推奨します。",
           "pt-BR": "Ideal para imagens e edições rápidas; prefira o Nano Banana 2.1 se houver os dois.",
           "es-419": "Ideal para imágenes y ediciones generales rápidas; prefiere Nano Banana 2.1 si están ambos.",
@@ -4394,6 +4640,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Latest fast image generation via Vertex AI Express with Gemini 3.1 Flash Image Preview (deprecated, use gemini-3.1-flash-image)",
         i18n: {
+          de: "Gemini 3.1 Flash Image Preview über Vertex AI Express (veraltet, nutze gemini-3.1-flash-image)",
           ja: "Gemini 3.1 Flash Image PreviewによるVertex AI Express経由の最新高速画像生成（非推奨、gemini-3.1-flash-imageを使用）",
           "zh-TW":
             "經由 Vertex AI Express、採用 Gemini 3.1 Flash Image Preview 的最新快速圖像生成（已淘汰，請改用 gemini-3.1-flash-image）",
@@ -4407,6 +4654,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "gemini-3-pro-image",
         desc: "Use for complex, detailed scenes and infographics; slower and pricier than Flash models.",
         i18n: {
+          de: "Für detailreiche Szenen und Infografiken. Langsamer und teurer als Flash-Modelle.",
           ja: "複雑で精細なシーンやインフォグラフィック向け。Flashモデルより低速で高価です。",
           "pt-BR": "Ideal para cenas complexas e detalhadas e infográficos; mais lento e caro que os modelos Flash.",
           "es-419": "Ideal para escenas complejas y detalladas e infografías; más lento y costoso que los Flash.",
@@ -4421,6 +4669,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Advanced image generation via Vertex AI Express with enhanced quality and resolution options (deprecated, use gemini-3-pro-image)",
         i18n: {
+          de: "Hochwertige Bilder in mehreren Größen über Vertex AI Express (veraltet, nutze gemini-3-pro-image)",
           ja: "Vertex AI Express経由の強化された品質と解像度オプションを備えた高度な画像生成（非推奨、gemini-3-pro-imageを使用）",
           "zh-TW":
             "經由 Vertex AI Express、具備強化品質與解析度選項的進階圖像生成（已淘汰，請改用 gemini-3-pro-image）",
@@ -4434,6 +4683,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "openai/gpt-5-image-mini",
         desc: "Use for cheaper GPT images that still follow detailed instructions well.",
         i18n: {
+          de: "Für günstigere GPT-Bilder, die auch detaillierten Anweisungen gut folgen.",
           ja: "詳細な指示にもしっかり従う、より安価なGPT画像生成向けです。",
           "pt-BR": "Ideal para imagens GPT mais baratas que ainda seguem bem instruções detalhadas.",
           "es-419": "Ideal para imágenes GPT más económicas que aun así siguen bien las instrucciones detalladas.",
@@ -4447,6 +4697,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         codename: "bytedance-seed/seedream-4.5",
         desc: "Use for portraits, consistent edits, and multi-image compositions at a low flat price.",
         i18n: {
+          de: "Für Porträts, einheitliche Bearbeitungen und Kompositionen aus mehreren Bildern zum günstigen Festpreis.",
           ja: "ポートレート、一貫した編集、複数画像の合成を低い定額料金で行いたい場合に最適です。",
           "pt-BR":
             "Ideal para retratos, edições consistentes e composições com várias imagens por um preço fixo baixo.",
@@ -4468,6 +4719,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDefault: true,
         desc: "Use for posters and images with English or Chinese text; weaker at following complex prompts.",
         i18n: {
+          de: "Für Poster und Bilder mit englischem oder chinesischem Text. Folgt komplexen Prompts weniger genau.",
           ja: "ポスターや英語・中国語の文字入り画像向け。複雑なプロンプトへの追従は苦手です。",
           "pt-BR": "Ideal para pôsteres e imagens com texto em inglês ou chinês; mais fraco em prompts complexos.",
           "es-419": "Ideal para pósters e imágenes con texto en inglés o chino; menos preciso con prompts complejos.",
@@ -4487,6 +4739,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Retired by NVIDIA (not selectable)",
         i18n: {
+          de: "Von NVIDIA eingestellt (nicht mehr auswählbar)",
           ja: "NVIDIAにより提供終了（選択不可）",
           "pt-BR": "Aposentado pela NVIDIA (não selecionável)",
           "es-419": "Retirado por NVIDIA (no seleccionable)",
@@ -4502,6 +4755,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isDeprecated: true,
         desc: "Retired by NVIDIA (not selectable)",
         i18n: {
+          de: "Von NVIDIA eingestellt (nicht mehr auswählbar)",
           ja: "NVIDIAにより提供終了（選択不可）",
           "pt-BR": "Aposentado pela NVIDIA (não selecionável)",
           "es-419": "Retirado por NVIDIA (no seleccionable)",
@@ -4521,6 +4775,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isUncensored: true,
         desc: "Use for furry and anthro characters in illustration style.",
         i18n: {
+          de: "Für Furry- und Anthro-Charaktere im Illustrationsstil.",
           ja: "イラスト調のファーリーやアンスロキャラクター向けです。",
           "pt-BR": "Ideal para personagens furry e anthro em estilo de ilustração.",
           "es-419": "Ideal para personajes furry y antro en estilo de ilustración.",
@@ -4535,6 +4790,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isUncensored: true,
         desc: "Older anime-style model, including NSFW content; prefer V5 Full when both are available.",
         i18n: {
+          de: "Älteres Anime-Modell, auch für NSFW-Inhalte. Wähle nach Möglichkeit V5 Full.",
           ja: "NSFWコンテンツにも対応する旧世代のアニメ調モデル。両方使える場合はV5 Fullを推奨します。",
           "pt-BR":
             "Modelo antigo em estilo anime, com conteúdo NSFW; prefira o V5 Full se ambos estiverem disponíveis.",
@@ -4550,6 +4806,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isUncensored: true,
         desc: "Older SFW anime-style model; prefer V5 Curated when both are available.",
         i18n: {
+          de: "Älteres SFW-Modell für Anime. Wähle nach Möglichkeit V5 Curated.",
           ja: "旧世代のSFWアニメ調モデル。両方使える場合はV5 Curatedを推奨します。",
           "pt-BR": "Modelo antigo SFW em estilo anime; prefira o V5 Curated se ambos estiverem disponíveis.",
           "es-419": "Modelo anterior de estilo anime SFW; prefiere V5 Curated si ambos están disponibles.",
@@ -4565,6 +4822,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isUncensored: true,
         desc: "Use for anime and illustration art; broadest concepts, including NSFW content.",
         i18n: {
+          de: "Für Anime und Illustrationen mit großer Motivvielfalt, auch für NSFW-Inhalte.",
           ja: "アニメやイラスト向け。NSFWコンテンツを含む最も幅広い表現に対応します。",
           "pt-BR": "Ideal para anime e ilustração; conceitos mais amplos, incluindo conteúdo NSFW.",
           "es-419": "Ideal para arte anime e ilustración; conceptos más amplios, incluido contenido NSFW.",
@@ -4579,6 +4837,7 @@ export const imageSections: ModelSection<ImageInput>[] = [
         isUncensored: true,
         desc: "Use for SFW anime and illustration art; cleaner results that avoid unintended NSFW content.",
         i18n: {
+          de: "Für SFW-Anime und Illustrationen. Vermeidet unerwünschte NSFW-Inhalte.",
           ja: "SFWのアニメやイラスト向け。意図しないNSFWコンテンツを避けた、より安全な結果になります。",
           "pt-BR": "Ideal para anime e ilustração SFW; resultados mais limpos, sem conteúdo NSFW indesejado.",
           "es-419": "Ideal para anime e ilustración SFW; resultados más limpios que evitan contenido NSFW no deseado.",
@@ -4601,6 +4860,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         isDefault: true,
         desc: "Google Gemini Omni Flash: videos with native audio from text or a starting image, in 16:9 or 9:16",
         i18n: {
+          de: "Google Gemini Omni Flash erstellt aus Text oder Startbild Videos mit Ton in 16:9 oder 9:16",
           ja: "Google Gemini Omni Flash：テキストまたは開始画像から、ネイティブ音声付きの16:9または9:16の動画を生成",
           "pt-BR": "Google Gemini Omni Flash: vídeos com áudio nativo a partir de texto ou imagem inicial",
           "es-419":
@@ -4616,6 +4876,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         isDeprecated: true,
         desc: "Google Veo 3.1 — 8-second 720p/1080p/4K videos with native audio generation",
         i18n: {
+          de: "Google Veo 3.1 erstellt 8 Sekunden lange Videos mit Ton in 720p, 1080p oder 4K",
           ja: "Google Veo 3.1 — ネイティブオーディオ生成付き8秒の720p/1080p/4K動画",
           "pt-BR": "Google Veo 3.1 — vídeos de 8 segundos com áudio nativo",
           "es-419": "Google Veo 3.1: videos de 8 segundos en 720p/1080p/4K con audio nativo",
@@ -4630,6 +4891,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         isDeprecated: true,
         desc: "Google Veo 3.1 Fast — faster video generation with reduced quality",
         i18n: {
+          de: "Google Veo 3.1 Fast erstellt Videos schneller und in geringerer Qualität",
           ja: "Google Veo 3.1 Fast — 品質を抑えた高速動画生成",
           "pt-BR": "Google Veo 3.1 Fast — geração de vídeo mais rápida",
           "es-419": "Google Veo 3.1 Fast: generación de video más rápida con calidad reducida",
@@ -4644,6 +4906,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         isDeprecated: true,
         desc: "Google Veo 3.1 Lite — lightweight video generation (no 4K support)",
         i18n: {
+          de: "Google Veo 3.1 Lite für ressourcenschonende Videoerstellung ohne 4K",
           ja: "Google Veo 3.1 Lite — 軽量な動画生成（4K非対応）",
           "pt-BR": "Google Veo 3.1 Lite — geração de vídeo leve (sem 4K)",
           "es-419": "Google Veo 3.1 Lite: generación de video ligera (sin soporte 4K)",
@@ -4662,12 +4925,16 @@ export const videoSections: ModelSection<VideoInput>[] = [
         codename: "x-ai/grok-imagine-video-1.5-lite",
         isDefault: true,
         desc: "Grok Imagine Video 1.5 Lite generates clips with audio at 480p, 720p, or 1080p from text or a starting image.",
+        i18n: {
+          de: "Grok Imagine Video 1.5 Lite macht aus Text oder Startbild Clips mit Ton in 480p, 720p oder 1080p.",
+        },
       },
       {
         provider: "openrouter",
         codename: "minimax/hailuo-3-max",
         desc: "MiniMax H3 Max: 5-15 second videos at 480p or 768p with first and last frame control",
         i18n: {
+          de: "MiniMax H3 Max für Videos von 5 bis 15 Sekunden in 480p oder 768p mit wählbarem Start- und Endbild",
           ja: "MiniMax H3 Max：480pまたは768pの5-15秒動画、開始・終了フレームを指定可能",
           "pt-BR": "MiniMax H3 Max: vídeos de 5 a 15 segundos em 480p ou 768p com controle dos quadros inicial e final",
           "es-419":
@@ -4682,6 +4949,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         codename: "bytedance/seedance-1-5-pro",
         desc: "ByteDance Seedance 1.5 Pro — high-quality video generation with 4-12s duration",
         i18n: {
+          de: "ByteDance Seedance 1.5 Pro erstellt hochwertige Videos von 4 bis 12 Sekunden",
           ja: "ByteDance Seedance 1.5 Pro — 4〜12秒の高品質動画生成",
           "pt-BR": "ByteDance Seedance 1.5 Pro — vídeos de 4-12s de alta qualidade",
           "es-419": "ByteDance Seedance 1.5 Pro: video de alta calidad con duración de 4 a 12 segundos",
@@ -4695,6 +4963,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         codename: "google/veo-3.1",
         desc: "Google Veo 3.1 via OpenRouter — 8-second videos with native audio",
         i18n: {
+          de: "Google Veo 3.1 über OpenRouter erstellt 8 Sekunden lange Videos mit Ton",
           ja: "OpenRouter経由のGoogle Veo 3.1 — ネイティブオーディオ付き8秒動画",
           "pt-BR": "Google Veo 3.1 via OpenRouter — vídeos de 8s com áudio nativo",
           "es-419": "Google Veo 3.1 vía OpenRouter: videos de 8 segundos con audio nativo",
@@ -4708,6 +4977,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         codename: "alibaba/wan-2.6",
         desc: "Alibaba Wan 2.6 — versatile video generation with multiple resolutions",
         i18n: {
+          de: "Alibaba Wan 2.6 für vielseitige Videoerstellung in mehreren Auflösungen",
           ja: "Alibaba Wan 2.6 — 複数解像度対応の多機能動画生成",
           "pt-BR": "Alibaba Wan 2.6 — geração versátil de vídeo em várias resoluções",
           "es-419": "Alibaba Wan 2.6: generación de video versátil con varias resoluciones",
@@ -4721,6 +4991,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         codename: "openai/sora-2-pro",
         desc: "OpenAI Sora 2 Pro — high-fidelity video generation up to 20 seconds",
         i18n: {
+          de: "OpenAI Sora 2 Pro erstellt detailgetreue Videos von bis zu 20 Sekunden",
           ja: "OpenAI Sora 2 Pro — 最大20秒の高忠実度動画生成",
           "pt-BR": "OpenAI Sora 2 Pro — geração de vídeo de alta fidelidade (20s)",
           "es-419": "OpenAI Sora 2 Pro: video de alta fidelidad de hasta 20 segundos",
@@ -4733,6 +5004,9 @@ export const videoSections: ModelSection<VideoInput>[] = [
         provider: "openrouter",
         codename: "google/gemini-omni-1.2-flash",
         desc: "Google Gemini Omni 1.2 Flash via OpenRouter: videos up to 15 seconds with optional native audio from text or a starting image",
+        i18n: {
+          de: "Google Gemini Omni 1.2 Flash via OpenRouter für Videos aus Text oder Bild bis 15 s, optional mit Ton",
+        },
       },
     ],
   },
@@ -4745,6 +5019,7 @@ export const videoSections: ModelSection<VideoInput>[] = [
         isDefault: true,
         desc: "CogVideoX-3 — Z.ai video generation with up to 4K resolution and audio support",
         i18n: {
+          de: "CogVideoX-3 von Z.ai erstellt Videos mit Ton in bis zu 4K",
           ja: "CogVideoX-3 — 最大4K解像度とオーディオ対応のZ.ai動画生成",
           "pt-BR": "CogVideoX-3 — vídeos Z.ai com resolução até 4K e áudio",
           "es-419": "CogVideoX-3: generación de video de Z.ai con resolución de hasta 4K y audio",
@@ -4767,6 +5042,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         family: "gemini-embedding-001",
         desc: "Gemini embedding model for document retrieval",
         i18n: {
+          de: "Gemini-Embedding-Modell für die Dokumentensuche",
           ja: "文書検索向けのGemini埋め込みモデル",
           "pt-BR": "Modelo de embedding Gemini para recuperação de documentos",
           "es-419": "Modelo de embeddings Gemini para recuperación de documentos",
@@ -4782,6 +5058,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDefault: true,
         desc: "Default Gemini embedding model for document retrieval",
         i18n: {
+          de: "Standardmodell von Gemini für Embeddings zur Dokumentensuche",
           ja: "文書検索向けのGeminiデフォルト埋め込みモデル",
           "pt-BR": "Modelo de embedding Gemini padrão para documentos",
           "es-419": "Modelo de embeddings Gemini predeterminado para recuperación de documentos",
@@ -4796,6 +5073,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         family: "gemini-embedding-001",
         desc: "Gemini embedding model for document retrieval via Vertex AI",
         i18n: {
+          de: "Gemini-Embedding-Modell für die Dokumentensuche über Vertex AI",
           ja: "Vertex AI経由の文書検索向けGemini埋め込みモデル",
           "pt-BR": "Modelo de embedding Gemini para documentos via Vertex AI",
           "es-419": "Modelo de embeddings Gemini para recuperación de documentos vía Vertex AI",
@@ -4811,6 +5089,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDefault: true,
         desc: "Default Gemini embedding model for document retrieval via Vertex AI",
         i18n: {
+          de: "Standardmodell von Gemini für Embeddings zur Dokumentensuche über Vertex AI",
           ja: "Vertex AI経由の文書検索向けGeminiデフォルト埋め込みモデル",
           "pt-BR": "Modelo de embedding Gemini padrão via Vertex AI",
           "es-419": "Modelo de embeddings Gemini predeterminado vía Vertex AI",
@@ -4830,6 +5109,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         family: "gemini-embedding-001",
         desc: "Gemini embedding model via OpenRouter (same family as Google)",
         i18n: {
+          de: "Gemini-Embedding-Modell über OpenRouter (gleiche Modellreihe wie bei Google)",
           ja: "OpenRouter経由のGemini埋め込みモデル（Googleと同一ファミリー）",
           "pt-BR": "Embedding Gemini via OpenRouter (mesma família do Google)",
           "es-419": "Modelo de embeddings Gemini vía OpenRouter (misma familia que Google)",
@@ -4845,6 +5125,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDefault: true,
         desc: "Default Gemini embedding model via OpenRouter (same family as Google)",
         i18n: {
+          de: "Gemini-Standardmodell für Embeddings über OpenRouter (gleiche Modellreihe wie bei Google)",
           ja: "OpenRouter経由のデフォルトGemini埋め込みモデル（Googleと同一ファミリー）",
           "pt-BR": "Embedding Gemini padrão via OpenRouter (mesma família do Google)",
           "es-419": "Modelo de embeddings Gemini predeterminado vía OpenRouter (misma familia que Google)",
@@ -4859,6 +5140,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         family: "multilingual-e5-large",
         desc: "Multilingual embedding model via OpenRouter",
         i18n: {
+          de: "Mehrsprachiges Embedding-Modell über OpenRouter",
           ja: "OpenRouter経由の多言語埋め込みモデル",
           "pt-BR": "Modelo de embedding multilíngue via OpenRouter",
           "es-419": "Modelo de embeddings multilingüe vía OpenRouter",
@@ -4873,6 +5155,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         family: "pplx-embed-v1-4b",
         desc: "Perplexity embedding model via OpenRouter",
         i18n: {
+          de: "Embedding-Modell von Perplexity über OpenRouter",
           ja: "OpenRouter経由のPerplexity埋め込みモデル",
           "pt-BR": "Modelo de embedding Perplexity via OpenRouter",
           "es-419": "Modelo de embeddings Perplexity vía OpenRouter",
@@ -4888,6 +5171,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDeprecated: true,
         desc: "Deprecated embedding model (not selectable)",
         i18n: {
+          de: "Veraltetes Embedding-Modell (nicht auswählbar)",
           ja: "非推奨の埋め込みモデル（選択不可）",
           "pt-BR": "Modelo de embedding obsoleto (não selecionável)",
           "es-419": "Modelo de embeddings obsoleto (no seleccionable)",
@@ -4903,6 +5187,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDeprecated: true,
         desc: "Deprecated embedding model (not selectable)",
         i18n: {
+          de: "Veraltetes Embedding-Modell (nicht auswählbar)",
           ja: "非推奨の埋め込みモデル（選択不可）",
           "pt-BR": "Modelo de embedding obsoleto (não selecionável)",
           "es-419": "Modelo de embeddings obsoleto (no seleccionable)",
@@ -4918,6 +5203,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDeprecated: true,
         desc: "Deprecated embedding model (not selectable)",
         i18n: {
+          de: "Veraltetes Embedding-Modell (nicht auswählbar)",
           ja: "非推奨の埋め込みモデル（選択不可）",
           "pt-BR": "Modelo de embedding obsoleto (não selecionável)",
           "es-419": "Modelo de embeddings obsoleto (no seleccionable)",
@@ -4933,6 +5219,7 @@ export const embeddingSections: ModelSection<EmbeddingInput>[] = [
         isDefault: true,
         desc: "Default NVIDIA NIM embedding model for retrieval and document indexing",
         i18n: {
+          de: "Standardmodell von NVIDIA NIM für Embeddings zur Dokumentensuche und Indexierung",
           ja: "検索と文書インデックス向けのNVIDIA NIMデフォルト埋め込みモデル",
           "pt-BR": "Modelo de embedding padrão NVIDIA NIM para documentos",
           "es-419": "Modelo de embeddings predeterminado de NVIDIA NIM para recuperación e indexación de documentos",
@@ -4957,6 +5244,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.1,
         outputPricePerMillion: 0,
         desc: "First-generation Google model for yes/no and multiple-choice decisions.",
+        i18n: { de: "Googles erste Modellgeneration für Ja/Nein-Fragen und Multiple Choice." },
       },
       {
         provider: "google",
@@ -4967,6 +5255,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.1,
         outputPricePerMillion: 0,
         desc: "Google's faster Decision model for classification and routing over long inputs.",
+        i18n: { de: "Googles schnelleres Entscheidungsmodell zum Klassifizieren und Weiterleiten langer Eingaben." },
       },
     ],
   },
@@ -4982,6 +5271,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         outputPricePerMillion: 0,
         desc: "Text predicates through the Decisions API.",
         i18n: {
+          de: "Prüft Textbedingungen über die Decisions API.",
           ja: "Decisions APIでテキストの条件を判定します。",
           "pt-BR": "Avalia condições de texto pela API Decisions.",
           "es-419": "Evalúa condiciones de texto mediante la API Decisions.",
@@ -4998,6 +5288,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.05,
         outputPricePerMillion: 0,
         desc: "Low-latency checks over long documents, with Korean-language support.",
+        i18n: {
+          de: "Günstiges 4B-Decision-Modell für Klassifizierung, Routing und Moderation von Texten und Bildern.",
+        },
       },
       {
         provider: "openrouter",
@@ -5008,6 +5301,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.02,
         outputPricePerMillion: 0,
         desc: "Low-cost bulk classification, moderation, and rubric checks.",
+        i18n: { de: "Kostengünstige Klassifikation, Moderation und Prüfung nach Kriterien für große Datenmengen." },
       },
       {
         provider: "openrouter",
@@ -5017,6 +5311,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.1,
         outputPricePerMillion: 0,
         desc: "Classification and verification over inputs up to 1,050,000 tokens.",
+        i18n: { de: "Klassifiziert und prüft Eingaben mit bis zu 1.050.000 Tokens." },
       },
       {
         provider: "openrouter",
@@ -5025,6 +5320,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0,
         outputPricePerMillion: 0,
         desc: "Free text predicate checks for experimentation with the Decisions API.",
+        i18n: { de: "Kostenlose Tests von Textbedingungen mit der Decisions API." },
       },
       {
         provider: "openrouter",
@@ -5034,6 +5330,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.01,
         outputPricePerMillion: 0,
         desc: "Low-cost 4B Decision model for classification, routing, and moderation with text or images.",
+        i18n: {
+          de: "Günstiges 4B-Entscheidungsmodell für Klassifikation, Weiterleitung und Moderation von Texten oder Bildern.",
+        },
       },
       {
         provider: "openrouter",
@@ -5044,6 +5343,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.02,
         outputPricePerMillion: 0,
         desc: "Perplexity 27B Decision model for text/image classification, moderation, and rubric scoring",
+        i18n: {
+          de: "Perplexity 27B Decision klassifiziert, moderiert und bewertet Texte und Bilder nach festen Kriterien",
+        },
       },
       {
         provider: "openrouter",
@@ -5054,6 +5356,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.01,
         outputPricePerMillion: 0,
         desc: "Open-weight Decision model for evaluating text/images, behavior scoring, and agent-output routing",
+        i18n: {
+          de: "Offenes Decision-Modell für Text-, Bild- und Verhaltensbewertung und Routing von Agentenausgaben",
+        },
       },
       {
         provider: "openrouter",
@@ -5063,6 +5368,7 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.042,
         outputPricePerMillion: 0,
         desc: "Higher-accuracy Jev Decision model for structured text/image classification, routing, and tool-call checks",
+        i18n: { de: "Klassifiziert Texte, Bilder und Dokumente in langen Kontexten und gibt Wahrscheinlichkeiten an" },
       },
       {
         provider: "openrouter",
@@ -5073,6 +5379,9 @@ export const decisionSections: ModelSection<DecisionInput>[] = [
         inputPricePerMillion: 0.04,
         outputPricePerMillion: 0,
         desc: "Long-context Decision model for classifying text, images, and documents with probabilistic answers",
+        i18n: {
+          de: "Entscheidungsmodell mit langem Kontext für Texte, Bilder und Dokumente. Gibt Wahrscheinlichkeiten aus.",
+        },
       },
     ],
   },
@@ -5088,14 +5397,14 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "design",
         isDefault: true,
         desc: "Voice Design with Gemini Flash TTS.",
-        i18n: { ja: "Gemini Flash TTS による音声デザイン。" },
+        i18n: { de: "Stimmen gestalten mit Gemini Flash TTS.", ja: "Gemini Flash TTS による音声デザイン。" },
       },
       {
         provider: "google",
         codename: "gemini-3.8-flash-lite-tts",
         voiceMode: "design",
         desc: "Voice Design with Gemini Flash-Lite TTS.",
-        i18n: { ja: "Gemini Flash-Lite TTS による音声デザイン。" },
+        i18n: { de: "Stimmen gestalten mit Gemini Flash-Lite TTS.", ja: "Gemini Flash-Lite TTS による音声デザイン。" },
       },
       {
         provider: "vertex",
@@ -5103,14 +5412,20 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "design",
         isDefault: true,
         desc: "Voice Design with Vertex Gemini Flash TTS.",
-        i18n: { ja: "Vertex Gemini Flash TTS による音声デザイン。" },
+        i18n: {
+          de: "Stimmen gestalten mit Vertex Gemini Flash TTS.",
+          ja: "Vertex Gemini Flash TTS による音声デザイン。",
+        },
       },
       {
         provider: "vertex",
         codename: "gemini-3.8-flash-lite-tts",
         voiceMode: "design",
         desc: "Voice Design with Vertex Gemini Flash-Lite TTS.",
-        i18n: { ja: "Vertex Gemini Flash-Lite TTS による音声デザイン。" },
+        i18n: {
+          de: "Stimmen gestalten mit Vertex Gemini Flash-Lite TTS.",
+          ja: "Vertex Gemini Flash-Lite TTS による音声デザイン。",
+        },
       },
       {
         provider: "openrouter",
@@ -5118,14 +5433,20 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "design",
         isDefault: true,
         desc: "Voice Design with Seed Audio 1.0. Best in English and Chinese. Two-minute limit.",
-        i18n: { ja: "Seed Audio 1.0 による音声デザイン。英語と中国語が最適。出力は2分まで。" },
+        i18n: {
+          de: "Stimmen gestalten mit Seed Audio 1.0. Am besten auf Englisch und Chinesisch. Maximal zwei Minuten.",
+          ja: "Seed Audio 1.0 による音声デザイン。英語と中国語が最適。出力は2分まで。",
+        },
       },
       {
         provider: "openrouter",
         codename: "qwen/qwen-audio-3.1-tts-next",
         voiceMode: "design",
         desc: "Voice Design with Qwen-Audio-3.1-TTS Next. Best in English and Chinese.",
-        i18n: { ja: "Qwen-Audio-3.1-TTS Next による音声デザイン。英語と中国語が最適。" },
+        i18n: {
+          de: "Stimmendesign mit Qwen-Audio-3.1-TTS Next. Am besten auf Englisch und Chinesisch.",
+          ja: "Qwen-Audio-3.1-TTS Next による音声デザイン。英語と中国語が最適。",
+        },
       },
     ],
   },
@@ -5138,14 +5459,17 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "clone",
         isDefault: true,
         desc: "Voice cloning with Fish S3 Pro.",
-        i18n: { ja: "Fish S3 Pro による音声クローン。" },
+        i18n: { de: "Klonen von Stimmen mit Fish S3 Pro.", ja: "Fish S3 Pro による音声クローン。" },
       },
       {
         provider: "openrouter",
         codename: "fish-audio/s3-pro:free",
         voiceMode: "clone",
         desc: "Free Fish S3 Pro voice cloning when available.",
-        i18n: { ja: "利用可能な場合に使える無料版 Fish S3 Pro の音声クローン。" },
+        i18n: {
+          de: "Kostenloses Klonen von Stimmen mit Fish S3 Pro, sofern verfügbar.",
+          ja: "利用可能な場合に使える無料版 Fish S3 Pro の音声クローン。",
+        },
       },
       // Deprecating S2.1 Pro clears its selections in the seed, which runs before migration 171 can move them.
       {
@@ -5153,14 +5477,17 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         codename: "fish-audio/s2.1-pro",
         voiceMode: "clone",
         desc: "Voice cloning with Fish S2.1 Pro.",
-        i18n: { ja: "Fish S2.1 Pro による音声クローン。" },
+        i18n: { de: "Stimmen klonen mit Fish S2.1 Pro.", ja: "Fish S2.1 Pro による音声クローン。" },
       },
       {
         provider: "openrouter",
         codename: "fish-audio/s2.1-pro-free:free",
         voiceMode: "clone",
         desc: "Free Fish S2.1 Pro voice cloning when available.",
-        i18n: { ja: "利用可能な場合に使える無料版 Fish S2.1 Pro の音声クローン。" },
+        i18n: {
+          de: "Stimmen kostenlos mit Fish S2.1 Pro klonen, sofern verfügbar.",
+          ja: "利用可能な場合に使える無料版 Fish S2.1 Pro の音声クローン。",
+        },
       },
       {
         provider: "elevenlabs",
@@ -5168,28 +5495,40 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         voiceMode: "clone",
         isDefault: true,
         desc: "ElevenLabs v4, the flagship expressive voice model with inline [tag] cues in 90+ languages.",
-        i18n: { ja: "ElevenLabs v4。90以上の言語でインラインの [タグ] 指示に対応する、表現力の高い主力モデル。" },
+        i18n: {
+          de: "ElevenLabs v4 für ausdrucksstarke Stimmen in über 90 Sprachen mit [tag]-Hinweisen im Text.",
+          ja: "ElevenLabs v4。90以上の言語でインラインの [タグ] 指示に対応する、表現力の高い主力モデル。",
+        },
       },
       {
         provider: "elevenlabs",
         codename: "eleven_v4_turbo",
         voiceMode: "clone",
         desc: "ElevenLabs v4 Turbo: low latency at half the credit cost per character, with inline [tag] cues.",
-        i18n: { ja: "ElevenLabs v4 Turbo。低遅延で文字あたりのクレジット消費は半分。インラインの [タグ] 指示に対応。" },
+        i18n: {
+          de: "ElevenLabs v4 Turbo mit geringer Latenz, halbem Credit-Verbrauch pro Zeichen und [tag]-Hinweisen im Text.",
+          ja: "ElevenLabs v4 Turbo。低遅延で文字あたりのクレジット消費は半分。インラインの [タグ] 指示に対応。",
+        },
       },
       {
         provider: "elevenlabs",
         codename: "eleven_v3",
         voiceMode: "clone",
         desc: "ElevenLabs v3, the previous expressive generation with inline [tag] cues.",
-        i18n: { ja: "ElevenLabs v3。インラインの [タグ] 指示に対応する前世代の表現力の高いモデル。" },
+        i18n: {
+          de: "ElevenLabs v3, die Vorgängerversion für ausdrucksstarke Stimmen mit [tag]-Hinweisen im Text.",
+          ja: "ElevenLabs v3。インラインの [タグ] 指示に対応する前世代の表現力の高いモデル。",
+        },
       },
       {
         provider: "elevenlabs",
         codename: "eleven_multilingual_v2",
         voiceMode: "clone",
         desc: "ElevenLabs Multilingual v2 for voices tuned before v3. [tag] cues are removed before speaking.",
-        i18n: { ja: "v3 以前に調整された声向けの ElevenLabs Multilingual v2。[タグ] 指示は読み上げ前に取り除かれる。" },
+        i18n: {
+          de: "ElevenLabs Multilingual v2 für Stimmen aus der Zeit vor v3. Entfernt [tag]-Hinweise vor dem Sprechen.",
+          ja: "v3 以前に調整された声向けの ElevenLabs Multilingual v2。[タグ] 指示は読み上げ前に取り除かれる。",
+        },
       },
     ],
   },
@@ -5204,34 +5543,49 @@ export const transcriptionSections: ModelSection<TranscriptionInput>[] = [
         codename: "gemini-3.5-transcribe",
         isDefault: true,
         desc: "Voice message transcription with Gemini 3.5 Transcribe.",
-        i18n: { ja: "Gemini 3.5 Transcribe によるボイスメッセージの文字起こし。" },
+        i18n: {
+          de: "Sprachnachrichten mit Gemini 3.5 Transcribe in Text umwandeln.",
+          ja: "Gemini 3.5 Transcribe によるボイスメッセージの文字起こし。",
+        },
       },
       {
         provider: "vertex",
         codename: "gemini-3.5-transcribe",
         isDefault: true,
         desc: "Voice message transcription with Vertex Gemini 3.5 Transcribe.",
-        i18n: { ja: "Vertex Gemini 3.5 Transcribe によるボイスメッセージの文字起こし。" },
+        i18n: {
+          de: "Sprachnachrichten mit Vertex Gemini 3.5 Transcribe in Text umwandeln.",
+          ja: "Vertex Gemini 3.5 Transcribe によるボイスメッセージの文字起こし。",
+        },
       },
       {
         provider: "openrouter",
         codename: "openai/whisper-large-v3-turbo",
         isDefault: true,
         desc: "Voice message transcription with Whisper Large v3 Turbo, billed per second of audio.",
-        i18n: { ja: "Whisper Large v3 Turbo によるボイスメッセージの文字起こし。音声1秒ごとに課金。" },
+        i18n: {
+          de: "Sprachnachrichten mit Whisper Large v3 Turbo in Text umwandeln. Abrechnung pro Audiosekunde.",
+          ja: "Whisper Large v3 Turbo によるボイスメッセージの文字起こし。音声1秒ごとに課金。",
+        },
       },
       {
         provider: "elevenlabs",
         codename: "scribe_v3",
         isDefault: true,
         desc: "Voice message transcription with ElevenLabs Scribe v3 across 102 languages.",
-        i18n: { ja: "ElevenLabs Scribe v3 によるボイスメッセージの文字起こし。102言語に対応。" },
+        i18n: {
+          de: "Transkription von Sprachnachrichten mit ElevenLabs Scribe v3 in 102 Sprachen.",
+          ja: "ElevenLabs Scribe v3 によるボイスメッセージの文字起こし。102言語に対応。",
+        },
       },
       {
         provider: "elevenlabs",
         codename: "scribe_v2",
         desc: "Voice message transcription with the previous ElevenLabs Scribe v2.",
-        i18n: { ja: "前世代の ElevenLabs Scribe v2 によるボイスメッセージの文字起こし。" },
+        i18n: {
+          de: "Transkription von Sprachnachrichten mit der Vorgängerversion ElevenLabs Scribe v2.",
+          ja: "前世代の ElevenLabs Scribe v2 によるボイスメッセージの文字起こし。",
+        },
       },
     ],
   },

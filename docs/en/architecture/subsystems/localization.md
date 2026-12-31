@@ -10,6 +10,7 @@ TomoriBot localizes user-facing text through modular category files in `src/loca
 The runtime discovers authored locale directories under `src/locales/`:
 
 - `en-US` (canonical default and fallback)
+- `de` (German)
 - `es-419` (Latin American Spanish, serving `es-ES` as an alias)
 - `ja` (Japanese)
 - `pt-BR` (Brazilian Portuguese)
@@ -47,11 +48,13 @@ Callers must not test translation presence by checking the returned string, beca
 
 ## Slash command metadata
 
-Slash command names, descriptions, and choices are localized during discovery in `src/utils/discord/commandLoader.ts`:
+`src/utils/discord/commandLoader.ts` keeps command names stable and resolves localized descriptions and choice labels from these keys.
 
 - Command descriptions: `commands.{category}.{path}.description`
 - Option descriptions: `commands.{category}.{path}.{option_name}_description`
 - Choice labels: `commands.{category}.{path}.{choice_value}_option` (or `{option_name}_choice_{choice_value}`)
+
+When a command reuses text from another path, map the key in `src/utils/discord/commandLocalizationAliases.ts`. Command discovery and the locale checker share that mapping.
 
 Command builders set English baseline copy with `localizer("en-US", key)`. During command compilation, `commandLoader.ts` applies localized descriptions and choices across all loaded registerable locales. Translations are registered with Discord only when the authored locale defines the key; English runtime fallback is omitted from registration metadata.
 
