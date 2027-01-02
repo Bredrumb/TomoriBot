@@ -41,6 +41,10 @@ Un mensaje más largo, como `wait, I meant tomorrow`, no la detiene. Lo trata co
 Los administradores de servidores usan `/config` > `Persona` > `Activaciones` para agregar o eliminar palabras de activación para una persona. La sección `Restricciones de acceso` muestra qué canales y roles pueden activar a la persona seleccionada.
 Cambia esos límites en `/config` > `Comportamiento` > [Acceso a la activación](/features/setup-administration/server-moderation/#trigger-access).
 
+Cada palabra de activación pertenece a una sola persona en el servidor. Un alter puede usar una palabra de activación predeterminada como `tomori` cuando ninguna otra persona la use.
+
+Si solo cambias las palabras de activación, la persona sigue recibiendo las actualizaciones del personaje. El servidor conserva tu lista aunque quites todas las palabras o cambien las del preset.
+
 ## Habilidades del servidor
 <!-- anchor: server-skills -->
 

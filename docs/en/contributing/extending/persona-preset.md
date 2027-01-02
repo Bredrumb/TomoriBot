@@ -121,7 +121,8 @@ bun run test tests/unit/naturalNudges/idleNudges.test.ts
 ```
 
 Then seed a dev database and check `/setup`, `/persona default`, `/persona export`, and
-`/persona import`. A pointer persona should show the seeded values, pick up a seed edit after cache
-invalidation, and become a copy on its first local edit. Open `/config` > `Persona` > `Nudges` to see
-the seeded idle nudges. See
+`/persona import`. Check that a pointer persona shows the seeded values. Edit only its trigger words, then
+change the preset's prompt and invalidate the cache. The persona should use the new prompt and keep
+your trigger words. Editing an attribute should turn it into an independent copy. Open `/config` >
+`Persona` > `Nudges` to see the seeded idle nudges. See
 [Persona Presets](/architecture/subsystems/persona-presets/) for the pointer model.

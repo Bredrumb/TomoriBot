@@ -559,6 +559,7 @@ CREATE TABLE IF NOT EXISTS persona_configs (
   trigger_words TEXT[] DEFAULT '{}',
   persona_prompt TEXT NULL,
   preserve_preset_identity BOOLEAN NOT NULL DEFAULT false,
+  preserve_preset_triggers BOOLEAN NOT NULL DEFAULT false,
   reward_conditioning_enabled BOOLEAN DEFAULT true,
   punish_conditioning_enabled BOOLEAN DEFAULT true,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -579,6 +580,7 @@ ON CONFLICT (persona_id) DO NOTHING;
 SELECT add_column_if_not_exists('persona_configs', 'reward_conditioning_enabled', 'BOOLEAN', 'true');
 SELECT add_column_if_not_exists('persona_configs', 'punish_conditioning_enabled', 'BOOLEAN', 'true');
 SELECT add_column_if_not_exists('persona_configs', 'preserve_preset_identity', 'BOOLEAN', 'false', 'NOT NULL');
+SELECT add_column_if_not_exists('persona_configs', 'preserve_preset_triggers', 'BOOLEAN', 'false', 'NOT NULL');
 
 -- NULL inherits server_chat_configs, and the check below requires all five to be NULL or all set.
 SELECT add_column_if_not_exists('persona_configs', 'humanizer_streaming_enabled', 'BOOLEAN');

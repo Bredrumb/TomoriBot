@@ -1,3 +1,8 @@
+import {
+  claimAvailableTriggerWords,
+  NoAlterTriggersError,
+  type TriggerClaim,
+} from "@/utils/persona/alterTriggerClaims";
 import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import type { SQL } from "bun";
@@ -48,7 +53,7 @@ import { type MemoryValidationResult, getMemoryLimits } from "@/utils/misc/memor
 import { getUnconfiguredLlm } from "@/utils/provider/unconfiguredLlm";
 import { log } from "@/utils/misc/logger";
 import { isSharedPresetAssetReference } from "@/utils/storage/avatarStorage";
-import { getAllBaseTriggerWords, getBaseTriggerWords } from "@/utils/text/localizer";
+import { getBaseTriggerWords } from "@/utils/text/localizer";
 import { dedupeTriggerWords, normalizeTriggerWord, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
 import type { IRepository } from "./IRepository";
 
@@ -130,12 +135,23 @@ function presetPointerKey(lineageId: number, language: string): string {
   return `${lineageId}:${language}`;
 }
 
-function resolvePresetTriggerWords(preset: TomoriPresetRow): string[] {
+function resolvePresetTriggerWords(
+  preset: Pick<TomoriPresetRow, "preset_language" | "preset_trigger_words">,
+): string[] {
   const presetTriggerWords = dedupeTriggerWords(preset.preset_trigger_words ?? [], { lowercase: false });
   if (presetTriggerWords.length > 0) {
     return presetTriggerWords;
   }
   return dedupeTriggerWords(getBaseTriggerWords(preset.preset_language), { lowercase: false });
+}
+
+function resolvePersonaTriggerWords(
+  preset: TomoriPresetRow | undefined,
+  config: PersonaConfigRow | null | undefined,
+): string[] {
+  return preset && !config?.preserve_preset_identity && !config?.preserve_preset_triggers
+    ? resolvePresetTriggerWords(preset)
+    : (config?.trigger_words ?? []);
 }
 
 function resolvePresetPersonaPrompt(preset: TomoriPresetRow): string | null {
@@ -187,6 +203,16 @@ const MEANINGFULLY_NULLABLE_CONFIG_FIELDS = new Set([
 ]);
 
 type PersonaSwapResult = "swapped" | "roles-changed" | "failed";
+type PersonaWithTriggerClaim = TomoriRow & { triggerClaim: TriggerClaim };
+
+export class PersonaTriggerConflictError extends Error {
+  constructor(
+    readonly word: string,
+    readonly owner: string,
+  ) {
+    super(`Trigger "${word}" belongs to ${owner}`);
+  }
+}
 
 export type UnsyncedMainPointer = {
   server_disc_id: string;
@@ -1123,9 +1149,14 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     naiAttgGenre?: string | null;
     naiAttgStars?: number | null;
     isNsfw?: boolean;
-  }): Promise<TomoriRow | null> {
-    const row = await sql.transaction(async (tx) => {
-      const [insertedRow] = await tx`
+    triggerWords?: string[];
+    personaPrompt?: string | null;
+  }): Promise<PersonaWithTriggerClaim | null> {
+    return sql.transaction(async (tx) => {
+      const triggerClaim = params.triggerWords
+        ? await this.claimPersonaTriggers(tx, params.serverId, params.triggerWords)
+        : { triggers: [], taken: [] };
+      const [insertedRow] = await tx<TomoriRow[]>`
         INSERT INTO personas (
           server_id,
           persona_nickname,
@@ -1197,9 +1228,16 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         await userNamingRepository.savePersonaConfig(personaId, params.namingConfig, tx);
       }
 
-      return insertedRow;
+      if (params.triggerWords) {
+        await this.writePresetPersonaConfigWithClient(
+          tx,
+          personaId,
+          triggerClaim.triggers,
+          params.personaPrompt ?? null,
+        );
+      }
+      return { ...insertedRow, triggerClaim };
     });
-    return row ? (row as unknown as TomoriRow) : null;
   }
 
   async applyPresetPointerToPersona(params: {
@@ -1210,7 +1248,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     triggerWords?: string[];
     personaPrompt?: string | null;
     preservedNamingConfig?: PersonaNamingConfig;
-  }): Promise<TomoriRow | null> {
+  }): Promise<PersonaWithTriggerClaim | null> {
     const pointerLineageId = normalizeLineageId(params.preset.preset_lineage_id);
     if (pointerLineageId === null) {
       log.error(`Cannot create preset pointer for persona ${params.personaId}: preset has no lineage id.`);
@@ -1219,7 +1257,17 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
 
     try {
       const row = await sql.transaction(async (tx) => {
-        const [updatedRow] = await tx`
+        const [existing] = await tx<{ server_id: number }[]>`
+          SELECT server_id FROM personas WHERE persona_id = ${params.personaId}
+        `;
+        if (!existing) return null;
+        const triggerClaim = await this.claimPersonaTriggers(
+          tx,
+          existing.server_id,
+          params.triggerWords ?? resolvePresetTriggerWords(params.preset),
+          params.personaId,
+        );
+        const [updatedRow] = await tx<TomoriRow[]>`
           UPDATE personas
           SET
             persona_nickname = ${params.nickname},
@@ -1247,16 +1295,17 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         }
 
         await this.replacePresetAttributesWithClient(tx, params.personaId, params.preset);
+        const naming =
+          params.preservedNamingConfig ??
+          (triggerClaim.taken.length ? (params.preset.preset_naming_config ?? EMPTY_PERSONA_NAMING_CONFIG) : undefined);
         await this.writePresetPersonaConfigWithClient(
           tx,
           params.personaId,
-          params.triggerWords ?? resolvePresetTriggerWords(params.preset),
+          triggerClaim.triggers,
           params.personaPrompt ?? resolvePresetPersonaPrompt(params.preset),
-          params.preservedNamingConfig !== undefined,
+          naming !== undefined,
         );
-        if (params.preservedNamingConfig) {
-          await userNamingRepository.savePersonaConfig(params.personaId, params.preservedNamingConfig, tx);
-        }
+        if (naming) await userNamingRepository.savePersonaConfig(params.personaId, naming, tx);
         // Drop persona sprite rows so re-pointing resolves official preset sprites live (the caller cleans up
         // server-owned sprite images; shared preset images are immutable).
         await tx`DELETE FROM persona_sprites WHERE persona_id = ${params.personaId}`;
@@ -1275,11 +1324,11 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         `;
         await naturalNudgeRepository.clearPersonaConfig(tx, params.personaId);
 
-        return updatedRow;
+        return { ...updatedRow, triggerClaim };
       });
 
       if (row) invalidatePersonaAppearance(params.personaId);
-      return row ? (row as unknown as TomoriRow) : null;
+      return row;
     } catch (error) {
       log.error(`Error applying preset pointer to persona ${params.personaId}:`, error);
       return null;
@@ -1359,14 +1408,19 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     triggerWords?: string[];
     personaPrompt?: string | null;
     preservedNamingConfig?: PersonaNamingConfig;
-  }): Promise<TomoriRow | null> {
+  }): Promise<PersonaWithTriggerClaim | null> {
     const pointerLineageId = normalizeLineageId(params.preset.preset_lineage_id);
     if (pointerLineageId === null) {
       log.error(`Cannot create alter preset pointer "${params.nickname}": preset has no lineage id.`);
       return null;
     }
 
-    const row = await sql.transaction(async (tx) => {
+    return sql.transaction(async (tx) => {
+      const triggerClaim = await this.claimPersonaTriggers(
+        tx,
+        params.serverId,
+        params.triggerWords ?? resolvePresetTriggerWords(params.preset),
+      );
       let memoryLineageId = params.personaLineageId ?? pointerLineageId;
       if (params.useFreshLineage === true) {
         const [lineageRow] = await tx<Array<{ lineage_id: number | string | bigint }>>`
@@ -1375,7 +1429,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         memoryLineageId = Number(lineageRow.lineage_id);
       }
 
-      const [insertedRow] = await tx`
+      const [insertedRow] = await tx<TomoriRow[]>`
         INSERT INTO personas (
           server_id,
           persona_nickname,
@@ -1408,103 +1462,132 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         return null;
       }
 
-      await this.replacePresetAttributesWithClient(tx, insertedRow.persona_id as number, params.preset);
+      await this.replacePresetAttributesWithClient(tx, insertedRow.persona_id, params.preset);
       await this.writePresetPersonaConfigWithClient(
         tx,
-        insertedRow.persona_id as number,
-        params.triggerWords ?? resolvePresetTriggerWords(params.preset),
+        insertedRow.persona_id,
+        triggerClaim.triggers,
         params.personaPrompt ?? resolvePresetPersonaPrompt(params.preset),
         params.preservedNamingConfig !== undefined,
       );
       if (params.preservedNamingConfig) {
-        await userNamingRepository.savePersonaConfig(
-          insertedRow.persona_id as number,
-          params.preservedNamingConfig,
-          tx,
-        );
+        await userNamingRepository.savePersonaConfig(insertedRow.persona_id, params.preservedNamingConfig, tx);
       }
 
-      return insertedRow;
+      return { ...insertedRow, triggerClaim };
     });
-
-    return row ? (row as unknown as TomoriRow) : null;
   }
 
   async addTrigger(personaId: number, triggers: string[]): Promise<boolean> {
-    try {
-      const materialized = await this.materializeIfPointer(personaId);
-      if (!materialized) {
-        return false;
-      }
-
-      const normalizedTriggers = dedupeTriggerWords(triggers, { lowercase: false });
-      if (normalizedTriggers.length === 0) {
-        return true;
-      }
-
-      const result = await sql`
-        INSERT INTO persona_configs (persona_id, trigger_words)
-        VALUES (${personaId}, ${sql.array(normalizedTriggers, "TEXT")})
-        ON CONFLICT (persona_id) DO UPDATE
-        SET trigger_words = array_cat(persona_configs.trigger_words, EXCLUDED.trigger_words)
-        RETURNING *
-      `;
-      return result.length > 0;
-    } catch (e) {
-      log.error(`Error adding triggers for persona ${personaId}:`, e);
-      return false;
-    }
+    return this.writeTriggerWords(personaId, triggers, "add");
   }
 
-  async removeTrigger(personaId: number, triggersRemaining: string[]): Promise<boolean> {
-    try {
-      const materialized = await this.materializeIfPointer(personaId);
-      if (!materialized) {
-        return false;
-      }
-
-      const normalizedTriggersRemaining = dedupeTriggerWords(triggersRemaining, { lowercase: false });
-      const result = await sql`
-        INSERT INTO persona_configs (persona_id, trigger_words)
-        VALUES (${personaId}, ${sql.array(normalizedTriggersRemaining, "TEXT")})
-        ON CONFLICT (persona_id) DO UPDATE
-        SET trigger_words = EXCLUDED.trigger_words
-        RETURNING *
-      `;
-      return result.length > 0;
-    } catch (e) {
-      log.error(`Error removing triggers for persona ${personaId}:`, e);
-      return false;
-    }
+  async removeTrigger(personaId: number, triggers: string[]): Promise<boolean> {
+    return this.writeTriggerWords(personaId, triggers, "remove");
   }
 
-  async setPersonaConfig(
-    personaId: number,
-    triggers: string[],
-    prompt: string | null,
-    options: { materialize?: boolean } = {},
-  ): Promise<boolean> {
+  private async writeTriggerWords(personaId: number, triggers: string[], mode: "add" | "remove"): Promise<boolean> {
     try {
-      if (options.materialize !== false) {
-        const materialized = await this.materializeIfPointer(personaId);
-        if (!materialized) {
-          return false;
+      return await sql.transaction(async (tx) => {
+        const [server] = await tx<{ server_id: number }[]>`
+          SELECT server_id FROM servers
+          WHERE server_id = (SELECT server_id FROM personas WHERE persona_id = ${personaId})
+          FOR NO KEY UPDATE
+        `;
+        if (!server) return false;
+
+        const [locked] = await tx<Array<{ is_pointer: boolean }>>`
+          SELECT p.is_pointer
+          FROM personas p
+          LEFT JOIN persona_presets pp ON p.is_pointer
+            AND pp.preset_lineage_id = p.preset_lineage_id AND pp.preset_language = p.preset_language
+          WHERE p.persona_id = ${personaId} AND p.server_id = ${server.server_id}
+            AND (NOT p.is_pointer OR pp.persona_preset_id IS NOT NULL)
+          FOR UPDATE OF p
+        `;
+        if (!locked) return false;
+
+        const { personas, owners } = await this.loadServerTriggerOwnership(tx, server.server_id);
+        const target = personas.find((persona) => persona.persona_id === personaId);
+        if (!target) return false;
+        const requested = dedupeTriggerWords(triggers, { lowercase: false });
+        let next: string[];
+        if (mode === "add") {
+          for (const word of requested) {
+            const owner = owners.get(normalizeTriggerWord(word));
+            if (owner && owner.persona_id !== personaId)
+              throw new PersonaTriggerConflictError(word, owner.persona_nickname);
+          }
+          next = dedupeTriggerWords([...target.trigger_words, ...requested], { lowercase: false });
+        } else {
+          const removed = new Set(requested.map((word) => normalizeTriggerWord(word)));
+          next = target.trigger_words.filter((word) => !removed.has(normalizeTriggerWord(word)));
         }
-      }
 
-      const normalizedTriggers = dedupeTriggerWords(triggers, { lowercase: false });
-      await sql`
-        INSERT INTO persona_configs (persona_id, trigger_words, persona_prompt)
-        VALUES (${personaId}, ${sql.array(normalizedTriggers, "TEXT")}, ${prompt})
-        ON CONFLICT (persona_id) DO UPDATE
-        SET trigger_words  = EXCLUDED.trigger_words,
-            persona_prompt = EXCLUDED.persona_prompt
-      `;
-      return true;
+        if (next.length === target.trigger_words.length && next.every((word, i) => word === target.trigger_words[i]))
+          return true;
+        await tx`
+          INSERT INTO persona_configs (persona_id, trigger_words, preserve_preset_triggers)
+          VALUES (${personaId}, ${sql.array(next, "TEXT")}, ${locked.is_pointer})
+          ON CONFLICT (persona_id) DO UPDATE SET
+            trigger_words = EXCLUDED.trigger_words,
+            preserve_preset_triggers = EXCLUDED.preserve_preset_triggers
+        `;
+        return true;
+      });
     } catch (e) {
-      log.error(`Error setting persona config for persona ${personaId}:`, e);
+      if (e instanceof PersonaTriggerConflictError) throw e;
+      log.error(`Error saving triggers for persona ${personaId}:`, e);
       return false;
     }
+  }
+
+  async claimPersonaTriggers(
+    tx: SQL,
+    serverId: number,
+    candidates: string[],
+    personaId?: number,
+  ): Promise<TriggerClaim> {
+    await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR NO KEY UPDATE`;
+    const { personas } = await this.loadServerTriggerOwnership(tx, serverId);
+    const claim = claimAvailableTriggerWords(
+      candidates,
+      personas.filter((persona) => persona.persona_id !== personaId),
+    );
+    if (personaId === undefined && !claim.triggers.length) throw new NoAlterTriggersError(claim.taken);
+    return claim;
+  }
+
+  private async loadServerTriggerOwnership(tx: SQL, serverId: number) {
+    const personas = await tx<
+      Array<{
+        persona_id: number;
+        persona_nickname: string;
+        is_alter: boolean;
+        trigger_words: string[];
+        preset_language: string | null;
+        preset_trigger_words: string[];
+      }>
+    >`
+      SELECT p.persona_id, p.persona_nickname, p.is_alter, COALESCE(pc.trigger_words, '{}') AS trigger_words,
+             pp.preset_language, COALESCE(pp.preset_trigger_words, '{}') AS preset_trigger_words
+      FROM personas p
+      LEFT JOIN persona_configs pc USING (persona_id)
+      LEFT JOIN persona_presets pp ON p.is_pointer AND pc.preserve_preset_identity IS NOT TRUE
+        AND pc.preserve_preset_triggers IS NOT TRUE
+        AND pp.preset_lineage_id = p.preset_lineage_id AND pp.preset_language = p.preset_language
+      WHERE p.server_id = ${serverId}
+    `;
+    for (const persona of personas) {
+      if (persona.preset_language !== null) {
+        persona.trigger_words = resolvePresetTriggerWords({
+          preset_language: persona.preset_language,
+          preset_trigger_words: persona.preset_trigger_words,
+        });
+      }
+    }
+    const owners = this.applyTriggerWordOwnership(personas);
+    return { personas, owners };
   }
 
   async checkSampleDialogueLimit(personaId: number): Promise<MemoryValidationResult> {
@@ -2168,7 +2251,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     await this.writePresetPersonaConfigWithClient(
       client,
       personaId,
-      preserveIdentity ? identityConfig.trigger_words : resolvePresetTriggerWords(preset),
+      resolvePersonaTriggerWords(preset, identityConfig),
       resolvePresetPersonaPrompt(preset),
       preserveIdentity,
     );
@@ -2406,6 +2489,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         trigger_words = EXCLUDED.trigger_words,
         persona_prompt = EXCLUDED.persona_prompt,
         preserve_preset_identity = EXCLUDED.preserve_preset_identity,
+        preserve_preset_triggers = false,
         updated_at = NOW()
     `;
   }
@@ -2712,10 +2796,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       const sampleDialoguesOut = pointerPreset
         ? pointerPreset.preset_sample_dialogues_out
         : ((tomoriData.sample_dialogues_out as string[] | undefined) ?? []);
-      const triggerWords =
-        pointerPreset && !personaConfig?.preserve_preset_identity
-          ? resolvePresetTriggerWords(pointerPreset)
-          : (personaConfig?.trigger_words ?? []);
+      const triggerWords = resolvePersonaTriggerWords(pointerPreset, personaConfig);
       const personaPrompt = pointerPreset
         ? resolvePresetPersonaPrompt(pointerPreset)
         : (personaConfig?.persona_prompt ?? null);
@@ -3025,10 +3106,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
             : ((tomoriRow.sample_dialogues_out as string[] | undefined) ?? []);
           // Resynced pointers retain the workspace's triggers and naming habits while
           // content continues following the preset.
-          const triggerWords =
-            pointerPreset && !personaConfig?.preserve_preset_identity
-              ? resolvePresetTriggerWords(pointerPreset)
-              : (personaConfig?.trigger_words ?? []);
+          const triggerWords = resolvePersonaTriggerWords(pointerPreset, personaConfig);
           const personaPrompt = pointerPreset
             ? resolvePresetPersonaPrompt(pointerPreset)
             : (personaConfig?.persona_prompt ?? null);
@@ -3101,15 +3179,10 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
 
   // Input array order must be preserved despite mutating trigger_words in place because callers rely on the
   // main-first and recency load ordering.
-  private applyTriggerWordOwnership(personas: TomoriState[]): void {
-    // Seeding from every authored locale lets the main persona own the bot's name in any language.
-    const claimedTriggerKeys = new Set<string>();
-    for (const baseWord of getAllBaseTriggerWords()) {
-      const normalizedBaseWord = normalizeTriggerWord(baseWord);
-      if (normalizedBaseWord.length > 0) {
-        claimedTriggerKeys.add(normalizedBaseWord);
-      }
-    }
+  private applyTriggerWordOwnership<T extends Pick<TomoriState, "is_alter" | "persona_id" | "trigger_words">>(
+    personas: T[],
+  ): Map<string, T> {
+    const owners = new Map<string, T>();
 
     const personasByOwnershipPriority = [...personas].sort((a, b) => {
       if (a.is_alter !== b.is_alter) {
@@ -3119,9 +3192,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     });
 
     for (const persona of personasByOwnershipPriority) {
-      // Main skips unclaimed filtering because claimedTriggerKeys is pre-seeded with base names that main must retain.
       if (persona.is_alter) {
-        persona.trigger_words = selectUnclaimedTriggerWords(persona.trigger_words ?? [], claimedTriggerKeys, {
+        persona.trigger_words = selectUnclaimedTriggerWords(persona.trigger_words ?? [], owners.keys(), {
           lowercase: false,
         });
       }
@@ -3129,10 +3201,11 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       for (const trigger of persona.trigger_words ?? []) {
         const normalizedTrigger = normalizeTriggerWord(trigger);
         if (normalizedTrigger.length > 0) {
-          claimedTriggerKeys.add(normalizedTrigger);
+          owners.set(normalizedTrigger, persona);
         }
       }
     }
+    return owners;
   }
 
   private async loadPersonaConfigRow(personaId: number): Promise<PersonaConfigRow | null> {

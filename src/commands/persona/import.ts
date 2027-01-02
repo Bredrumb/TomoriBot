@@ -22,7 +22,7 @@ import {
 } from "@/utils/persona/importSummary";
 import { buildExportFilename } from "@/utils/discord/attachmentFilename";
 import { safeDownload } from "@/utils/security/safeDownload";
-import { dedupeTriggerWords, parseTriggerWordListInput } from "@/utils/text/triggerWords";
+import { dedupeTriggerWords, parseTriggerWordListInput, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
 import { uploadPersonaAvatarToStorage } from "../../utils/storage/avatarStorage";
 import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
 import { buildNoAlterTriggersRefusal } from "@/utils/persona/alterTriggerClaims";
@@ -947,7 +947,10 @@ export async function importPersona(
         formatPersonaImportSummary(locale, {
           nickname: itemsImported.nickname,
           personaType: "main",
-          triggers: presetData.trigger_words,
+          triggers: importedMain?.trigger_words ?? presetData.trigger_words,
+          skippedTriggers: importedMain
+            ? selectUnclaimedTriggerWords(presetData.trigger_words, importedMain.trigger_words, { lowercase: false })
+            : [],
           attributeCount: itemsImported.attributeCount,
           dialogueCount: itemsImported.dialogueCount,
           bundle: resolvedImport.bundle,

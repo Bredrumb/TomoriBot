@@ -9,8 +9,11 @@ import { presetRepository } from "@/utils/db/repositories/PresetRepository";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { log } from "@/utils/misc/logger";
 import { resolvePersonaAvatarPublicUrl, uploadPersonaAvatarToStorage } from "@/utils/storage/avatarStorage";
-import { getAllBaseTriggerWords } from "@/utils/text/localizer";
-import { claimAlterTriggerWords, type TakenTriggerWord } from "@/utils/persona/alterTriggerClaims";
+import {
+  claimAvailableTriggerWords,
+  NoAlterTriggersError,
+  type TakenTriggerWord,
+} from "@/utils/persona/alterTriggerClaims";
 import type { PresetImportMode, PresetExportData, LineageOutcome } from "@/types/preset/presetExport";
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
@@ -98,14 +101,9 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     return { ok: false, reason: "no_main_persona" };
   }
 
-  // Persist only unclaimed triggers so custom and pointer alter imports match loader ownership at read time.
-  const { triggers: uniqueTriggers, taken } = claimAlterTriggerWords(presetData.trigger_words ?? [], allPersonas, {
-    nickname: mainPersona.persona_nickname,
-    baseTriggerWords: getAllBaseTriggerWords(),
-  });
-  if (uniqueTriggers.length === 0) {
-    return { ok: false, reason: "no_triggers", taken };
-  }
+  const requestedTriggers = presetData.trigger_words ?? [];
+  const claim = claimAvailableTriggerWords(requestedTriggers, allPersonas);
+  if (!claim.triggers.length) return { ok: false, reason: "no_triggers", taken: claim.taken };
   const matchingOfficialPreset =
     importMode === "bundle" ? null : await presetRepository.findMatchingOfficialPresetForImport(presetData);
   const createdAsPointer = matchingOfficialPreset !== null;
@@ -130,21 +128,23 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     matchingOfficialPreset,
     "alter",
   );
-  let newAlterRow: { persona_id?: number; persona_lineage_id?: number | string | bigint } | undefined;
+  let newAlterRow: Awaited<ReturnType<typeof personaRepository.createAlterPersona>>;
   try {
     newAlterRow = matchingOfficialPreset
-      ? ((await personaRepository.createPresetPointerAlterPersona({
+      ? await personaRepository.createPresetPointerAlterPersona({
           serverId: mainPersona.server_id,
           nickname: presetData.tomori_nickname,
           preset: matchingOfficialPreset,
           personaLineageId: importedLineageId,
           useFreshLineage: identityMode === "fork",
-          triggerWords: uniqueTriggers,
+          triggerWords: requestedTriggers,
           personaPrompt: typeof presetData.persona_prompt === "string" ? presetData.persona_prompt : null,
-        })) ?? undefined)
-      : ((await personaRepository.createAlterPersona({
+        })
+      : await personaRepository.createAlterPersona({
           serverId: mainPersona.server_id,
           nickname: presetData.tomori_nickname,
+          triggerWords: requestedTriggers,
+          personaPrompt: presetData.persona_prompt ?? null,
           attributes: presetData.attribute_list,
           attributePublicFlags: presetData.attribute_public_flags,
           sampleDialoguesIn: presetData.sample_dialogues_in,
@@ -160,8 +160,9 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
           naiAttgGenre: presetData.nai_attg_genre ?? null,
           naiAttgStars: presetData.nai_attg_stars ?? null,
           isNsfw: presetData.is_nsfw === true,
-        })) ?? undefined);
+        });
   } catch (error) {
+    if (error instanceof NoAlterTriggersError) return { ok: false, reason: "no_triggers", taken: error.taken };
     if (isUniqueViolation(error)) {
       return { ok: false, reason: "name_conflict", name: presetData.tomori_nickname };
     }
@@ -173,18 +174,10 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     return { ok: false, reason: "insert_failed" };
   }
   const newTomoriId = newAlterRow.persona_id;
+  invalidateTomoriStateCache(serverDiscId);
 
-  // Skip persona config writes for pointer rows because they inherit prompts and nudges from the official preset.
-  const importedPersonaPrompt = typeof presetData.persona_prompt === "string" ? presetData.persona_prompt : null;
+  const { triggers: uniqueTriggers, taken } = newAlterRow.triggerClaim;
   if (!createdAsPointer) {
-    const personaConfigUpdated = await personaRepository.setPersonaConfig(
-      newTomoriId,
-      uniqueTriggers,
-      importedPersonaPrompt,
-    );
-    if (!personaConfigUpdated) {
-      return { ok: false, reason: "config_failed" };
-    }
     if (
       !(await naturalNudgeRepository.savePersonaConfig(newTomoriId, {
         talkativeness: presetData.natural_nudge_talkativeness ?? DEFAULT_NATURAL_NUDGE_TALKATIVENESS,

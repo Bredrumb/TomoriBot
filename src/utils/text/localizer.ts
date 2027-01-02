@@ -353,10 +353,3 @@ export function getBaseTriggerWords(locale: string): string[] {
 export function formatLocaleInteger(value: number, locale: string): string {
   return Math.round(value).toLocaleString(resolveSupportedLocale(locale));
 }
-
-// All authored locales are unioned because members can address the bot in any shipped language and an alter must
-// never claim its localized name.
-export function getAllBaseTriggerWords(localeCodes: readonly string[] = getSupportedLocales()): string[] {
-  const codes = localeCodes.length > 0 ? localeCodes : [FALLBACK_LOCALE];
-  return [...new Set(codes.flatMap((code) => getBaseTriggerWords(code)))];
-}
