@@ -35,10 +35,10 @@ describe("help global interaction route", () => {
     await helpInteractionRoute.execute({} as Client, interaction, {
       namespace: "help",
       version: "v2",
-      segments: ["category", "de", "features"],
+      segments: ["category", "fr", "features"],
     });
 
-    expect(payload).toContain("help:v2:page:de:features");
+    expect(payload).toContain("help:v2:page:fr:features");
   });
 
   it("preserves the panel locale carried by the custom ID", async () => {

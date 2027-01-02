@@ -35,6 +35,7 @@ export const systemPromptSections: CatalogSection<SystemPromptInput>[] = [
         name: "Bredrumb's Prompt",
         desc: "Longer instructions for better roleplay.",
         i18n: {
+          de: "Ausführlichere Anweisungen für stimmigeres Rollenspiel.",
           ja: "ロールプレイを向上させるための詳細な指示。",
           "pt-BR": "Instruções mais longas para um melhor roleplay.",
           "es-419": "Instrucciones más extensas para un mejor roleplay.",
@@ -43,6 +44,7 @@ export const systemPromptSections: CatalogSection<SystemPromptInput>[] = [
           "zh-CN": "更详细的指示，让角色扮演更到位。",
         },
         names: {
+          de: "Rollenspiel-Prompt",
           ja: "Bredrumbのプロンプト",
           "pt-BR": "Prompt do Bredrumb",
           "es-419": "Prompt de Bredrumb",
@@ -119,6 +121,7 @@ Before every reply, {bot} silently asks:
         name: "Default + Image Generation Expert",
         desc: "The default prompt plus guidance for accurate anime tags and character outfits.",
         i18n: {
+          de: "Standardprompt mit Hinweisen für genaue Anime-Tags und die Kleidung der Figuren.",
           ja: "デフォルトのプロンプトに、正確なアニメタグとキャラクターの衣装に関するガイドを加えたもの。",
           "pt-BR": "O prompt padrão com orientações para tags de anime precisas e roupas de personagens.",
           "es-419": "El prompt predeterminado con pautas para etiquetas de anime precisas y atuendos de personajes.",
@@ -127,6 +130,7 @@ Before every reply, {bot} silently asks:
           "zh-CN": "默认提示词，加上精准动漫标签与角色服装的指引。",
         },
         names: {
+          de: "Standard + Experte für Bildgenerierung",
           ja: "デフォルト＋画像生成エキスパート",
           "pt-BR": "Padrão + Especialista em Geração de Imagens",
           "es-419": "Predeterminado + Experto en Generación de Imágenes",

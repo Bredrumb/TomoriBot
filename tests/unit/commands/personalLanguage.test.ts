@@ -84,7 +84,7 @@ describe("/personal language", () => {
   it("refuses a value outside the authored locales without writing", async () => {
     const writes: string[] = [];
     recordWrites(writes);
-    const { interaction, calls } = interactionFor("de");
+    const { interaction, calls } = interactionFor("fr");
 
     await execute({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
 

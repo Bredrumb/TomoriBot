@@ -9,7 +9,6 @@ export default {
       crosschannelmessaging_desc: `Read or post in another channel when a member asks`,
       conditioninginteractions_option: `Playful Interactions`,
       conditioninginteractions_desc: `Express strong feelings with hugs, bites, bonks, and food`,
-      description: `Configure which specific tools I can use on this server.`,
       selfteaching_option: `Self-Teaching`,
       personalization_option: `Personalization (Memories/Nicknames)`,
       userinfo_option: `Automatic User Info Updates`,

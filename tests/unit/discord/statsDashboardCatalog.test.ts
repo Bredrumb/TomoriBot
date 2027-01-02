@@ -18,7 +18,7 @@ describe("stats dashboard route catalog", () => {
   it("round-trips a Discord locale without an authored translation", () => {
     const route = {
       view: "personal" as const,
-      locale: "de",
+      locale: "fr",
       ownerId,
       serverId: 9,
       timeframe: "month" as const,

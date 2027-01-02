@@ -620,7 +620,7 @@ describe("personalConfigPanelCatalog", () => {
   });
 
   it("round-trips a Discord locale without an authored translation", () => {
-    const route = { action: "category" as const, locale: "de", category: "profile" as const, page: "general" as const };
+    const route = { action: "category" as const, locale: "fr", category: "profile" as const, page: "general" as const };
     const customId = buildPersonalConfigRouteId(route);
     expect(parsePersonalConfigPanelRoute(requireRoute(customId))).toEqual(route);
   });
@@ -6020,6 +6020,7 @@ describe("Raw modal component types and their option bounds", () => {
     // away from the docs switcher and README order fails here.
     expect(options).toEqual([
       { value: "en-US", label: "English", default: false },
+      { value: "de", label: "Deutsch", default: false },
       { value: "ja", label: "日本語", default: true },
       { value: "zh-TW", label: "繁體中文", default: false },
       { value: "zh-CN", label: "简体中文", default: false },
@@ -6029,6 +6030,7 @@ describe("Raw modal component types and their option bounds", () => {
     ]);
     assertBounds(modal, "language");
     expect(getRegisterableLocales().sort()).toEqual([
+      "de",
       "en-US",
       "es-419",
       "es-ES",
@@ -6039,7 +6041,7 @@ describe("Raw modal component types and their option bounds", () => {
       "zh-TW",
     ]);
 
-    const unsupported = buildLanguageModal("en-US", "nonce123456", "de");
+    const unsupported = buildLanguageModal("en-US", "nonce123456", "fr");
     const unsupportedOptions = (unsupported.components[0]?.component?.options ?? []) as Array<{ default?: boolean }>;
     expect(unsupportedOptions.every((option) => option.default === false)).toBe(true);
   });

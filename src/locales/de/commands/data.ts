@@ -1,0 +1,60 @@
+const providerNotice =
+  "Aus Sicherheitsgründen enthält dieser Export keine API-Schlüssel oder gespeicherten Anbieter-Verbindungen. Verwende auf dem Zielserver `/copy providers`, um deine Verbindungen zu kopieren.";
+
+export default {
+  data: {
+    export: {
+      server_config_success: `Ich habe dir {type} per Direktnachricht geschickt.\n\n${providerNotice}`,
+      server_config_dm: `{type} ist angehängt.\n\n${providerNotice}`,
+      server_config_attached: `Ich konnte keine DM senden und habe {type} deshalb hier angehängt. Speichere die Datei, bevor diese Nachricht verschwindet.\n\n${providerNotice}`,
+      type_choice_personal_settings: "Persönliche Einstellungen",
+      type_choice_server_config: "Serverkonfiguration",
+      success_title: "Export erfolgreich",
+      success_description: "Du hast die Daten für „{type}“ per Direktnachricht erhalten.",
+      failed_title: "Export fehlgeschlagen",
+      failed_description: "Deine Daten konnten nicht exportiert werden. Versuche es später erneut.",
+      dm_title: "Datenexport",
+      dm_description: "Hier sind die Daten für „{type}“, die du bei mir angefordert hast!",
+      dm_failed_title: "Direktnachricht nicht möglich",
+      dm_failed_attached_description:
+        "Ich konnte dir keine Direktnachricht senden. Der Export für „{type}“ hängt deshalb hier an. Speichere ihn jetzt, da diese Nachricht verschwindet. Erlaube Direktnachrichten von Servermitgliedern für künftige Exporte.",
+      no_permission_title: "Zugriff verweigert",
+      no_permission_description: "Zum Exportieren von Serverdaten brauchst du das Recht **Server verwalten**.",
+      error_no_user_data: "Keine Nutzerdaten gefunden. Möglicherweise musst du zuerst mit dem Bot interagieren.",
+      error_no_server_data: "Server nicht in der Datenbank gefunden. Führe zuerst /setup aus.",
+      error_no_server_config: "Serverkonfiguration nicht gefunden. Führe zuerst /setup aus.",
+      error_no_personality_data:
+        "Für diesen Server wurden keine Persönlichkeitsdaten gefunden. Führe zuerst /setup aus.",
+      error_validation_failed: "Struktur der Exportdaten konnte nicht geprüft werden",
+      error_export_failed: "Datenexport fehlgeschlagen",
+    },
+    import: {
+      invalid_file_title: "Ungültige Importdatei",
+      invalid_file_description: "Das Dateiformat ist ungültig oder inkompatibel.",
+      no_permission_title: "Zugriff verweigert",
+      no_permission_description: "Zum Importieren von Serverdaten brauchst du das Recht **Server verwalten**.",
+      error_invalid_memory: "Ungültiger Inhalt der Erinnerung: {details}",
+      error_update_failed: "Nutzerdaten konnten nicht in der Datenbank aktualisiert werden",
+      error_import_failed: "Datenimport fehlgeschlagen",
+      error_no_server_data: "Server nicht in der Datenbank gefunden. Führe zuerst /setup aus.",
+      error_invalid_server_memory: "Ungültige Servererinnerung: {details}",
+      error_invalid_config: "Ungültige Konfigurationsfelder in den Importdaten",
+      error_no_users: "Keine Nutzer in der Datenbank gefunden. Die Servererinnerungen lassen sich niemandem zuordnen.",
+      error_not_json: "Die Importdatei muss ein gültiges JSON-Objekt enthalten",
+      error_incompatible_version: "Inkompatible Importversion. Erwartet: {expected}, erhalten: {actual}",
+      error_invalid_personal_format: "Ungültiges Dateiformat für persönliche Daten",
+      error_invalid_server_format: "Ungültiges Dateiformat für Serverdaten",
+      error_invalid_personal_memories_format: "Ungültiges Dateiformat für persönliche Erinnerungen",
+      error_invalid_server_memories_format: "Ungültiges Dateiformat für Servererinnerungen",
+      error_invalid_personal_settings_format: "Ungültiges Dateiformat für persönliche Einstellungen",
+      error_invalid_server_config_format: "Ungültiges Dateiformat für die Serverkonfiguration",
+      error_unknown_type: "Unbekannter Importtyp: {type}.",
+    },
+    delete: {
+      no_server_data_title: "Keine Serverdaten gefunden",
+      no_server_data_description: "Für diesen Server sind keine Daten gespeichert. Führe zuerst `/setup` aus.",
+      no_permission_title: "Zugriff verweigert",
+      no_permission_description: "Zum Löschen von Serverdaten brauchst du das Recht **Server verwalten**.",
+    },
+  },
+};
