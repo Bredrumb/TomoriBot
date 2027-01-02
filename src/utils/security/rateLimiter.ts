@@ -10,7 +10,7 @@ import {
 } from "@/utils/misc/processMemory";
 
 const IS_PRODUCTION = process.env.RUN_ENV === "production";
-export const GUARDS_ENABLED = IS_PRODUCTION;
+const GUARDS_ENABLED = IS_PRODUCTION;
 
 const MESSAGE_RATE_LIMITS = {
   MAX_USER_ACTIVE_MESSAGES: GUARDS_ENABLED
@@ -28,8 +28,6 @@ export const MEDIA_LIMITS = {
   MEDIA_CONTEXT_WINDOW: Number.parseInt(process.env.MEDIA_CONTEXT_WINDOW || "10", 10),
 
   MAX_MEDIA_SIZE_MB: Number.parseInt(process.env.MAX_MEDIA_SIZE_MB || "10", 10),
-
-  MAX_GIF_SIZE_MB: Number.parseInt(process.env.MAX_GIF_SIZE_MB || "50", 10),
 } as const;
 
 export const PERSONA_LIMITS = {

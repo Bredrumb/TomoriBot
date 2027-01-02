@@ -124,6 +124,7 @@ describe("config page filtering", () => {
     expect(resolveConfigPageState("models", "image", DM_OWNER)).toBe("omitted");
     expect(visibleConfigPages("plugins", DM_OWNER)).toEqual([
       "available-tools",
+      "motion-viewer",
       "context-additions",
       "response-drafting",
       "mcp-servers",
@@ -374,6 +375,8 @@ describe("Permissions action policy", () => {
   it("authorizes every permissions route only for its permitted workspace", () => {
     const routes: ConfigPanelRoute[] = [
       { action: "permissions-tool-use-set", locale: "en-US", enabled: true },
+      { action: "motion-viewer-open", locale: "en-US" },
+      { action: "motion-viewer-submit", locale: "en-US", nonce: "nonce1234567" },
       { action: "permissions-manage-open", locale: "en-US", page: "available-tools" },
       {
         action: "permissions-manage-submit",
@@ -982,6 +985,8 @@ describe("isConfigRouteAuthorized", () => {
       ...Object.keys(BEHAVIOR_EXPERIMENTAL_ACTION_BY_ROUTE),
       ...Object.keys(BEHAVIOR_NOTICES_ACTION_BY_ROUTE),
       ...Object.keys(BEHAVIOR_MEMORY_ACTION_BY_ROUTE),
+      "motion-viewer-open",
+      "motion-viewer-submit",
       ...Object.keys(PERMISSIONS_CAPABILITIES_ACTION_BY_ROUTE),
       ...Object.keys(PERMISSIONS_PRIVACY_ACTION_BY_ROUTE),
       ...Object.keys(PLUGINS_CONTEXT_ADDITIONS_ACTION_BY_ROUTE),

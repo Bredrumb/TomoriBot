@@ -1,7 +1,7 @@
 import type { TomoriState } from "@/types/db/schema";
 import type { ContextPart, MediaDescriptor, StructuredContextItem } from "@/types/misc/context";
 import type { StreamingContext } from "@/types/tool/interfaces";
-import { getOpenRouterCapabilities, isOpenRouterCapabilityCacheReady } from "@/utils/cache/openrouterCapabilityCache";
+import { resolveEffectiveMediaCapabilities } from "@/utils/provider/mediaCapabilities";
 import { log } from "@/utils/misc/logger";
 import { createToolPromptMacroResolverForState } from "@/utils/tools/toolPromptMacros";
 import { CACHEABLE_PREFIX_END, type PromptLayoutItem } from "./promptLayout";
@@ -21,7 +21,10 @@ export async function resolveMediaForModel(
   streamContext?: StreamingContext,
 ): Promise<StructuredContextItem[]> {
   const tools = createToolPromptMacroResolverForState(tomoriState, deliberateToolAllowedNames, streamContext);
-  const capabilities = resolveEffectiveMediaCapabilities(tomoriState);
+  const { seesImages, seesVideos } = resolveEffectiveMediaCapabilities(tomoriState.llm.llm_provider, tomoriState.llm);
+  const capabilities = { image: seesImages, video: seesVideos };
+  const motionIndices = new Map<string, number>();
+  let viewer: string | undefined;
   const resolvedItems: StructuredContextItem[] = [];
   let stickerReminder: string | undefined;
   let imageGuidance: string | undefined;
@@ -49,7 +52,34 @@ export async function resolveMediaForModel(
     }
 
     const available = mediaDescriptors.filter((media) => media.withinWindow && !media.omitted);
-    const visible = available.filter((media) => capabilities[media.kind]);
+    const motion: NonNullable<StructuredContextItem["motionAttachments"]> = [];
+    const visible: MediaDescriptor[] = [];
+    let blindImages = false;
+    let blindVideos = false;
+    for (const media of available) {
+      const gif = media.kind === "image" && isGifDescriptor(media);
+      if (gif || (media.kind === "video" && !media.isYouTubeLink && !seesVideos)) {
+        viewer ??= await tools.expand("{{if tool:process_gif}}{motion_viewer_tool}{{/if}}");
+        if (viewer) {
+          const { mediaId, kind } = media;
+          const index = (motionIndices.get(mediaId) ?? 0) + 1;
+          motionIndices.set(mediaId, index);
+          const uri = media.fallbackUri ?? media.uri;
+          motion.push({ mediaId, kind, uri, index });
+          sentences.push(
+            `For the ${gif ? "GIF" : "video"}, use ${viewer} with media_id ${mediaId} and attachment_index ${index} to inspect motion.`,
+          );
+          continue;
+        }
+        if (gif && seesImages) {
+          sentences.push("The GIF frames are unavailable.");
+          continue;
+        }
+      }
+      if (capabilities[media.kind]) visible.push(media);
+      else if (media.kind === "image") blindImages = true;
+      else blindVideos = true;
+    }
     if (mediaDescriptors.some((media) => !media.withinWindow)) {
       const viewable = mediaDescriptors.some((media) => capabilities[media.kind]);
       sentences.push(
@@ -57,8 +87,6 @@ export async function resolveMediaForModel(
         viewable ? "Ask the user to reply to that message if you need to see it." : "The current model cannot view it.",
       );
     } else {
-      const blindImages = !capabilities.image && available.some((media) => media.kind === "image");
-      const blindVideos = !capabilities.video && available.some((media) => media.kind === "video");
       if (blindImages) {
         sentences.push("You cannot see images. Do not guess their contents.");
         imageGuidance ??= tomoriState.vision_llm
@@ -78,12 +106,13 @@ export async function resolveMediaForModel(
 
     const mediaParts = materializeMedia(visible, indexed);
     const parts: ContextPart[] = [{ type: "text", text: `[System: ${sentences.join(" ")}]` }, ...mediaParts];
+    const references = motion.length ? { motionAttachments: motion } : {};
     if (item.role !== "model") {
-      resolvedItems.push({ ...original, parts: [...parts, ...original.parts] });
+      resolvedItems.push({ ...original, ...references, parts: [...parts, ...original.parts] });
       continue;
     }
 
-    const notice: PromptLayoutItem = { ...item, role: "user", parts, completionText: "" };
+    const notice: PromptLayoutItem = { ...item, ...references, role: "user", parts, completionText: "" };
     if (original.parts.length === 0) {
       resolvedItems.push(notice);
     } else {
@@ -164,31 +193,6 @@ function describeSource(
     return `${label} (${mediaId}${index}${omitted})`;
   });
   return `${subject} ${mediaList.format(entries)}.`;
-}
-
-function resolveEffectiveMediaCapabilities(tomoriState: TomoriState): MediaCapabilities {
-  const baseCapabilities = {
-    image: tomoriState.llm.sees_images,
-    video: tomoriState.llm.sees_videos,
-  };
-
-  if (
-    tomoriState.llm.llm_provider !== "openrouter" ||
-    tomoriState.llm.llm_codename === "other-model" ||
-    !isOpenRouterCapabilityCacheReady()
-  ) {
-    return baseCapabilities;
-  }
-
-  const apiCapabilities = getOpenRouterCapabilities(tomoriState.llm.llm_codename);
-  if (!apiCapabilities) {
-    return baseCapabilities;
-  }
-
-  return {
-    image: apiCapabilities.seesImages,
-    video: apiCapabilities.seesVideos,
-  };
 }
 
 function isGifDescriptor(descriptor: MediaDescriptor): boolean {

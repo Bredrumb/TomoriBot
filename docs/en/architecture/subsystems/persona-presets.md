@@ -157,7 +157,7 @@ The first local edit to prompt text, attributes, sprites, naming, or the Gemini 
 - **Lorebook replacement**: A present lorebook payload replaces the destination lineage's complete
   book; an absent payload preserves it. Nonempty lore prevents official-preset matching. See
   [Lorebooks](/architecture/subsystems/lorebooks/#import-and-export).
-- **Image captioning**: During `/persona generate`, an uploaded image is paired with the primary model. If the primary model cannot accept images, `analyzeImageWithVisionModel()` requests a description from the configured vision model and passes that text via `appearanceDescription`, keeping raw images out of text-only model requests.
+- **Image captioning**: During `/persona generate`, an uploaded image is paired with the primary model. If the primary model cannot accept images, `analyzeImagesWithVisionModel()` requests a description from the configured vision model and passes that text via `appearanceDescription`, keeping raw images out of text-only model requests.
 
 OpenRouter persona generation requests strict JSON output with six attributes and five dialogue
 pairs, including after successful search tool calls. A failed search tool result aborts persona

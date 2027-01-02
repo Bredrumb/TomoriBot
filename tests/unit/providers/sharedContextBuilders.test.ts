@@ -1,14 +1,8 @@
 import { PROMPT_LAYOUT } from "@/utils/text/context/promptLayout";
 import { describe, expect, it, spyOn } from "bun:test";
 import { buildGeminiImageConfig, buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
-import {
-  buildGifToolHint,
-  buildGifUrlPlaceholder,
-  buildInlineGifPlaceholder,
-} from "@/providers/utils/gifContextPlaceholders";
 import { isSystemInstructionContextItem, UNLOADED_IMAGE_NOTICE } from "@/providers/utils/strictChatCompat";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
-import type { StreamContext } from "@/types/stream/interfaces";
 
 import { AnthropicStreamAdapter } from "@/providers/anthropic/anthropicStreamAdapter";
 import { GoogleStreamAdapter } from "@/providers/google/googleStreamAdapter";
@@ -20,49 +14,6 @@ import * as downloads from "@/utils/security/safeDownload";
 import { stubLogMembers } from "../../helpers/mockSurface";
 
 const reference = { mimeType: "image/png", data: "aGVsbG8=" };
-
-describe("shared GIF context placeholders", () => {
-  it("keeps a Tenor slug in the production placeholder and drops any other GIF URL", () => {
-    expect(buildGifUrlPlaceholder("https://tenor.com/view/cat-typing-12345")).toContain(
-      "https://tenor.com/view/cat-typing-12345",
-    );
-    expect(buildGifUrlPlaceholder("https://cdn.discordapp.com/attachments/1/2/cat.gif")).toBe(
-      "[System: This message contains a GIF. GIF processing disabled in production.]",
-    );
-  });
-
-  it("names inline GIF data in its own production placeholder", () => {
-    expect(buildInlineGifPlaceholder()).toBe(
-      "[System: This context contains inline GIF data. GIF processing disabled in production.]",
-    );
-  });
-
-  it("registers the message ID while building the development hint", () => {
-    const registered: Array<{ messageId: string; kind: string }> = [];
-    const messageIdMap = {
-      register: (messageId: string, kind: string) => {
-        registered.push({ messageId, kind });
-        return `media-${messageId}`;
-      },
-    } as unknown as StreamContext["messageIdMap"];
-
-    const hint = buildGifToolHint({ messageId: "m-1", messageIdMap, subject: "a GIF" });
-
-    expect(registered).toEqual([{ messageId: "m-1", kind: "media" }]);
-    expect(hint).toContain("(media-m-1)");
-    expect(hint).toContain("process_gif");
-    const reply = buildGifToolHint({ mediaId: "media_3", messageId: "reply", messageIdMap, subject: "a GIF" });
-    expect(reply).toContain("(media_3)");
-    expect(registered).toHaveLength(1);
-  });
-
-  it("falls back to an unknown ID when the context item carries no message ID", () => {
-    const hint = buildGifToolHint({ subject: "inline GIF data" });
-
-    expect(hint).toContain("(unknown)");
-    expect(hint).toContain("inline GIF data");
-  });
-});
 
 describe("shared Gemini image requests", () => {
   it.each([

@@ -76,6 +76,7 @@ const STATIC_TOOL_PROMPT_MACROS: Record<string, string> = {
   "{message_metadata_tool}": "reveal_message_metadata",
   "{timestamp_refresh_tool}": "reveal_message_metadata",
   "{gif_tool}": "process_gif",
+  "{motion_viewer_tool}": "process_gif",
   "{youtube_tool}": "process_youtube_video",
   "{image_analysis_tool}": "analyze_image",
   "{image_generation_tool}": "generate_image",
@@ -417,6 +418,7 @@ export function createToolPromptMacroResolverForState(
             imageToolState: streamContext?.imageToolState,
             activePersonaHasElevenlabsVoice: false,
             llm: tomoriState.llm,
+            vision_llm: tomoriState.vision_llm,
             video_model_id: tomoriState.config.video_model_id,
             config: {
               emoji_usage_enabled: tomoriState.config.emoji_usage_enabled,
@@ -435,6 +437,7 @@ export function createToolPromptMacroResolverForState(
               task_management_enabled: tomoriState.config.task_management_enabled,
               cross_channel_messaging_enabled: tomoriState.config.cross_channel_messaging_enabled,
               danbooru_enabled: tomoriState.config.danbooru_enabled,
+              motion_viewer_enabled: tomoriState.config.motion_viewer_enabled,
             },
           }
         : undefined,

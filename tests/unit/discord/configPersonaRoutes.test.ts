@@ -892,6 +892,11 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:beh-stm-prompt-sub:en-US:nonce1234567",
     { action: "behavior-stm-prompt-submit", locale: "en-US", nonce: "nonce1234567" },
   ],
+  ["config:v2:motion-open:en-US", { action: "motion-viewer-open", locale: "en-US" }],
+  [
+    "config:v2:motion-sub:en-US:nonce1234567",
+    { action: "motion-viewer-submit", locale: "en-US", nonce: "nonce1234567" },
+  ],
   ["config:v2:perm-tool-use-set:en-US:1", { action: "permissions-tool-use-set", locale: "en-US", enabled: true }],
   [
     "config:v2:perm-manage-open:en-US:available-tools",

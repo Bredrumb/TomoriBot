@@ -286,6 +286,7 @@ describe("user info capability mapping", () => {
     task_management_enabled: true,
     cross_channel_messaging_enabled: true,
     danbooru_enabled: true,
+    motion_viewer_enabled: true,
   };
 
   it("maps the capability column straight through without a defaulting step", () => {

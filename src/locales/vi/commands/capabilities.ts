@@ -1,6 +1,8 @@
 export default {
   capabilities: {
     manage: {
+      motionviewer_option: "Trình xem chuyển động",
+      motionviewer_desc: "Kiểm tra khung hình trong GIF và video được chia sẻ trong cuộc trò chuyện",
       dicerolling_option: "Tung xúc xắc",
       dicerolling_desc: "Tung xúc xắc công khai cho board game và nhập vai",
       conditioninginteractions_option: `Tương tác vui`,

@@ -1390,7 +1390,7 @@ async function handleEnhancedContextRestart(params: ToolLoopParams, data: unknow
   }
   if (type.includes("youtube")) params.context.streamingContext.disableYouTubeProcessing = true;
   if (type.includes("image")) params.context.streamingContext.disableProfilePictureProcessing = true;
-  if (type.includes("gif")) params.context.streamingContext.disableGifProcessing = true;
+  if (type === "context_restart_with_motion") params.context.streamingContext.disableMotionViewer = true;
   if (type.includes("message_metadata")) params.context.streamingContext.disableMessageMetadataContext = true;
   log.info(`Tool requested enhanced-context restart: ${type}`);
   return true;

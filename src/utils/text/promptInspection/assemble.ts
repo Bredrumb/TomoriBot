@@ -127,6 +127,7 @@ async function fetchProviderTools(
       userId: userId ?? null,
       hasImages: contextItems?.some((item) => item.mediaDescriptors?.some((media) => media.kind === "image")),
     },
+    vision_llm: persona.vision_llm,
     video_model_id: persona.config.video_model_id,
     config: {
       emoji_usage_enabled: persona.config.emoji_usage_enabled,
@@ -145,6 +146,7 @@ async function fetchProviderTools(
       task_management_enabled: persona.config.task_management_enabled,
       cross_channel_messaging_enabled: persona.config.cross_channel_messaging_enabled,
       danbooru_enabled: persona.config.danbooru_enabled,
+      motion_viewer_enabled: persona.config.motion_viewer_enabled,
     },
   };
 

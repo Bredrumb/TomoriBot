@@ -1,10 +1,16 @@
+import { createGuildTextChannel } from "../../helpers/discordChannels";
+import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
+import * as vision from "@/utils/provider/visionCaption";
+import * as decoder from "@/utils/media/motionViewer";
+import { MotionViewerTool } from "@/tools/functionCalls/motionViewerTool";
+import { getAvailableToolsForContext } from "@/tools/availability";
 import { describe, expect, spyOn, test } from "bun:test";
 import { llmSections } from "@/db/seed/catalog/models";
 import type { Client } from "discord.js";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
 import { ToolRegistry } from "@/tools/toolRegistry";
-import type { Tool } from "@/types/tool/interfaces";
+import type { Tool, ToolContext } from "@/types/tool/interfaces";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import type { MediaDescriptor, StructuredContextItem } from "@/types/misc/context";
 import {
@@ -218,6 +224,123 @@ describe("resolveMediaForModel", () => {
     }
   });
 
+  test("the viewer reads only the referenced motion attachment and stashes its frames for the restart", async () => {
+    const viewer = new MotionViewerTool();
+    const available = spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockResolvedValue({
+      builtInTools: [viewer],
+      mcpFunctionNames: [],
+      totalCount: 1,
+    });
+    const data = Buffer.from([255, 216, 255]).toString("base64");
+    const processing = spyOn(decoder, "processMotionMedia").mockResolvedValue([
+      { mimeType: "image/jpeg", data, label: "0:00.000" },
+    ]);
+    try {
+      const state = makeState({ seesImages: true, hasVisionTool: true });
+      const messageIdMap = new MessageIdMap();
+      const originalId = "222222222222222222";
+      const mediaId = messageIdMap.register(originalId, "media");
+      const descriptor = { ...video, mediaId, uri: "https://cdn.discordapp.com/attachments/1/1/first.mp4" };
+      const uri = "https://cdn.discordapp.com/attachments/1/2/second.mp4";
+      const contextItems = await resolveMediaForModel(
+        [
+          history(descriptor, {
+            ...descriptor,
+            uri: "https://media.discordapp.net/attachments/1/2/second.mp4",
+            fallbackUri: uri,
+          }),
+        ],
+        state,
+      );
+      const context: ToolContext = {
+        channel: createGuildTextChannel("1"),
+        client: {} as ToolContext["client"],
+        locale: "en-US",
+        provider: "openrouter",
+        tomoriState: state,
+        contextItems,
+        messageIdMap,
+        suppressProgressNotices: true,
+      };
+      expect((await viewer.execute({ media_id: "media_999" }, context)).success).toBe(false);
+      expect(processing).not.toHaveBeenCalled();
+      const result = await viewer.execute({ media_id: originalId, attachment_index: 2 }, context);
+      expect(processing.mock.calls[0]?.slice(0, 2)).toEqual([uri, false]);
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({ type: "context_restart_with_motion", media_id: mediaId });
+      const key = (result.data as { pending_context_key: string }).pending_context_key;
+      const item = takeEnhancedContextItem(key);
+      expect(item?.parts.at(-1)).toMatchObject({ type: "image", uri: `data:image/jpeg;base64,${data}` });
+      expect(JSON.stringify(result.data)).not.toContain(data);
+    } finally {
+      processing.mockRestore();
+      available.mockRestore();
+    }
+  });
+
+  test("a text-only turn sends the ordered samples to vision once and restarts with text only", async () => {
+    const viewer = new MotionViewerTool();
+    const available = spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockImplementation(async (provider, state) => {
+      const builtInTools = getAvailableToolsForContext([viewer], provider, state);
+      return { builtInTools, mcpFunctionNames: [], totalCount: builtInTools.length };
+    });
+    const samples = ["0:00.000", "0:01.000"].map((label, index) => ({
+      mimeType: "image/jpeg" as const,
+      label,
+      data: Buffer.from([255, 216, 255, index]).toString("base64"),
+    }));
+    const processing = spyOn(decoder, "processMotionMedia").mockResolvedValue(samples);
+    const caption = spyOn(vision, "analyzeImagesWithVisionModel").mockResolvedValue({
+      ok: true,
+      text: "A door opens.",
+    });
+    try {
+      const state = makeState({ hasVisionTool: true });
+      const [blind] = await resolveMediaForModel([history(video)], makeState({}));
+      expect(blind.motionAttachments).toBeUndefined();
+      const [disabled] = await resolveMediaForModel([history(video)], state, []);
+      expect(disabled.motionAttachments).toBeUndefined();
+      const contextItems = await resolveMediaForModel([history(video)], state);
+      expect(contextItems[0].motionAttachments?.[0]).toMatchObject({ mediaId: "media_2", index: 1 });
+      const context: ToolContext = {
+        channel: createGuildTextChannel("1"),
+        client: {} as ToolContext["client"],
+        locale: "de",
+        provider: "openrouter",
+        tomoriState: state,
+        internalUserId: 7,
+        contextItems,
+        suppressProgressNotices: true,
+      };
+      const result = await viewer.execute({ media_id: "media_2" }, context);
+      expect(caption).toHaveBeenCalledTimes(1);
+      const [input] = caption.mock.calls[0];
+      expect(input).toMatchObject({
+        serverId: state.server_id,
+        userId: 7,
+        cachedVisionLlm: state.vision_llm,
+        images: samples,
+      });
+      expect(Array.from(input.prompt.matchAll(/\d+:\d+\.\d+/g), (match) => match[0])).toEqual(
+        samples.map((sample) => sample.label),
+      );
+      expect(result.data).toMatchObject({ type: "context_restart_with_motion" });
+      const item = takeEnhancedContextItem((result.data as { pending_context_key: string }).pending_context_key);
+      expect(item?.parts).toEqual([{ type: "text", text: expect.stringContaining("A door opens.") }]);
+      for (const sample of samples) expect(JSON.stringify({ result, item })).not.toContain(sample.data);
+
+      caption.mockResolvedValueOnce({ ok: false, failure: { reason: "request_failed", detail: "private detail" } });
+      const failed = await viewer.execute({ media_id: "media_2" }, context);
+      expect(failed.success).toBe(false);
+      expect(failed.data).toBeUndefined();
+      expect(JSON.stringify(failed)).not.toContain("private detail");
+    } finally {
+      caption.mockRestore();
+      processing.mockRestore();
+      available.mockRestore();
+    }
+  });
+
   test("keeps GIF identity and video attribution together with only the media the attempt supports", async () => {
     const gif = { ...image, uri: "https://cdn.example/loop.gif", mimeType: "image/gif", filename: "loop.gif" };
     const base = history(gif, { ...video, source: { kind: "reply" } });
@@ -229,12 +352,10 @@ describe("resolveMediaForModel", () => {
       expect(hint).toContain(video.mediaId);
       expect(hint.includes("/model vision")).toBe(seesVideos);
       const attachments = item.parts.filter((part) => part.type !== "text");
-      expect(attachments).toHaveLength(1);
-      expect(attachments[0]).toMatchObject(
-        seesVideos
-          ? { type: "video", uri: video.uri, mimeType: video.mimeType, isYouTubeLink: false }
-          : { type: "image", uri: gif.uri, mimeType: gif.mimeType },
+      expect(attachments).toEqual(
+        seesVideos ? [{ type: "video", uri: video.uri, mimeType: video.mimeType, isYouTubeLink: false }] : [],
       );
+      expect(item.motionAttachments).toBeUndefined();
     }
   });
 

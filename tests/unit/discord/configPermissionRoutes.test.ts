@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import type { Client } from "discord.js";
+import { useEnvSandbox } from "../../helpers/env";
+import { ComponentType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
 import { configRepository, llmProviderRepo } from "@/utils/db/repositories";
@@ -20,14 +21,16 @@ import {
   CONFIG_PERMISSIONS_CHECKBOX_GROUP_PREFIX,
   CONFIG_PERMISSIONS_CHECKBOX_GROUP_SIZE,
   buildConfigPermissionsManageModal,
+  buildMotionViewerModal,
 } from "@/utils/discord/ui/configBehaviorModals";
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
 import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
-import { localizedProse } from "../../helpers/localeCases";
-import { createLlmRow } from "../../helpers/fixtures";
+import { localizedProse, localizedCopy } from "../../helpers/localeCases";
+import { createLlmRow, createPersona } from "../../helpers/fixtures";
 
+useEnvSandbox(["MAX_GIF_SIZE_MB"]);
 beforeAll(async () => initializeLocalizer());
 
 const CLIENT = {} as Client;
@@ -59,6 +62,7 @@ function makeState(overrides: Record<string, unknown> = {}): TomoriState {
       imagegen_enabled: true,
       danbooru_enabled: true,
       videogen_enabled: true,
+      motion_viewer_enabled: true,
       voice_message_enabled: true,
       user_blocking_enabled: true,
       short_term_memory_enabled: true,
@@ -261,6 +265,7 @@ describe("permissions mapping and modal", () => {
       ["imagegen", "capabilities", "imagegen_enabled"],
       ["danbooru", "capabilities", "danbooru_enabled"],
       ["videogen", "capabilities", "videogen_enabled"],
+      ["motionviewer", "capabilities", "motion_viewer_enabled"],
       ["voicemessage", "capabilities", "voice_message_enabled"],
       ["userblocking", "capabilities", "user_blocking_enabled"],
       ["dicerolling", "capabilities", "dice_rolling_enabled"],
@@ -315,6 +320,81 @@ describe("permissions mapping and modal", () => {
 });
 
 describe("permissions routes", () => {
+  it("enforces the host limit, preserves an unchanged override, and resets a blank size to the host default", async () => {
+    process.env.MAX_GIF_SIZE_MB = "5";
+    const state = createPersona({ config: { motion_viewer_max_input_mb: 7 } });
+    const harness = makeHarness({ state });
+    harness.dependencies.takeSelectValue = () => "grid";
+    const update = spyOn(configRepository, "updateCapabilitiesConfig").mockResolvedValue(true);
+    const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
+    try {
+      const open = makeInteraction(buildConfigRouteId({ action: "motion-viewer-open", locale: "en-US" }), harness);
+      await dispatch(harness, open);
+      expect(open.deferred).toBe(false);
+      const modal = harness.modals[0] as ReturnType<typeof buildMotionViewerModal>;
+      const selects = modal.components[0]?.component;
+      const modeId = selects?.custom_id;
+      if (!modeId) throw new Error("Expected a GIF layout field");
+      expect(selects.options?.find((option) => option.default)?.value).toBe("individual");
+      const fields = Object.fromEntries(
+        modal.components.flatMap(({ component }) =>
+          component?.custom_id && typeof component.value === "string" ? [[component.custom_id, component.value]] : [],
+        ),
+      );
+      const sizeField = Object.keys(fields).find((key) => key.includes("motion_viewer_max_input_mb"));
+      if (!sizeField) throw new Error("Expected a file size field");
+      const inheritedModal = buildMotionViewerModal("en-US", "nonce1234567", createPersona().config);
+      const inheritedSize = inheritedModal.components.find(({ component }) =>
+        component?.custom_id?.includes("motion_viewer_max_input_mb"),
+      );
+      expect(inheritedSize?.component?.required).toBe(false);
+      expect(inheritedSize?.component?.value).toBeUndefined();
+      expect(inheritedSize?.description).toBe(
+        localizedCopy("en-US", "commands.config.panel.motion_viewer_max_input_mb_hint", { defaultMb: 5, maxMb: 5 }),
+      );
+      expect(fields[sizeField]).toBe("7");
+
+      const submit = async (data: Record<string, string>, modeType = ComponentType.RadioGroup) => {
+        const interaction = createRouteInteraction({ customId: modal.custom_id, kind: "modal" });
+        const submittedFields = Object.entries(data).map(
+          ([id, value]) => [id, { type: ComponentType.TextInput, value }] as const,
+        );
+        Object.assign(interaction.fields, {
+          fields: new Map<string, { type: ComponentType; value: string }>([
+            ...submittedFields,
+            [modeId, { type: modeType, value: "grid" }],
+          ]),
+        });
+        harness.setInteraction(interaction);
+        await dispatch(harness, interaction);
+        expect(interaction.deferred).toBe(true);
+      };
+      const { [sizeField]: _size, ...fieldsWithoutSize } = fields;
+      await submit(fieldsWithoutSize);
+      await submit({ ...fields, [sizeField]: "0" });
+      await submit({ ...fields, [sizeField]: "6" });
+      await submit({ ...fields, [sizeField]: "5" }, ComponentType.StringSelect);
+      expect(update).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
+      const layout = {
+        motion_viewer_gif_mode: "grid",
+        motion_viewer_grid_resolution: 1280,
+        motion_viewer_frames_per_grid: 9,
+        motion_viewer_max_grids: 2,
+      };
+      await submit(fields);
+      expect(update).toHaveBeenLastCalledWith(state.server_id, layout);
+      await submit({ ...fields, [sizeField]: "5" });
+      expect(update).toHaveBeenLastCalledWith(state.server_id, { ...layout, motion_viewer_max_input_mb: 5 });
+      await submit({ ...fields, [sizeField]: "" });
+      expect(update).toHaveBeenLastCalledWith(state.server_id, { ...layout, motion_viewer_max_input_mb: null });
+      expect(invalidate).toHaveBeenCalledTimes(3);
+    } finally {
+      update.mockRestore();
+      invalidate.mockRestore();
+    }
+  });
+
   it("lets managers edit the shared voice permission without an ElevenLabs key", async () => {
     const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null);
     try {
@@ -333,6 +413,9 @@ describe("permissions routes", () => {
       expect(modal.components.map((component) => component.component.type)).toEqual([22, 22]);
       expect(modal.components.flatMap(({ component }) => component.options).map(({ value }) => value)).toContain(
         "voicemessage",
+      );
+      expect(modal.components.flatMap(({ component }) => component.options).map(({ value }) => value)).toContain(
+        "motionviewer",
       );
     } finally {
       key.mockRestore();
@@ -720,7 +803,7 @@ describe("Plugins and Channel Rules panels", () => {
     });
     const serialized = JSON.stringify(payload);
     const capabilityDots = (serialized.match(/🟢/gu)?.length ?? 0) + (serialized.match(/🔴/gu)?.length ?? 0);
-    expect(capabilityDots).toBe(15);
+    expect(capabilityDots).toBe(getCapabilitiesManagePermissionDefinitions({ page: "available-tools" }).length);
     const description = serialized.search(
       localizedProse("en-US", "commands.config.panel.plugins_tool_use_description"),
     );
@@ -742,7 +825,7 @@ describe("Plugins and Channel Rules panels", () => {
         permissionsView: buildPermissionsView(toolOffState, true),
       }),
     );
-    expect(toolOffSerialized.match(/~~/gu)?.length).toBe(30);
+    expect(toolOffSerialized.match(/~~/gu)?.length).toBe(capabilityDots * 2);
     const contextSerialized = JSON.stringify(
       buildConfigPanelPayload({
         locale: "en-US",

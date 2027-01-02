@@ -973,8 +973,11 @@ export function getAttachmentDeliberateToolIntentResult(
   if (images.length > 0) {
     addToolMatches(allowedToolNames, matches, ["analyze_image"], "attached image", "built-in");
   }
-  if (images.some((attachment) => attachment.mimeType === "image/gif")) {
-    addToolMatches(allowedToolNames, matches, ["process_gif"], "attached GIF", "built-in");
+  if (
+    images.some((attachment) => attachment.mimeType?.startsWith("image/gif")) ||
+    message.videoAttachments.some((attachment) => !attachment.isYouTubeLink)
+  ) {
+    addToolMatches(allowedToolNames, matches, ["process_gif"], "attached GIF or video", "built-in");
   }
   if (message.videoAttachments.some((attachment) => attachment.isYouTubeLink)) {
     addToolMatches(allowedToolNames, matches, ["process_youtube_video"], "YouTube link", "built-in");

@@ -26,6 +26,7 @@ import {
   type TopLevelComponentData,
 } from "discord.js";
 import { CooldownType, type LlmRow, type PersonaSpriteRow, type TomoriState } from "@/types/db/schema";
+import { effectiveMotionViewerFileLimit } from "@/types/motionViewer";
 import type { GuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache";
 import type { PanelReadStatus, PanelReceipt } from "@/types/discord/panel";
 import type { AddressingStyle } from "@/types/personaNaming";
@@ -212,6 +213,7 @@ export const PAGE_LOCALE_KEYS: Record<ConfigCategory, Record<string, string>> = 
     "response-drafting": "commands.config.panel.page_plugins_response_drafting",
     "natural-nudges": "commands.config.panel.page_plugins_natural_nudges",
     "available-tools": "commands.config.panel.page_plugins_available_tools",
+    "motion-viewer": "commands.capabilities.manage.motionviewer_option",
     "context-additions": "commands.config.panel.page_plugins_context_additions",
     "mcp-servers": "commands.mcps.title",
     "sillytavern-presets": "commands.st-presets.title",
@@ -4565,6 +4567,41 @@ export function buildConfigPanelPayload(input: ConfigPanelRenderInput): ConfigPa
     if (state && resolveConfigPageState(category, page, actor) === "enabled" && settings) {
       components.push(
         ...buildNaturalNudgesSettingsBody(locale, settings, state.config.user_byok_mode === true, writesDisabled),
+      );
+    }
+    return buildPayload(components, receipt);
+  }
+
+  if (category === "plugins" && page === "motion-viewer") {
+    const state = input.personas[0];
+    if (state && resolveConfigPageState(category, page, actor) === "enabled") {
+      const config = state.config;
+      components.push(
+        {
+          type: ComponentType.TextDisplay,
+          content: [
+            localizer(locale, "commands.config.panel.motion_viewer_description"),
+            localizer(locale, "commands.config.panel.motion_viewer_summary", {
+              size: effectiveMotionViewerFileLimit(config.motion_viewer_max_input_mb),
+              mode: localizer(locale, `commands.config.panel.motion_viewer_mode_${config.motion_viewer_gif_mode}`),
+              resolution: config.motion_viewer_grid_resolution,
+              frames: config.motion_viewer_frames_per_grid,
+              grids: config.motion_viewer_max_grids,
+            }),
+          ].join("\n\n"),
+        },
+        {
+          type: ComponentType.ActionRow,
+          components: [
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Secondary,
+              customId: buildConfigRouteId({ action: "motion-viewer-open", locale }),
+              label: localizer(locale, "commands.config.panel.motion_viewer_edit"),
+              disabled: writesDisabled,
+            },
+          ],
+        },
       );
     }
     return buildPayload(components, receipt);

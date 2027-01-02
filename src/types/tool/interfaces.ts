@@ -141,7 +141,7 @@ export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   speechToolState?: { userId?: number; selection?: string };
   disableYouTubeProcessing: boolean;
   disableProfilePictureProcessing?: boolean;
-  disableGifProcessing?: boolean;
+  disableMotionViewer?: boolean;
   disableConditioningInteraction?: boolean;
   disableSkill?: boolean;
   disableCrossChannelMessage?: boolean;
@@ -316,6 +316,7 @@ export interface ToolAssemblyState {
   activePersonaVoiceSourcePriority?: "design" | "clone";
   llm: ToolAvailabilityLlmState;
   imageToolState?: ImageToolState;
+  vision_llm?: Pick<LlmRow, "sees_images">;
   video_model_id?: number | null;
   config: {
     emoji_usage_enabled: boolean;
@@ -336,6 +337,7 @@ export interface ToolAssemblyState {
     task_management_enabled: boolean;
     cross_channel_messaging_enabled: boolean;
     danbooru_enabled: boolean;
+    motion_viewer_enabled: boolean;
   };
 }
 

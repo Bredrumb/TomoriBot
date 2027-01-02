@@ -268,9 +268,8 @@ export default {
       analyzing_footer: `依圖片數量不同，可能需要一點時間`,
     },
     gif: {
-      processing_title: `🎞️  正在處理 GIF...`,
-      processing_description: `正在從指定的 GIF 擷取關鍵畫格，以便更仔細分析。`,
-      processing_footer: `較大的 GIF 可能需要久一點`,
+      processing_title: `🎞️ 動態檢視器`,
+      processing_description: `正在從附件中擷取畫格。`,
     },
     fetch: {
       fetch_url_title: `🌐  正在讀取網頁...`,

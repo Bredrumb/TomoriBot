@@ -27,12 +27,12 @@ test("sends the vision model the detected image type instead of the type guessed
     tomoriState: createPersona({ vision_llm: createLlmRow({ llm_provider: "openrouter" }) }),
   };
   const download = spyOn(downloads, "safeDownload").mockResolvedValue({ success: true, buffer: png });
-  const analyze = spyOn(visionCaption, "analyzeImageWithVisionModel").mockResolvedValue({ ok: true, text: "a cat" });
+  const analyze = spyOn(visionCaption, "analyzeImagesWithVisionModel").mockResolvedValue({ ok: true, text: "a cat" });
   try {
     const result = await new AnalyzeImageTool().execute({ media_id: messageId }, context);
 
     expect(result.success).toBe(true);
-    expect(analyze.mock.calls.map(([input]) => input.image)).toEqual([
+    expect(analyze.mock.calls.flatMap(([input]) => input.images)).toEqual([
       { mimeType: "image/png", data: png.toString("base64") },
     ]);
   } finally {

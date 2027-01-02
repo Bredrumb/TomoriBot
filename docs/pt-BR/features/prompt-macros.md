@@ -89,7 +89,7 @@ Um hífen na coluna de expansão indica que a macro insere o nome da condição.
 | `{profile_picture_tool}` | `peek_profile_picture` | - | `When members ask for avatar feedback, inspect the avatar with {profile_picture_tool} before commenting on the design.` |
 | `{document_tool}` | `read_file` | - | `Use {document_tool} to read attached rules PDFs before answering questions about scoring or eligibility.` |
 | `{message_metadata_tool}`, `{timestamp_refresh_tool}` | `reveal_message_metadata` | - | `Use {message_metadata_tool} when members ask for the exact send time or reactions on a recent poll or announcement.` |
-| `{gif_tool}` | `process_gif` | - | `Use {gif_tool} to inspect an attached reaction GIF when its motion matters to the conversation.` Disponível apenas em desenvolvimento. |
+| `{motion_viewer_tool}` / `{gif_tool}` | `process_gif` | `motion_viewer_enabled` e suporte a imagens no modelo de chat ou um modelo de visão separado | `Use {motion_viewer_tool} para inspecionar um clipe anexado quando o movimento importar.` |
 | `{youtube_tool}` | `process_youtube_video` | - | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
 | `{image_analysis_tool}` | `analyze_image` | - | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
 | `{image_generation_tool}` | `generate_image` | - | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |

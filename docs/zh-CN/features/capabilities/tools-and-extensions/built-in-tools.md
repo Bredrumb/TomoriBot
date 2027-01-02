@@ -27,12 +27,32 @@ sidebar:
 | 阅读文档 | `{document_tool}` | - | 从PDF或任何UTF-8文本文件中提取文本：源代码（`.py`/`.ts`/`.rs`/…）、`.json`、`.yaml`、`.md`、`.txt`以及任何非二进制附件。 |
 | 显示消息元数据 | `{message_metadata_tool}` | - | 为最近的回合附带标识符和时间戳，以实现精准定位。 |
 | 处理YouTube视频 | `{youtube_tool}` | 具有视频支持的模型 | 按需分析特定的YouTube链接。 |
+| 动态查看器 | `{motion_viewer_tool}` | `motion_viewer_enabled` + 聊天模型支持图像输入，或配置了单独的视觉模型 | 查看动画GIF，或将视频附件采样为带时间戳的图像。 |
 | 分析图像 | `{image_analysis_tool}` | 配置为 `vision_llm` | 将图像理解委托给单独的视觉模型。 |
 | 生成图像/动漫图像 | `{image_generation_tool}` / `{anime_image_generation_tool}` | `imagegen_enabled` + 具备能力的提供方 | 生成或编辑图像（参见[媒体生成](/features/capabilities/media-generation/image-generation/)）。 |
 | Danbooru 标签查询 | `{tag_search_tool}` | `danbooru_enabled` | 将角色名称、昵称和猜测的标签转换为准确的 Danbooru 标签（参见[Danbooru 标签查询](/features/capabilities/tools-and-extensions/danbooru/)）。 |
 | Danbooru 插画搜索 | `{booru_post_search_tool}` | `danbooru_enabled` | 发送最多 4 张符合 1 到 2 个标签的现有 Danbooru 图像（参见[插画搜索与投稿读取](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)）。 |
 | Danbooru 投稿读取 | - | `danbooru_enabled` | 通过 ID 或链接读取单个 Danbooru 投稿的分组标签。 |
 | 生成语音消息 | `{voice_message_tool}` | 语音模型 + 人格语音 + `voice_message_enabled` | 发送 Discord 语音回复。 |
+
+### 动态查看器
+<!-- anchor: motion-viewer -->
+
+上传GIF或视频，并让Tomori分析其中的动作。原生支持视频的模型仍会按平常方式接收视频。其他情况下，动态查看器会将视频中的采样画面排列成网格。每个画面都会标注时间戳。采样不包含音频，也可能漏掉帧与帧之间的短暂动作。
+
+如果聊天模型支持图像，它会直接收到这些画面。对于纯文本模型，请在 `/config` > `模型` > `切换模型` 中选择视觉模型。Tomori会在一次请求中把这些画面和时间戳发送给该模型，再把模型的描述交给聊天模型。向视觉模型提供方发出的额外请求可能会产生费用。如果模型既不支持图像输入，也没有视觉模型，动态查看器就无法使用。
+
+拥有 `管理服务器` 权限的成员可以在 `/config` > `插件` > `动态查看器` 中调整采样设置。在 `/config` > `插件` > `可用工具` 中启用或关闭该工具。
+
+| 设置 | 默认值 | 效果 |
+|---|---|---|
+| 文件大小上限 | 主机默认值（通常为 25 MB） | 动态查看器会打开的GIF或视频最大大小。留空则沿用主机默认值，或输入不超过显示的主机上限的大小。 |
+| GIF输出 | 单独画面 | 最多发送 10 张静态图像，并标注各自的起止时间。选择网格可让GIF与视频使用相同的图像数量上限。 |
+| 网格最长边 | 1280 px | 整张网格图像最长边的尺寸上限。 |
+| 每个网格的画面数 | 9 | 每张网格最多包含的画面数。画面越少，每个画面可占的空间越大。 |
+| 每个附件的网格数上限 | 2 | 单个附件最多发送给模型的网格数。 |
+
+默认预算最多可容纳 18 个视频画面。码率为 6 Mbps 时，25 MB 大约可存放 35 秒视频，平均每 1.9 秒采样一次。同一分辨率的录像，其码率和时长也可能不同。如果片段超过上限，请上传更短的片段或较小的副本。画面尺寸过大或解码速度过慢也会导致处理停止。
 
 ### 条件提示词区块
 <!-- anchor: conditional-prompt-blocks -->

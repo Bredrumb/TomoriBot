@@ -17,8 +17,13 @@ Este é o procedimento de instalação manual para usuários técnicos que prefe
 
 - [Bun](https://bun.sh/)
 - PostgreSQL instalado nativamente, ou executado em um contêiner Docker (veja o passo 2)
+- Para o [Visualizador de movimento](/features/capabilities/tools-and-extensions/built-in-tools/#motion-viewer), instale FFmpeg com `ffmpeg` e `ffprobe` no `PATH` do bot. A imagem Docker do TomoriBot inclui ambos.
 
 O esquema do PostgreSQL, `pgcrypto`, seeds e migrações são inicializados automaticamente na primeira inicialização do bot.
+
+Defina `MAX_GIF_SIZE_MB` no ambiente do bot para limitar downloads do Visualizador de movimento em todos os servidores Discord. Uma configuração existente também se aplica a vídeos. Por exemplo, `MAX_GIF_SIZE_MB=12` define um limite de 12 MB para servidores atuais e novos. Gerentes de servidor podem escolher um limite menor. Reinicie cada processo do bot com o novo valor depois de alterar o ambiente.
+
+Use um número inteiro de 1 a 100 MB, ou 0 para bloquear todos os downloads do Visualizador de movimento. Sem essa configuração, os servidores herdam o limite de 25 MB e podem escolher até 50 MB. O prazo de processamento (`GIF_PROCESSING_TIMEOUT_MS`, padrão de 30 segundos) vale para GIFs e vídeos. Cada processo do bot lida com um anexo por vez e aceita quadros de até 9 megapixels. O bot lê o arquivo original e codifica apenas as imagens amostradas. Os arquivos temporários são removidos ao fim da tarefa.
 
 ## 1. Instalar
 

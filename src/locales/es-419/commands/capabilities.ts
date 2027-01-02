@@ -1,6 +1,8 @@
 export default {
   capabilities: {
     manage: {
+      motionviewer_option: "Visor de movimiento",
+      motionviewer_desc: "Inspecciona fotogramas de GIF y videos compartidos en el chat",
       dicerolling_option: "Tirada de dados",
       dicerolling_desc: "Tira dados públicamente para juegos de rol y partidas de mesa",
       conditioninginteractions_option: `Interacciones juguetonas`,

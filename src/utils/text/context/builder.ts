@@ -44,6 +44,7 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
                   imageToolState: params.toolStreamContext?.imageToolState ?? {
                     userId: params.triggererUserId ?? null,
                   },
+                  vision_llm: tomoriStateForPreset.vision_llm,
                   video_model_id: tomoriStateForPreset.config.video_model_id,
                   config: {
                     emoji_usage_enabled: params.tomoriConfig.emoji_usage_enabled,
@@ -62,6 +63,7 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
                     task_management_enabled: params.tomoriConfig.task_management_enabled,
                     cross_channel_messaging_enabled: params.tomoriConfig.cross_channel_messaging_enabled,
                     danbooru_enabled: params.tomoriConfig.danbooru_enabled,
+                    motion_viewer_enabled: params.tomoriConfig.motion_viewer_enabled,
                   },
                 }
               : undefined,

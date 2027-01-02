@@ -1,6 +1,8 @@
 export default {
   capabilities: {
     manage: {
+      motionviewer_option: "モーションビューアー",
+      motionviewer_desc: "チャットで共有されたGIFや動画のフレームを確認します",
       dicerolling_option: "ダイスロール",
       dicerolling_desc: "TRPGやロールプレイのために公開でサイコロを振ります",
       conditioninginteractions_option: `遊びのインタラクション`,

@@ -58,6 +58,57 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     });
   });
 
+  it("reads Motion Viewer changes from both configuration entry points and portable backups", async () => {
+    const { serverDiscId } = FIXTURE_IDS;
+    const defaults = {
+      motion_viewer_enabled: true,
+      motion_viewer_gif_mode: "individual" as const,
+      motion_viewer_max_input_mb: null,
+      motion_viewer_grid_resolution: 1280,
+      motion_viewer_frames_per_grid: 9,
+      motion_viewer_max_grids: 2,
+    };
+    const custom = {
+      motion_viewer_enabled: false,
+      motion_viewer_gif_mode: "grid" as const,
+      motion_viewer_max_input_mb: 3,
+      motion_viewer_grid_resolution: 768,
+      motion_viewer_frames_per_grid: 7,
+      motion_viewer_max_grids: 4,
+    };
+    expect((await personaRepository.loadState(serverDiscId))?.config).toMatchObject(defaults);
+    try {
+      const inherited = await exportRepository.exportWorkspaceConfig(serverDiscId);
+      if (!inherited.success || inherited.data?.type !== "workspace_config")
+        throw new Error("Expected workspace export");
+      expect(inherited.data.data.capabilities).toMatchObject(defaults);
+      const serverExport = await exportRepository.exportServerData(serverDiscId);
+      if (!serverExport.success || serverExport.data?.type !== "server") throw new Error("Expected server export");
+      expect(serverExport.data.data.config).toMatchObject(defaults);
+      expect(await configRepository.updateCapabilitiesConfig(refs.serverId, custom)).toBe(true);
+      expect((await personaRepository.loadState(serverDiscId))?.config).toMatchObject(custom);
+      expect((await personaRepository.loadAllForServer(serverDiscId))[0]?.config).toMatchObject(custom);
+      const portable = await exportRepository.exportWorkspaceConfig(serverDiscId);
+      if (!portable.success || portable.data?.type !== "workspace_config") throw new Error("Expected workspace export");
+      expect(portable.data.data.capabilities).toMatchObject(custom);
+      if (!portable.data.data.capabilities) throw new Error("Missing capabilities in workspace export");
+      const backupWithoutLimit = { capabilities: { ...portable.data.data.capabilities } };
+      delete backupWithoutLimit.capabilities.motion_viewer_max_input_mb;
+      expect((await importRepository.importWorkspaceConfig(serverDiscId, backupWithoutLimit)).success).toBe(true);
+      expect((await personaRepository.loadState(serverDiscId))?.config).toMatchObject(custom);
+      expect(await configRepository.updateCapabilitiesConfig(refs.serverId, defaults)).toBe(true);
+      expect((await personaRepository.loadState(serverDiscId))?.config).toMatchObject(defaults);
+      const backup = { ...portable.data, data: { capabilities: portable.data.data.capabilities } };
+      expect((await importRepository.importWorkspaceConfig(serverDiscId, backup)).success).toBe(true);
+      expect((await personaRepository.loadState(serverDiscId))?.config).toMatchObject(custom);
+      const inheritedBackup = { ...inherited.data, data: { capabilities: inherited.data.data.capabilities } };
+      expect((await importRepository.importWorkspaceConfig(serverDiscId, inheritedBackup)).success).toBe(true);
+      expect((await personaRepository.loadAllForServer(serverDiscId))[0]?.config).toMatchObject(defaults);
+    } finally {
+      await configRepository.updateCapabilitiesConfig(refs.serverId, defaults);
+    }
+  });
+
   it("retires legacy persona teaching columns without changing the remaining member permissions", async () => {
     const base = "../../../src/db/migrations/141_retire_persona_teaching_permissions";
     const up = await Bun.file(new URL(`${base}.sql`, import.meta.url)).text();

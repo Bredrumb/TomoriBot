@@ -1,5 +1,7 @@
 import { ChannelType, TextInputStyle } from "discord.js";
+import { getMotionViewerFilePolicy, MOTION_VIEWER_NUMBER_FIELDS, motionViewerConfigSchema } from "@/types/motionViewer";
 import type { RandomTriggerRow, SystemPromptPresetRow, TomoriState } from "@/types/db/schema";
+import type { LocalizerVariables } from "@/types/discord/global";
 import { serverStmConfigSchema, type ServerStmConfigRow, type StmCategoryRow } from "@/types/db/schema";
 import { TOOL_NOTICE_DEFINITIONS, type ToolNoticeDefinition } from "@/constants/toolNotices";
 import { DELIBERATE_TOOL_TRIGGER_TARGETS } from "@/utils/tools/deliberateToolMode";
@@ -78,7 +80,7 @@ export const BEHAVIOR_STM_CRUDE_MESSAGES_FIELD = "behavior_stm_crude_messages";
 export const BEHAVIOR_STM_CONTENT_DEPTH_FIELD = "behavior_stm_content_depth";
 export const BEHAVIOR_STM_CATEGORY_PREFIX = "behavior_stm_category_";
 export const BEHAVIOR_STM_SUMMARIZER_INSTRUCTIONS_FIELD = "behavior_stm_summarizer_instructions";
-export const CONFIG_PERMISSIONS_CHECKBOX_GROUP_PREFIX = "permissions_capabilities_group";
+export const CONFIG_PERMISSIONS_CHECKBOX_GROUP_PREFIX = "permissions_capabilities_group_v2";
 export const CONFIG_PERMISSIONS_CHECKBOX_GROUP_SIZE = 10;
 
 // One of Discord's 25 select slots is reserved because the Random persona entry is repeated on every modal page.
@@ -99,8 +101,8 @@ function label(locale: string, key: string): string {
   return safeSelectOptionText(localizer(locale, key), 45);
 }
 
-function description(locale: string, key: string): string {
-  return safeSelectOptionText(localizer(locale, key), 100);
+function description(locale: string, key: string, variables?: LocalizerVariables): string {
+  return safeSelectOptionText(localizer(locale, key, variables), 100);
 }
 
 function textField(
@@ -113,12 +115,12 @@ function textField(
   required: boolean,
   maxLength: number,
   value?: string,
-  placeholderKey?: string,
+  options?: { placeholderKey?: string; descriptionVariables?: LocalizerVariables },
 ): RawDiscordComponent {
   return {
     type: LABEL,
     label: label(locale, labelKey),
-    description: description(locale, descriptionKey),
+    description: description(locale, descriptionKey, options?.descriptionVariables),
     component: {
       type: TEXT_INPUT,
       custom_id: buildConfigModalFieldId(field, nonce),
@@ -126,7 +128,9 @@ function textField(
       required,
       max_length: maxLength,
       value,
-      placeholder: placeholderKey ? safeSelectOptionText(localizer(locale, placeholderKey), 100) : undefined,
+      placeholder: options?.placeholderKey
+        ? safeSelectOptionText(localizer(locale, options.placeholderKey), 100)
+        : undefined,
     },
   };
 }
@@ -208,6 +212,44 @@ function checkboxGroupField(
         default: option.default,
       })),
     },
+  };
+}
+
+export function buildMotionViewerModal(locale: string, nonce: string, config: TomoriState["config"]): RawModalPayload {
+  const filePolicy = getMotionViewerFilePolicy();
+  return {
+    custom_id: buildConfigRouteId({ action: "motion-viewer-submit", locale, nonce }),
+    title: title(locale, "commands.config.panel.motion_viewer_edit"),
+    components: [
+      radioField(
+        locale,
+        nonce,
+        "motion_viewer_gif_mode",
+        "commands.config.panel.motion_viewer_gif_mode",
+        "commands.config.panel.motion_viewer_gif_mode_hint",
+        motionViewerConfigSchema.shape.motion_viewer_gif_mode.options.map((value) => ({
+          value,
+          label: localizer(locale, `commands.config.panel.motion_viewer_mode_${value}`),
+          default: config.motion_viewer_gif_mode === value,
+        })),
+      ),
+      ...MOTION_VIEWER_NUMBER_FIELDS.map(({ key, limits }) => {
+        const isFileSize = key === "motion_viewer_max_input_mb";
+        const value = config[key];
+        return textField(
+          locale,
+          nonce,
+          key,
+          `commands.config.panel.${key}`,
+          `commands.config.panel.${key}_hint`,
+          TextInputStyle.Short,
+          !isFileSize,
+          String(limits.max).length,
+          value === null ? undefined : String(value),
+          isFileSize ? { descriptionVariables: filePolicy } : undefined,
+        );
+      }),
+    ],
   };
 }
 
@@ -899,7 +941,7 @@ export function buildBehaviorRandomAddModal(
         true,
         100,
         undefined,
-        "commands.config.panel.random_trigger_settings_placeholder",
+        { placeholderKey: "commands.config.panel.random_trigger_settings_placeholder" },
       ),
       {
         type: LABEL,

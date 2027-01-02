@@ -3273,10 +3273,16 @@ test.each([
   if (mode === "blacklisted") {
     spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_server, id) => id === outside.id);
   }
+  const blanket = {
+    id: "555555555555556664",
+    filename: "blanket.jpg",
+    content_type: "image/jpeg",
+    url: "https://cdn.discordapp.com/attachments/555555555555555555/555555555555556664/blanket.jpg",
+  };
   const referenced = text({
     author: outside.user,
     content: "The cat likes the wool blanket",
-    media: [pointedGif],
+    media: [pointedGif, blanket],
   }).message;
   const source = text({ reference: referenced, media: [pointedImage] });
   await source.run();
@@ -3286,9 +3292,10 @@ test.each([
   const messageIdMap = stream.mock.calls[0]?.[10]?.messageIdMap;
   expect(messageIdMap?.getImages(source.message.id)).toEqual([pointedImage.url]);
   expect(messageIdMap?.getImages(referenced.id)).toEqual(
-    mode === "full" || mode === "blacklisted" ? undefined : [pointedGif.url],
+    mode === "full" || mode === "blacklisted" ? undefined : [pointedGif.url, blanket.url],
   );
-  expect(urls.includes(pointedGif.url)).toBe(mode === "visible");
+  expect(urls).not.toContain(pointedGif.url);
+  expect(urls.includes(blanket.url)).toBe(mode === "visible");
   expect(urls.includes(pointedImage.url)).toBe(mode !== "blind-model");
   expect(fixture.promptText().includes("wool blanket")).toBe(mode !== "full" && mode !== "blacklisted");
 });

@@ -17,8 +17,13 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 - [Bun](https://bun.sh/)
 - 原生安裝的PostgreSQL，或執行在Docker容器中（請參閱步驟2）
+- 若要使用[動態檢視器](/features/capabilities/tools-and-extensions/built-in-tools/#motion-viewer)，請安裝FFmpeg，並確保TomoriBot的`PATH`中有`ffmpeg`和`ffprobe`。TomoriBot的Docker映像檔已包含兩者。
 
 PostgreSQL結構描述、`pgcrypto`、種子資料與遷移會在bot啟動時自動初始化。
+
+在bot的環境變數中設定`MAX_GIF_SIZE_MB`，即可限制所有Discord伺服器透過動態檢視器下載的檔案大小。此設定也適用於影片。舉例來說，`MAX_GIF_SIZE_MB=12`會讓新舊伺服器都套用12 MB上限。伺服器管理員可以選擇更低的上限。變更環境變數後，請以新值重新啟動每個bot程序。
+
+可設定1到100 MB的整數，或設為0以封鎖所有動態檢視器下載。未設定此變數時，伺服器預設上限為25 MB，最高可自行設定為50 MB。處理逾時設定`GIF_PROCESSING_TIMEOUT_MS`（預設30秒）也適用於GIF和影片。每個bot程序同一時間只處理一個附件，且畫格最多可達9百萬像素。TomoriBot會讀取原始檔案，只編碼取樣後的圖片。工作完成後會刪除暫存檔。
 
 ## 1.安裝
 

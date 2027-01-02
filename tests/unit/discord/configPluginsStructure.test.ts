@@ -13,6 +13,7 @@ beforeAll(async () => initializeLocalizer());
 
 const EXPECTED_PLUGIN_PAGES = [
   "available-tools",
+  "motion-viewer",
   "context-additions",
   "response-drafting",
   "natural-nudges",
@@ -35,6 +36,7 @@ const EXPECTED_CAPABILITY_PAGE_BY_VALUE = {
   imagegen: "available-tools",
   danbooru: "available-tools",
   videogen: "available-tools",
+  motionviewer: "available-tools",
   voicemessage: "available-tools",
   userblocking: "available-tools",
   dicerolling: "available-tools",

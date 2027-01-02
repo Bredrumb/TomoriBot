@@ -98,7 +98,7 @@ Spoken turns use the call's history and speaker limits instead.
 
 Besides keyword triggers, follow-ups, and the autonomous sticker tool, media on the triggering
 message's history entry admits the tool that reads it: a file admits `read_file`, a non-emoji image
-admits `analyze_image`, a GIF also admits `process_gif`, and a YouTube link admits
+admits `analyze_image`, GIFs and video attachments admit Motion Viewer (`process_gif`), and a YouTube link admits
 `process_youtube_video` (`getAttachmentDeliberateToolIntentResult()`). Only the triggering entry counts,
 so older media never keeps a tool exposed. Each tool's own availability gate still applies.
 `resolveDeliberateToolScope()` also checks recent visible triggers and persona media, including

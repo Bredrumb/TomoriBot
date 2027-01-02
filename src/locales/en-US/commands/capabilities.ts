@@ -1,6 +1,8 @@
 export default {
   capabilities: {
     manage: {
+      motionviewer_option: "Motion Viewer",
+      motionviewer_desc: "Inspect frames from GIFs and videos shared in chat",
       dicerolling_option: "Dice Rolling",
       dicerolling_desc: "Roll dice publicly for tabletop games and roleplay",
       taskmanagement_option: `Scheduled Tasks`,

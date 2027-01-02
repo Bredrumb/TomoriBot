@@ -31,6 +31,7 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
     speechToolState: context.streamContext?.speechToolState ?? { userId: context.internalUserId },
 
     imageToolState: { userId: context.internalUserId ?? null },
+    vision_llm: context.tomoriState.vision_llm,
     video_model_id: config.video_model_id,
     llm: {
       llm_codename: llm.llm_codename,
@@ -57,6 +58,7 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
       task_management_enabled: config.task_management_enabled,
       cross_channel_messaging_enabled: config.cross_channel_messaging_enabled,
       danbooru_enabled: config.danbooru_enabled,
+      motion_viewer_enabled: config.motion_viewer_enabled,
     },
   };
 }

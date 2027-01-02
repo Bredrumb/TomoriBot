@@ -1,5 +1,6 @@
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import { beforeAll, describe, expect, it } from "bun:test";
+import { useEnvSandbox } from "../../helpers/env";
 import { ButtonStyle, ComponentType, type ComponentInContainerData, type ContainerComponentData } from "discord.js";
 import { type PersonaSpriteRow, serverStmConfigSchema, type StmCategoryRow, type TomoriState } from "@/types/db/schema";
 import { PERSONA_NICKNAME_MAX_LENGTH } from "@/types/personaNaming";
@@ -29,6 +30,7 @@ import { localizedCopy, localizedPage, localizedProse, expectForEveryLocale } fr
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 import { collectTextDisplays, expectSafePanelPayload } from "../../helpers/panelLimits";
 
+useEnvSandbox(["MAX_GIF_SIZE_MB"]);
 beforeAll(async () => initializeLocalizer());
 
 const ACTION_ROW = 1;
@@ -324,6 +326,7 @@ describe("config panel shell", () => {
     const dmPageSelect = pageSelector(build(DM_OWNER, { category: "plugins", page: "available-tools" }));
     expect(dmPageSelect?.options?.map((option) => option.value)).toEqual([
       "available-tools",
+      "motion-viewer",
       "context-additions",
       "response-drafting",
       "mcp-servers",
@@ -334,6 +337,7 @@ describe("config panel shell", () => {
     const managerPageSelect = pageSelector(build(GUILD_MANAGER, { category: "plugins", page: "available-tools" }));
     expect(managerPageSelect?.options?.map((option) => option.value)).toEqual([
       "available-tools",
+      "motion-viewer",
       "context-additions",
       "response-drafting",
       "natural-nudges",
@@ -341,6 +345,31 @@ describe("config panel shell", () => {
       "sillytavern-presets",
       "nsfw-jailbreaks",
     ]);
+  });
+
+  it("shows the effective Motion Viewer limit for inherited, capped, and disabled settings", () => {
+    for (const [cap, savedSize, expectedSize] of [
+      ["8", null, 8],
+      ["5", 8, 5],
+      ["0", 8, 0],
+    ] as const) {
+      process.env.MAX_GIF_SIZE_MB = cap;
+      const state = createPersona({ config: { motion_viewer_max_input_mb: savedSize } });
+      const payload = build(GUILD_MANAGER, {
+        category: "plugins",
+        page: "motion-viewer",
+        personas: [state],
+      });
+      expect(JSON.stringify(payload)).toMatch(
+        localizedProse("en-US", "commands.config.panel.motion_viewer_summary", {
+          size: expectedSize,
+          mode: localizedCopy("en-US", "commands.config.panel.motion_viewer_mode_individual"),
+          resolution: 1280,
+          frames: 9,
+          grids: 2,
+        }),
+      );
+    }
   });
 
   it("renders NSFW Content as a read-only direction page", () => {

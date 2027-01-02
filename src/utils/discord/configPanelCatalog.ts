@@ -54,6 +54,7 @@ type PluginsPage =
   | "response-drafting"
   | "natural-nudges"
   | "available-tools"
+  | "motion-viewer"
   | "context-additions"
   | "mcp-servers"
   | "sillytavern-presets"
@@ -81,6 +82,7 @@ export const CONFIG_PAGES_BY_CATEGORY: Record<ConfigCategory, readonly ConfigPag
   behavior: ["general", "trigger", "trigger-access", "notices", "experimental", "memory"],
   plugins: [
     "available-tools",
+    "motion-viewer",
     "context-additions",
     "response-drafting",
     "natural-nudges",
@@ -642,6 +644,8 @@ export type ConfigPanelRoute =
   | { action: "behavior-stm-categories-submit"; locale: string; nonce: string }
   | { action: "behavior-stm-prompt-open"; locale: string }
   | { action: "behavior-stm-prompt-submit"; locale: string; nonce: string }
+  | { action: "motion-viewer-open"; locale: string }
+  | { action: "motion-viewer-submit"; locale: string; nonce: string }
   | { action: "permissions-tool-use-set"; locale: string; enabled: boolean }
   | { action: "permissions-manage-open"; locale: string; page: "available-tools" | "context-additions" }
   | {
@@ -1247,6 +1251,8 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "behavior-stm-categories-submit": { wireToken: "beh-stm-categories-sub", fields: [nonceField] },
   "behavior-stm-prompt-open": { wireToken: "beh-stm-prompt-open", fields: [] },
   "behavior-stm-prompt-submit": { wireToken: "beh-stm-prompt-sub", fields: [nonceField] },
+  "motion-viewer-open": { wireToken: "motion-open", fields: [] },
+  "motion-viewer-submit": { wireToken: "motion-sub", fields: [nonceField] },
   "permissions-tool-use-set": { wireToken: "perm-tool-use-set", fields: [enabledField] },
   "permissions-manage-open": { wireToken: "perm-manage-open", fields: [pluginsPageField] },
   "permissions-manage-submit": {
